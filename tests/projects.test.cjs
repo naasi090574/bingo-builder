@@ -393,3 +393,18 @@ test('missing-picture rounds preserve fixed selections, timing and image data', 
     await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
   })()`, context);
 });
+
+test('sorting layout settings survive export and import', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const appearance = {
+      sortingPoolImageSize: '75', sortingGroupImageSize: '90', sortingGroupHeight: '60',
+      sortingGroupBorderOpacity: '25', sortingPoolColumns: '3', sortingGroupColumns: '2',
+    };
+    Object.assign(data.appearance.values, appearance);
+    const restored = await importProjectFile(await exportProjectFile(data));
+    for (const [key, value] of Object.entries(appearance)) {
+      assert.equal(restored.appearance.values[key], value);
+    }
+  })()`, context);
+});

@@ -29,6 +29,12 @@ const appearanceColors = {
 };
 
 const appearanceScales = {
+  sortingPoolImageSize: ['--sorting-pool-image-size', 25, 100, '%'],
+  sortingGroupImageSize: ['--sorting-group-image-size', 25, 100, '%'],
+  sortingGroupHeight: ['--sorting-group-height', 35, 75, '%'],
+  sortingGroupBorderOpacity: ['--sorting-group-border-opacity', 0, 100, '%'],
+  sortingPoolColumns: ['--sorting-pool-columns', 0, 10, ''],
+  sortingGroupColumns: ['--sorting-group-columns', 0, 10, ''],
   missingImageSize: ['--missing-image-size', 25, 100, '%'],
   missingColumns: ['--missing-columns', 0, 10, ''],
   missingOutlineWidth: ['--missing-outline-width', 0, 10, 'px'],

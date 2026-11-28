@@ -376,6 +376,29 @@
         </details>
         <details class="appearance-group" id="sorting-appearance">
           <summary>Сортировка по группам</summary>
+          <details class="appearance-group appearance-subgroup">
+            <summary>Расположение изображений</summary>
+            <div class="appearance-fields">
+              <label class="range-setting"><span>Размер исходных изображений</span><output for="sortingPoolImageSize"></output>
+                <input id="sortingPoolImageSize" name="sortingPoolImageSize" type="range" min="25" max="100" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Размер изображений в группах</span><output for="sortingGroupImageSize"></output>
+                <input id="sortingGroupImageSize" name="sortingGroupImageSize" type="range" min="25" max="100" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Высота областей сортировки</span><output for="sortingGroupHeight"></output>
+                <input id="sortingGroupHeight" name="sortingGroupHeight" type="range" min="35" max="75" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Непрозрачность рамки групп</span><output for="sortingGroupBorderOpacity"></output>
+                <input id="sortingGroupBorderOpacity" name="sortingGroupBorderOpacity" type="range" min="0" max="100" data-unit="%">
+              </label>
+              <label>Столбцы исходных изображений
+                <select name="sortingPoolColumns"><option value="0">Автоматически</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+              </label>
+              <label>Столбцы внутри групп
+                <select name="sortingGroupColumns"><option value="0">Автоматически</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+              </label>
+            </div>
+          </details>
         </details>
         <button class="secondary" type="reset">Сбросить оформление</button>
       </form>

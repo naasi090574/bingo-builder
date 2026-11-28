@@ -15,7 +15,7 @@ function mountSortingTask(task, container, checkButton, mediaUrl, setReady, onAn
 
   const board = document.createElement('div');
   board.className = drag ? 'sorting-board is-drag' : 'sorting-board';
-  board.dataset.count = String(items.length);
+  board.classList.toggle('is-preview', previewingTask);
   board.classList.toggle('is-compact', task.groups.length === 2 && items.length <= 4);
   const pool = document.createElement('section');
   pool.className = 'sorting-zone sorting-pool';
@@ -52,8 +52,12 @@ function mountSortingTask(task, container, checkButton, mediaUrl, setReady, onAn
   function addZone(element, target) {
     const contents = document.createElement('div');
     contents.className = 'sorting-contents';
-    element.append(contents);
-    zones.set(element, { target, contents });
+    const surface = document.createElement('div');
+    surface.className = 'sorting-surface';
+    surface.append(contents);
+    element.append(surface);
+    const expected = target === null ? items.length : items.filter(item => item.groupId === target).length;
+    zones.set(element, { target, contents, expected });
     element.addEventListener('click', event => {
       if (!event.target.closest('.sorting-item') && selected !== null) move(selected, target);
     });
@@ -83,16 +87,22 @@ function mountSortingTask(task, container, checkButton, mediaUrl, setReady, onAn
         destination.insertBefore(button, next ?? null);
         if (focused) button.focus({ preventScroll: true });
       }
+      if (destination === unassigned) button.style.setProperty('--sorting-index', index);
       button.setAttribute('aria-pressed', String(index === selected));
       button.classList.toggle('is-right', (!batch || completed) && positions[index] === items[index].groupId);
       button.classList.toggle('is-wrong', wrong.has(index));
     });
-    for (const { contents } of zones.values()) {
+    for (const { contents, expected } of zones.values()) {
+      const source = contents === unassigned;
       const count = contents.childElementCount;
-      const limit = contents === unassigned ? 10 : 5;
-      contents.style.setProperty('--sorting-columns', Math.min(limit, Math.max(1, count)));
-      contents.classList.toggle('is-dense', count > (contents === unassigned ? 10 : 8));
+      const capacity = Math.max(1, expected, count);
+      const autoColumns = Math.ceil(Math.sqrt(capacity * (source ? 3 : 1.8)));
+      contents.style.setProperty('--sorting-total', capacity);
+      contents.style.setProperty('--sorting-auto-columns', Math.min(capacity, autoColumns));
+      contents.style.setProperty('--sorting-visible', source ? capacity : Math.max(1, count));
+      if (!source) [...contents.children].forEach((button, index) => button.style.setProperty('--sorting-index', index));
     }
+    pool.classList.toggle('is-empty', unassigned.childElementCount === 0);
     poolLabel.hidden = selected === null || positions[selected] === null;
     checkButton.disabled = completed || positions.every(position => position === null);
   }

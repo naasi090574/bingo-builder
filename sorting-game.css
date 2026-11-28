@@ -1,8 +1,6 @@
 #task.has-sorting { width: 76rem; }
-#task.has-sorting:has(.sorting-board.is-compact) { width: 52rem; }
 #task.has-sorting .task-sheet { padding: .7rem 1rem; gap: .45rem; }
 #task.has-sorting .task-body { gap: .45rem; }
-#task.has-sorting .task-images img { height: clamp(3rem, 13dvh, 8rem); }
 #task.has-sorting #task-audio { height: 2.25rem; }
 
 .sorting-board { display: grid; gap: .45rem; min-width: 0; }
@@ -47,20 +45,11 @@
 }
 .sorting-group-label img {
   width: 100%;
-  height: clamp(2rem, 11dvh, 7rem);
+  height: clamp(1.5rem, 7dvh, 4.5rem);
   object-fit: contain;
   pointer-events: none;
 }
-.sorting-contents {
-  display: grid;
-  grid-template-columns: repeat(var(--sorting-columns), minmax(0, 1fr));
-  gap: .28rem;
-  min-width: 0;
-}
-.sorting-contents:empty { display: none; }
 .sorting-item {
-  --sorting-picture-height: 9dvh;
-  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -80,15 +69,10 @@
 .sorting-item img {
   display: block;
   width: 100%;
-  height: min(var(--sorting-picture-height), 110cqi);
   object-fit: contain;
   pointer-events: none;
 }
 .sorting-item span { max-width: 100%; }
-.sorting-board:is([data-count="2"], [data-count="3"], [data-count="4"]) .sorting-item {
-  --sorting-picture-height: 16dvh;
-}
-.sorting-contents.is-dense .sorting-item { --sorting-picture-height: 6dvh; }
 .sorting-item[aria-pressed="true"] { outline: 2px solid var(--chosen-active, var(--mint)); outline-offset: -2px; }
 .sorting-item.is-right { --sorting-result: var(--sortingItemRight, #6bf4c1); }
 .sorting-item.is-wrong { --sorting-result: var(--sortingItemWrong, #f19a9a); }
@@ -107,10 +91,86 @@
   color: var(--label-button-color, #102822);
   font-size: .85rem;
 }
-.sorting-feedback { min-height: 0; }
-.sorting-feedback:empty { display: none; }
 
 @media (max-width: 600px) and (max-aspect-ratio: 4/3) {
   .sorting-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sorting-pool .sorting-contents { grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); }
+}
+
+#task.has-sorting .task-sheet { height: calc(93dvh - 2 * var(--task-frame)); }
+#task.has-sorting:has(.sorting-board.is-compact) { width: 68rem; }
+#task.has-sorting :is(.task-body, #task-choice) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+}
+#task.has-sorting .task-images img { height: clamp(2rem, 8dvh, 6rem); }
+#task.has-sorting :is(#complete, .sorting-return)[hidden],
+#task.has-sorting:has(.sorting-board.is-preview) #close-task-preview[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
+#task.has-sorting .sorting-board {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) minmax(0, var(--sorting-group-height, 58%)) auto;
+}
+#task.has-sorting .sorting-groups,
+#task.has-sorting .sorting-zone {
+  min-height: 0;
+}
+#task.has-sorting .sorting-zone {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+}
+#task.has-sorting .sorting-pool.is-empty { border-color: transparent; }
+#task.has-sorting .sorting-group {
+  border-color: color-mix(in srgb, var(--sortingGroupBorder, #50617a) var(--sorting-group-border-opacity, 100%), transparent);
+}
+#task.has-sorting .sorting-group-label { font-size: min(var(--label-sortingGroup-size, 1.375rem), 5dvh); }
+#task.has-sorting .sorting-board .sorting-feedback { display: block; min-height: 1lh; }
+.sorting-surface { container-type: size; min-width: 0; min-height: 0; }
+#task.has-sorting .sorting-contents {
+  --columns: max(1, min(var(--sorting-total), var(--sorting-zone-columns, var(--sorting-auto-columns))));
+  --capacity-rows: round(up, calc(var(--sorting-total) / var(--columns)), 1);
+  --visible-rows: round(up, calc(var(--sorting-visible) / var(--columns)), 1);
+  --tile-gap: min(.3rem, 20cqh / var(--capacity-rows));
+  --tile-size: max(0px, min(
+    calc(100cqw / var(--columns) - var(--tile-gap)),
+    calc((100cqh - (var(--capacity-rows) - 1) * var(--tile-gap)) / var(--capacity-rows))
+  ));
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-content: center;
+  grid-template-columns: repeat(calc(2 * var(--columns)), calc((var(--tile-size) + var(--tile-gap)) / 2));
+  grid-template-rows: repeat(var(--visible-rows), var(--tile-size));
+  gap: var(--tile-gap) 0;
+}
+.sorting-pool { --sorting-zone-columns: var(--sorting-pool-columns); --sorting-zone-image-size: var(--sorting-pool-image-size); }
+.sorting-group { --sorting-zone-columns: var(--sorting-group-columns); --sorting-zone-image-size: var(--sorting-group-image-size); }
+#task.has-sorting .sorting-item {
+  --row: round(down, calc(var(--sorting-index) / var(--columns)), 1);
+  --row-count: min(var(--columns), calc(var(--sorting-visible) - var(--row) * var(--columns)));
+  grid-row: calc(var(--row) + 1);
+  grid-column: calc(1 + var(--columns) - var(--row-count) + 2 * mod(var(--sorting-index), var(--columns))) / span 2;
+  justify-self: center;
+  width: var(--tile-size);
+  height: var(--tile-size);
+  min-height: 0;
+  overflow: hidden;
+  padding: min(.18rem, var(--tile-size) / 10);
+}
+#task.has-sorting .sorting-item img {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: var(--sorting-zone-image-size, 100%);
+  height: var(--sorting-zone-image-size, 100%);
+}
+#task.has-sorting .sorting-item span { font-size: min(1em, var(--tile-size) / 3.2); }
+#task.has-sorting .sorting-item img + span {
+  max-height: 45%;
+  overflow: hidden;
+  font-size: min(1em, var(--tile-size) / 4.4);
 }
