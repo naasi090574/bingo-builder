@@ -243,7 +243,7 @@ function openTaskEditor(task, type = 'oral') {
   const isInteractive = Object.hasOwn(interactiveTaskTitles, taskDraft.type);
   document.querySelector('#task-editor-title').textContent = isInteractive
     ? interactiveTaskTitles[taskDraft.type] : 'Устное задание';
-  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка' };
+  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка' };
   document.querySelector('#task-question-label').textContent = questionLabels[taskDraft.type] ??
     (isInteractive ? 'Текст вопроса или инструкция' : 'Текст задания');
   taskImagesInput.closest('.image-picker').parentElement.hidden = ['magic', 'reveal', 'count'].includes(taskDraft.type);

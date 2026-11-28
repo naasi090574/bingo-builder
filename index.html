@@ -303,6 +303,23 @@
             </label>
           </div>
         </details>
+        <details class="appearance-group">
+          <summary>Собери слово или предложение</summary>
+          <div class="appearance-fields">
+            <label class="range-setting"><span>Размер изображения-образца</span><output for="composeSampleSize"></output>
+              <input id="composeSampleSize" name="composeSampleSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер шрифта элементов</span><output for="composeFontSize"></output>
+              <input id="composeFontSize" name="composeFontSize" type="range" min="50" max="150" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер карточек с элементами</span><output for="composeCardSize"></output>
+              <input id="composeCardSize" name="composeCardSize" type="range" min="50" max="125" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер пустых ячеек</span><output for="composeSlotSize"></output>
+              <input id="composeSlotSize" name="composeSlotSize" type="range" min="50" max="125" data-unit="%">
+            </label>
+          </div>
+        </details>
         <details class="appearance-group" id="task-appearance">
           <summary>Окно задания</summary>
           <div class="appearance-fields">
@@ -546,6 +563,15 @@
         <label>Проверка
           <select id="sequence-check"><option value="instant">Мгновенно</option><option value="batch">Кнопкой «Проверить»</option></select>
         </label>
+        <section id="compose-round-settings" hidden>
+          <label>Порядок раундов
+            <select id="compose-round-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+          </label>
+          <label>Раунд <select id="compose-round-select"></select></label>
+          <div id="compose-round-actions" class="library-actions"></div>
+          <label>Инструкция раунда (необязательно)<textarea id="compose-round-instruction" rows="3"></textarea></label>
+          <div id="compose-round-sample"></div>
+        </section>
         <label id="compose-shuffle-field" class="choice-checkbox" hidden><input id="compose-shuffle" type="checkbox">Перемешивать элементы</label>
         <p id="sequence-order-help" class="task-field-help">Расположите элементы в правильном порядке. В игре они будут перемешаны.</p>
         <div id="sequence-items-draft"></div>

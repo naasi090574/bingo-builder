@@ -201,7 +201,14 @@ function validateProjectData(data) {
       && Number.isFinite(task.imageSize) && task.imageSize >= 25 && task.imageSize <= 100
       && list(task.chains, chain => list(chain, textEntry) && validMemoryChain(chain)) && task.chains.length > 0,
     sequence: task => list(task.items, textEntry) && task.items.length >= 2,
-    compose: task => list(task.items, textEntry) && task.items.length >= 2 && task.items.some(item => !item.extra),
+    compose: task => {
+      const rounds = composeTaskRounds(task);
+      return (!task.rounds || ['sequential', 'random'].includes(task.roundOrder)) &&
+        list(rounds, round => round && text(round.instruction) && (!round.sample || imageEntry(round.sample)) &&
+          typeof round.shuffle === 'boolean' && text(round.followUp) &&
+          list(round.items, textEntry) && round.items.length >= 2 && round.items.some(item => !item.extra)) &&
+        rounds.length > 0;
+    },
   };
   if (!list(data.tasks, task => task && text(task.id) && text(task.text)
       && list(task.images, imageEntry) && (!task.audio || (text(task.audio.name) && task.audio.file instanceof Blob))

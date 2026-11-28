@@ -77,3 +77,10 @@ function choiceTaskRounds(task) {
     options: task.options, showQuestion: true, shuffle: Boolean(task.shuffle),
   }];
 }
+
+function composeTaskRounds(task) {
+  return task.rounds ?? [{
+    items: task.items, instruction: '', sample: null,
+    shuffle: task.shuffle !== false, followUp: task.followUp ?? '',
+  }];
+}

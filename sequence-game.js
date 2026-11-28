@@ -1,6 +1,6 @@
 'use strict';
 
-function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onAnswer, { poolOrder, equivalentItems } = {}) {
+function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onAnswer, { poolOrder, equivalentItems, pageSize = Infinity } = {}) {
   const compose = task.type === 'compose';
   const drag = task.method === 'drag';
   const usesSlots = compose || drag;
@@ -20,20 +20,24 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
   let pointer;
   let ghost;
   let hovered;
+  let poolPage = 0;
+  let slotsPage = 0;
 
   const board = document.createElement('div');
   board.className = drag ? 'sequence-board is-drag' : 'sequence-board';
   board.classList.toggle('has-pictures', urls.some(Boolean));
   if (compose) {
-    const widest = Math.max(...items.map(item => item.text.trim().length));
+    const widest = items.reduce((length, item) => Math.max(length, item.text.trim().length), 0);
     const limit = widest > 14 ? 5 : widest > 6 || urls.some(Boolean) ? 7 : 10;
     const columns = count => Math.ceil(count / Math.ceil(count / limit));
-    const answerColumns = columns(answer.length);
-    const poolColumns = columns(items.length);
+    const visibleAnswers = Math.min(answer.length, pageSize);
+    const visibleItems = Math.min(items.length, pageSize);
+    const answerColumns = columns(visibleAnswers);
+    const poolColumns = columns(visibleItems);
     board.style.setProperty('--compose-answer-columns', answerColumns);
     board.style.setProperty('--compose-pool-columns', poolColumns);
     board.style.setProperty('--compose-rows',
-      Math.ceil(answer.length / answerColumns) + Math.ceil(items.length / poolColumns));
+      Math.ceil(visibleAnswers / answerColumns) + Math.ceil(visibleItems / poolColumns));
   }
   board.style.setProperty('--sequence-preferred-columns', items.length <= 5 ? items.length : Math.ceil(items.length / 2));
   board.dataset.rows = items.length <= 5 ? '1' : '2';
@@ -101,6 +105,36 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
     return element;
   }
 
+  function navigation(label, page, count, changePage) {
+    const pages = Math.ceil(count / pageSize);
+    if (pages <= 1) return [];
+    const bar = document.createElement('nav');
+    bar.className = 'compose-pagination';
+    bar.setAttribute('aria-label', label);
+    const marker = document.createElement('span');
+    marker.textContent = `${label}: ${page + 1} из ${pages}`;
+    for (const [direction, symbol, name] of [[-1, '←', 'Предыдущая страница'], [1, '→', 'Следующая страница']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'task-action';
+      button.textContent = symbol;
+      button.setAttribute('aria-label', `${name} — ${label}`);
+      const target = page + direction;
+      button.disabled = target < 0 || target >= pages;
+      button.addEventListener('click', () => {
+        changePage(target);
+        render();
+        const buttons = board.querySelectorAll(`nav[aria-label="${label}"] button`);
+        const preferred = direction < 0 ? 0 : 1;
+        const focusTarget = buttons[preferred]?.disabled ? buttons[1 - preferred] : buttons[preferred];
+        focusTarget?.focus();
+      });
+      bar.append(button);
+      if (direction < 0) bar.append(marker);
+    }
+    return [bar];
+  }
+
   function render() {
     const active = board.contains(document.activeElement) ? document.activeElement : null;
     board.classList.toggle('is-complete', completed);
@@ -109,7 +143,10 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
     pool.setAttribute('role', 'group');
     pool.setAttribute('aria-label', 'Элементы последовательности');
     if (!usesSlots || !completed) {
-      for (const index of completed ? positions : order) {
+      const available = usesSlots ? order.filter(index => !positions.includes(index)) : (completed ? positions : order);
+      poolPage = Math.max(0, Math.min(poolPage, Math.ceil(available.length / pageSize) - 1));
+      const start = Number.isFinite(pageSize) ? poolPage * pageSize : 0;
+      for (const index of available.slice(start, start + pageSize)) {
         const position = positions.indexOf(index);
         if (usesSlots && position >= 0) continue;
         pool.append(makeCard(index, position < 0 ? null : position));
@@ -119,7 +156,9 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
       const slots = grid('sequence-slots');
       slots.setAttribute('role', 'group');
       slots.setAttribute('aria-label', compose ? 'Составленный ответ' : 'Порядок элементов');
-      positions.forEach((index, position) => {
+      const firstSlot = Number.isFinite(pageSize) ? slotsPage * pageSize : 0;
+      positions.slice(firstSlot, firstSlot + pageSize).forEach((index, offset) => {
+        const position = firstSlot + offset;
         const slot = document.createElement('div');
         slot.className = 'sequence-slot';
         slot.dataset.slot = position;
@@ -138,7 +177,8 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
         slot.append(number);
         slots.append(slot);
       });
-      if (completed) board.replaceChildren(slots);
+      const slotNav = navigation('Ячейки', slotsPage, positions.length, page => { slotsPage = page; });
+      if (completed) board.replaceChildren(...slotNav, slots);
       else {
         const returnButton = document.createElement('button');
         returnButton.className = 'sequence-return';
@@ -146,7 +186,11 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
         returnButton.dataset.return = '';
         returnButton.textContent = 'Вернуть в список';
         returnButton.hidden = selected === null || !positions.includes(selected);
-        if (compose) board.replaceChildren(slots, pool, returnButton);
+        if (compose) {
+          const remaining = order.length - positions.filter(index => index !== null).length;
+          const poolNav = navigation('Элементы', poolPage, remaining, page => { poolPage = page; });
+          board.replaceChildren(...slotNav, slots, ...poolNav, pool, returnButton);
+        }
         else board.replaceChildren(pool, slots, returnButton);
       }
     } else board.replaceChildren(pool);
@@ -229,8 +273,10 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
       if (card) choose(Number(card.dataset.item));
     } else if (compose && !drag && card && !slot) {
       const destination = positions.indexOf(null);
-      if (destination >= 0) move(Number(card.dataset.item), destination);
-      else if (selected !== null) move(Number(card.dataset.item), positions.indexOf(selected));
+      if (destination >= 0) {
+        if (Number.isFinite(pageSize)) slotsPage = Math.floor(destination / pageSize);
+        move(Number(card.dataset.item), destination);
+      } else if (selected !== null) move(Number(card.dataset.item), positions.indexOf(selected));
     } else if (compose && !drag && slot && card && selected === Number(card.dataset.item)) {
       move(selected, -1);
     } else if (selected !== null && slot && selected !== Number(card?.dataset.item)) {
@@ -310,4 +356,63 @@ function mountSequenceTask(task, container, checkButton, mediaUrl, setReady, onA
     clearTimeout(feedbackTimer);
     checkButton.removeEventListener('click', check);
   };
+}
+
+function mountComposeTask(task, container, checkButton, mediaUrl, setReady, onAnswer) {
+  const configured = composeTaskRounds(task);
+  const rounds = task.roundOrder === 'random' ? shuffle(configured, Math.random) : configured;
+  const counter = document.createElement('p');
+  counter.className = 'compose-round-counter';
+  counter.setAttribute('role', 'status');
+  const instruction = document.createElement('p');
+  instruction.className = 'task-text compose-round-instruction';
+  const sample = document.createElement('img');
+  sample.className = 'compose-round-sample';
+  const stage = document.createElement('div');
+  stage.className = 'compose-round-stage';
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'task-action compose-next-round';
+  next.textContent = 'Далее';
+  container.append(counter, instruction, sample, stage, next);
+  const urls = new Map();
+  let disposeRound;
+  let index = 0;
+
+  function roundMediaUrl(blob) {
+    if (!urls.has(blob)) urls.set(blob, mediaUrl(blob));
+    return urls.get(blob);
+  }
+
+  function showRound() {
+    disposeRound?.();
+    stage.replaceChildren();
+    const round = rounds[index];
+    const final = index === rounds.length - 1;
+    counter.textContent = `Раунд ${index + 1} из ${rounds.length}`;
+    instruction.textContent = round.instruction;
+    instruction.hidden = !round.instruction.trim();
+    sample.hidden = !round.sample;
+    if (round.sample) {
+      sample.src = roundMediaUrl(round.sample.image);
+      sample.alt = round.sample.name;
+    } else sample.removeAttribute('src');
+    next.hidden = true;
+    setReady(false);
+    // Keep existing short layouts; give long exercises separately navigable sets of cards and slots.
+    const pageSize = round.items.length > (task.rounds ? 16 : 20) ? 12 : Infinity;
+    stage.classList.toggle('is-paged', Number.isFinite(pageSize));
+    disposeRound = mountSequenceTask({ ...task, ...round }, stage, checkButton, roundMediaUrl, correct => {
+      next.hidden = !correct || final;
+      setReady(correct && final);
+    }, onAnswer, { pageSize });
+  }
+
+  next.addEventListener('click', () => {
+    index++;
+    showRound();
+    stage.querySelector('.sequence-pool button')?.focus();
+  });
+  showRound();
+  return () => disposeRound?.();
 }

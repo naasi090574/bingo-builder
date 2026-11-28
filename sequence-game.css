@@ -128,7 +128,7 @@
 }
 #task.has-compose .sequence-pool {
   --sequence-columns: var(--compose-pool-columns);
-  min-height: calc(var(--sequence-card-height) + .35rem);
+  min-height: calc(var(--sequence-card-height) * var(--compose-card-size, 1) + .35rem);
   padding-top: .35rem;
   border-top: 1px solid var(--border);
 }
@@ -141,3 +141,51 @@
   #task.has-compose .sequence-pool { --sequence-columns: min(5, var(--compose-pool-columns)); }
   #task.has-compose .sequence-slots { --sequence-columns: min(5, var(--compose-answer-columns)); }
 }
+
+#task.has-compose :is(.compose-round-counter, .compose-round-instruction) { margin: 0; text-align: center; }
+#task.has-compose .compose-round-instruction { font-size: min(1.45rem, var(--individual-task-size, var(--label-task-size, 1.25rem))); }
+#task.has-compose .compose-round-sample {
+  display: block;
+  width: calc(100% * var(--compose-sample-size, 1));
+  height: calc(16dvh * var(--compose-sample-size, 1));
+  object-fit: contain;
+  justify-self: center;
+}
+#task.has-compose .compose-round-stage { display: grid; min-width: 0; gap: .3rem; }
+#task.has-compose .compose-next-round { justify-self: center; }
+#task.has-compose .sequence-pool .sequence-card {
+  min-height: calc(var(--sequence-card-height) * var(--compose-card-size, 1));
+}
+#task.has-compose .sequence-slots .sequence-slot {
+  min-height: calc(var(--sequence-card-height) * var(--compose-slot-size, 1));
+}
+#task.has-compose .sequence-card {
+  font-size: calc(var(--individual-taskAnswer-size, var(--label-taskAnswer-size, var(--answer-size))) *
+    var(--compose-font-size, 1));
+}
+#task.has-compose .sequence-pool {
+  grid-auto-rows: minmax(calc(var(--sequence-card-height) * var(--compose-card-size, 1)), auto);
+}
+#task.has-compose .sequence-slots {
+  grid-auto-rows: minmax(calc(var(--sequence-card-height) * var(--compose-slot-size, 1)), auto);
+}
+#task.has-compose .compose-round-stage.is-paged .sequence-board {
+  --compose-card-space: 37dvh;
+}
+#task.has-compose:has(.compose-round-sample:not([hidden])) .sequence-board {
+  --compose-card-space: 40dvh;
+}
+#task.has-compose:has(.compose-round-sample:not([hidden])) .is-paged .sequence-board {
+  --compose-card-space: 29dvh;
+}
+.compose-pagination {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  font-size: .85rem;
+}
+#task .compose-pagination button { padding: .12rem .55rem; }
+#task .compose-pagination button:disabled { opacity: .45; }

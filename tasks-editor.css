@@ -165,3 +165,5 @@ body:has(#task-editor[open] #individual-task-appearance[open]) .preview-stage {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+#compose-round-settings { display: grid; gap: .55rem; }

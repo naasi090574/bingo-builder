@@ -28,7 +28,7 @@ const interactiveTasks = {
   magic: { label: 'Волшебное превращение', mount: mountMagicTask },
   memory: { label: 'Запомни порядок', mount: mountMemoryTask },
   sequence: { label: 'Восстанови последовательность', mount: mountSequenceTask },
-  compose: { label: 'Собери слово или предложение', mount: mountSequenceTask },
+  compose: { label: 'Собери слово или предложение', mount: mountComposeTask },
 };
 const choiceCheckButton = document.querySelector('#check-choice');
 let disposeInteractiveTask;

@@ -40,6 +40,10 @@ const appearanceScales = {
   cellRadius: ['--cell-radius', 0, 40, 'px'],
   activeBadgeOpacity: ['--active-badge-fill', 0, 100, '%'],
   idleBadgeOpacity: ['--idle-badge-fill', 0, 100, '%'],
+  composeSampleSize: ['--compose-sample-size', 25, 100, 'ratio'],
+  composeFontSize: ['--compose-font-size', 50, 150, 'ratio'],
+  composeCardSize: ['--compose-card-size', 50, 125, 'ratio'],
+  composeSlotSize: ['--compose-slot-size', 50, 125, 'ratio'],
   choiceDropImageSize: ['--choice-drop-image-size', 25, 100, '%'],
   choiceDropWidth: ['--choice-drop-width', 25, 65, '%'],
   choiceDropColumns: ['--choice-drop-columns', 0, 4, ''],
@@ -101,7 +105,9 @@ function applyAppearance({ values, image, imageVersion }) {
     set(key, property, /^#[0-9a-f]{6}$/i.test(values[key]) ? values[key] : '');
   const setScale = (key, property, min, max, unit) => {
     const value = Number(values[key]);
-    set(key, property, Number.isFinite(value) ? Math.max(min, Math.min(max, value)) + unit : '');
+    const clamped = Math.max(min, Math.min(max, value));
+    const formatted = unit === 'ratio' ? String(clamped / 100) : clamped + unit;
+    set(key, property, Number.isFinite(value) ? formatted : '');
   };
 
   for (const [key, property] of Object.entries(appearanceColors)) setColor(key, property);

@@ -316,3 +316,24 @@ test('choice rounds preserve separate question media, visibility and shuffle set
     assert.equal(await newTask.rounds[1].audio.file.text(), 'question audio');
   })()`, context);
 });
+
+test('composition rounds preserve long sequences, instructions and samples', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const image = new File(['sample image'], 'образец.png', { type: 'image/png' });
+    const items = [{ text: 'КО' }, { text: 'Т' }];
+    const legacy = { ...data.tasks[0], type: 'compose', items, shuffle: false, followUp: 'Прочитай.' };
+    data.tasks = [legacy, { ...legacy, id: 'compose-rounds', roundOrder: 'random', rounds: [
+      { instruction: 'Первое слово', items, sample: { image, name: image.name }, shuffle: false, followUp: '' },
+      { instruction: 'Предложение', items: Array.from({ length: 30 }, (_, i) => ({ text: 'Слово ' + i })),
+        sample: null, shuffle: true, followUp: 'Прочитай.' },
+    ] }];
+    const [oldTask, newTask] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(composeTaskRounds(oldTask)[0].shuffle, false);
+    assert.equal(composeTaskRounds(oldTask)[0].followUp, 'Прочитай.');
+    assert.equal(newTask.roundOrder, 'random');
+    assert.equal(newTask.rounds[1].items.length, 30);
+    assert.equal(newTask.rounds[1].shuffle, true);
+    assert.equal(await newTask.rounds[0].sample.image.text(), 'sample image');
+  })()`, context);
+});
