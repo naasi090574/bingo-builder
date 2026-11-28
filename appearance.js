@@ -53,6 +53,11 @@ const individualTaskTypographyKeys = ['task', 'taskAnswer'];
 function typographyValue(key, field, value) {
   if (field === 'Font') return Object.hasOwn(appearanceFonts, value) ? appearanceFonts[value].css : '';
   if (field === 'Color') return /^#[0-9a-f]{6}$/i.test(value) ? value : '';
+  if (field === 'Spacing') {
+    const spacing = Number(value);
+    return value != null && value !== '' && Number.isFinite(spacing)
+      ? `${Math.max(-2, Math.min(10, spacing)) / 16}rem` : '';
+  }
   const size = Number(value);
   const { min, max } = labelStyles[key];
   return value != null && value !== '' && Number.isFinite(size)

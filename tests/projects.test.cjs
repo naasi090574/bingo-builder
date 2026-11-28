@@ -29,12 +29,25 @@ test('project files preserve image and audio bytes, names, settings and manual p
       ...data.cards, manual: true, placements: { 3: [['apple'], []], 4: [['pear'], []] },
       cards: [...data.cards.cards, { id: 'uploaded', label: 'Своё', image, imageSample: new Uint8ClampedArray([255, 4]) }],
     };
-    data.tasks[0] = { ...data.tasks[0], audio: { name: audio.name, file: audio }, images: [{ name: image.name, image }] };
+    const design = {
+      window: { background: '#180f2a', opacity: '40', radius: '30' },
+      button: { background: '#ffe897', color: '#221100', thickness: '0' },
+      card: { opacity: '0', thickness: '0' },
+      selected: { shape: 'circle', color: '#334455', thickness: '2', opacity: '45' },
+      right: { shape: 'glow', color: '#56ff22', thickness: '4', opacity: '80' },
+      wrong: { shape: 'square', color: '#ff2211', thickness: '3', opacity: '90' },
+      layout: { gap: '18' },
+    };
+    const typography = { task: { Font: 'serif', Color: '#eeddee', Size: '38', Spacing: '2.5' } };
+    data.tasks[0] = { ...data.tasks[0], design, typography, audio: { name: audio.name, file: audio }, images: [{ name: image.name, image }] };
     data.tokens = normalizeTokenSettings({ shared: false, players: [{ shape: 'custom', image, animation: 'jump' }] });
     const sounds = data.sounds;
     sounds.events.draw.source = 'custom';
     sounds.events.draw.upload = { id: 'clip', name: audio.name, file: audio };
     const restored = await importProjectFile(await exportProjectFile(data));
+    assert.deepEqual(restored.tasks[0].design, design);
+    assert.deepEqual(restored.tasks[0].typography, typography);
+    assert.equal(restored.tasks[1].design, undefined);
     assert.equal(restored.settings.victory, 'vertical');
     assert.equal(restored.settings.size, 3);
     assert.equal(restored.cards.cards.length, data.cards.cards.length);

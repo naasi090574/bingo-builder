@@ -15,50 +15,197 @@ const taskDraftImages = document.querySelector('#task-draft-images');
 const taskAudioName = document.querySelector('#task-audio-name');
 const removeTaskAudio = document.querySelector('#remove-task-audio');
 const individualTaskAppearance = document.querySelector('#individual-task-appearance');
+const taskAppearanceMode = document.createElement('select');
+taskAppearanceMode.setAttribute('aria-label', 'Режим оформления задания');
+taskAppearanceMode.add(new Option('Использовать общие настройки игры', 'general'));
+taskAppearanceMode.add(new Option('Использовать индивидуальные настройки задания', 'individual'));
+const resetTaskAppearance = document.createElement('button');
+resetTaskAppearance.type = 'button';
+resetTaskAppearance.textContent = 'Вернуть общие настройки';
+const taskAppearanceOptions = document.createElement('div');
+taskAppearanceOptions.className = 'appearance-fields';
+individualTaskAppearance.append(taskAppearanceMode, resetTaskAppearance, taskAppearanceOptions);
+
+function updateTaskAppearancePreview() {
+  previewTaskAppearance(taskDraft);
+}
+
+function taskAppearanceDefault(group, key, fallback) {
+  const surfacePrefix = group === 'card'
+    ? (taskDraft.type === 'sorting' ? 'sortingItem' : 'choiceOption')
+    : (taskDraft.type === 'sorting' ? 'sortingGroup' : 'choiceDrop');
+  const surfaceSuffix = { background: 'Background', opacity: 'Opacity', border: 'Border', thickness: 'BorderWidth', borderOpacity: 'BorderOpacity', radius: 'Radius' };
+  const surfaceName = group === 'card' || group === 'area' ? surfacePrefix + surfaceSuffix[key] : '';
+  const highlightName = group[0].toUpperCase() + group.slice(1);
+  const name = {
+    window: { background: 'taskBackground', opacity: 'taskOpacity', border: 'taskBorder', thickness: 'taskBorderWidth', radius: 'taskRadius' },
+    button: { background: 'taskButtonBackground', color: labelColorKey('taskButton', labelStyles.taskButton) },
+    layout: { groupHeight: 'sortingGroupHeight', dropWidth: 'choiceDropWidth' },
+  }[group]?.[key] ?? (key === 'color' && taskHighlightGroups.includes(group)
+    ? (taskDraft.type === 'sorting' && group !== 'selected' ? 'sortingItem' : 'choiceOption') + highlightName
+    : surfaceName);
+  return appearanceForm.elements[name]?.value || fallback;
+}
+
+function addTaskAppearanceGroup(title) {
+  const group = document.createElement('details');
+  group.className = 'appearance-group appearance-subgroup';
+  const summary = document.createElement('summary');
+  summary.textContent = title;
+  const fields = document.createElement('div');
+  fields.className = 'appearance-fields';
+  group.append(summary, fields);
+  taskAppearanceOptions.append(group);
+  return { group, fields };
+}
+
 const individualTypographyFields = individualTaskTypographyKeys.map(key => {
-  const group = document.createElement('fieldset');
-  group.className = 'appearance-fields';
-  const legend = document.createElement('legend');
-  legend.textContent = labelStyles[key].label;
+  const { group, fields } = addTaskAppearanceGroup(labelStyles[key].label);
   const inherit = document.createElement('label');
   inherit.className = 'choice-checkbox';
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
   inherit.append(checkbox, 'Использовать общие настройки');
-  const fields = document.createElement('div');
-  fields.className = 'appearance-fields';
-  fields.innerHTML = typographyFields(key, 'individual-');
+  fields.innerHTML = typographyFields(key, 'individual-') + `
+    <label class="range-setting"><span>Межбуквенный интервал</span><output></output>
+      <input name="${key}Spacing" type="range" min="-2" max="10" step=".5" data-unit=" пкс">
+    </label>`;
   const controls = [...fields.querySelectorAll('input, select')];
-  const output = fields.querySelector('output');
-  const range = fields.querySelector('input[type="range"]');
+  function updateOutputs() {
+    for (const range of fields.querySelectorAll('input[type="range"]')) {
+      range.parentElement.querySelector('output').value = range.value + range.dataset.unit;
+    }
+  }
   function update() {
     fields.hidden = checkbox.checked;
-    output.value = range.value + range.dataset.unit;
+    updateOutputs();
     const typography = { ...taskDraft.typography };
     if (checkbox.checked) delete typography[key];
     else typography[key] = Object.fromEntries(controls.map(control =>
       [control.name.slice(key.length), control.value]));
     taskDraft.typography = Object.keys(typography).length ? typography : undefined;
-    previewTaskTypography(taskDraft.id, taskDraft.typography);
+    updateTaskAppearancePreview();
   }
-  group.append(legend, inherit, fields);
+  group.insertBefore(inherit, fields);
   group.addEventListener('input', update);
-  individualTaskAppearance.append(group);
-  return { key, checkbox, fields, controls, output, range };
+  return { key, group, checkbox, fields, controls, updateOutputs };
 });
 
-function renderIndividualTaskAppearance() {
-  individualTaskAppearance.open = false;
-  for (const { key, checkbox, fields, controls, output, range } of individualTypographyFields) {
+const visualTaskFields = Object.entries(taskAppearanceGroups).map(([key, [title, definitions]]) => {
+  const { group, fields } = addTaskAppearanceGroup(title);
+  const inherit = document.createElement('label');
+  inherit.className = 'choice-checkbox';
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  inherit.append(checkbox, 'Использовать общие настройки');
+  group.insertBefore(inherit, fields);
+  if (key === 'area' || key === 'card') {
+    const help = document.createElement('p');
+    help.className = 'task-field-help';
+    help.textContent = 'Чтобы убрать подложку, задайте непрозрачность 0%. Чтобы убрать рамку, задайте толщину 0 пкс.';
+    fields.append(help);
+  }
+  const controls = Object.entries(definitions).filter(([, definition]) => definition).map(([name, definition]) => {
+    const [label, , min, max, unit] = definition;
+    const row = document.createElement('label');
+    const caption = document.createElement('span');
+    caption.textContent = label;
+    const choices = typeof min === 'object' ? min : null;
+    const control = document.createElement(choices ? 'select' : 'input');
+    const output = document.createElement('output');
+    if (choices) {
+      for (const [value, text] of Object.entries(choices)) control.add(new Option(text, value));
+    } else control.type = min === undefined ? 'color' : 'range';
+    control.id = `task-custom-${key}-${name}`;
+    row.className = choices ? '' : min === undefined ? 'color-setting' : 'range-setting';
+    row.append(caption);
+    if (control.type === 'range') {
+      control.min = min;
+      control.max = max;
+      output.htmlFor = control.id;
+      row.append(output);
+    }
+    row.append(control);
+    fields.append(row);
+    return { name, row, control, output, unit, definition };
+  });
+  function updateOutputs() {
+    for (const { control, output, unit } of controls) if (unit) output.value = control.value + unit;
+  }
+  group.addEventListener('input', () => {
+    fields.hidden = checkbox.checked;
+    updateOutputs();
+    const design = { ...taskDraft.design };
+    if (checkbox.checked) delete design[key];
+    else design[key] = {
+      ...design[key],
+      ...Object.fromEntries(controls.filter(({ row }) => !row.hidden)
+        .map(({ name, control }) => [name, control.value])),
+    };
+    taskDraft.design = Object.keys(design).length ? design : undefined;
+    updateTaskAppearancePreview();
+  });
+  return { key, group, fields, checkbox, controls, updateOutputs };
+});
+
+function renderIndividualTaskAppearance(reset = true) {
+  if (reset) {
+    individualTaskAppearance.open = false;
+    taskAppearanceMode.value = taskDraft.useGeneralAppearance !== true && (taskDraft.typography || taskDraft.design)
+      ? 'individual' : 'general';
+  }
+  const individual = taskAppearanceMode.value === 'individual';
+  taskAppearanceOptions.hidden = !individual;
+  resetTaskAppearance.hidden = !individual;
+  const type = taskDraft.type;
+  for (const { key, group, checkbox, fields, controls, updateOutputs } of individualTypographyFields) {
+    if (reset) group.open = false;
+    group.hidden = key === 'taskAnswer' && !['choice', 'odd', 'sorting', 'pairs', 'sequence', 'compose', 'memory', 'double'].includes(type);
     const saved = taskDraft.typography?.[key];
     checkbox.checked = !saved;
     fields.hidden = checkbox.checked;
     for (const control of controls) {
-      control.value = saved?.[control.name.slice(key.length)] ?? appearanceForm.elements[control.name].value;
+      control.value = saved?.[control.name.slice(key.length)] ?? appearanceForm.elements[control.name]?.value ?? '0';
     }
-    output.value = range.value + range.dataset.unit;
+    updateOutputs();
+  }
+  for (const { key, group, checkbox, fields, controls, updateOutputs } of visualTaskFields) {
+    if (reset) group.open = false;
+    group.hidden = (taskHighlightGroups.includes(key) && !taskHighlightTypes.includes(type)) ||
+      (key === 'area' && (!taskAreaTypes.includes(type) || (type === 'choice' && taskDraft.method !== 'drag')));
+    const saved = taskDraft.design?.[key];
+    checkbox.checked = !saved;
+    fields.hidden = checkbox.checked;
+    for (const { name, row, control, definition } of controls) {
+      row.hidden = (name === 'groupHeight' && type !== 'sorting') ||
+        (name === 'width' && (!taskAreaTypes.includes(type) || type === 'choice')) ||
+        (name === 'dropWidth' && (type !== 'choice' || taskDraft.method !== 'drag')) ||
+        (key === 'area' && name === 'radius' && type === 'double' && appearanceForm.elements.doubleShape.value === 'circle');
+      control.value = saved?.[name] ?? taskAppearanceDefault(key, name, definition[1]);
+    }
+    updateOutputs();
   }
 }
+
+function restoreGeneralTaskAppearance() {
+  taskAppearanceMode.value = 'general';
+  delete taskDraft.typography;
+  delete taskDraft.design;
+  delete taskDraft.useGeneralAppearance;
+  renderIndividualTaskAppearance(false);
+  updateTaskAppearancePreview();
+}
+
+taskAppearanceMode.addEventListener('change', () => {
+  if (taskAppearanceMode.value === 'general' && (taskDraft.typography || taskDraft.design)) taskDraft.useGeneralAppearance = true;
+  else delete taskDraft.useGeneralAppearance;
+  renderIndividualTaskAppearance(false);
+  updateTaskAppearancePreview();
+});
+resetTaskAppearance.addEventListener('click', restoreGeneralTaskAppearance);
+document.querySelector('#choice-method').addEventListener('change', () => {
+  if (taskDraft.type === 'choice') renderIndividualTaskAppearance(false);
+});
 
 const interactiveTaskTitles = {
   choice: 'Выбери правильный ответ',
@@ -90,8 +237,8 @@ function sendRoundTaskPreview(content, open = true) {
   frame.contentWindow.postMessage({ type: 'bingo:round-task-draft', task: content, open }, appearanceOrigin());
 }
 
-function previewTaskTypography(id, typography) {
-  frame.contentWindow.postMessage({ type: 'bingo:preview-task-typography', id, typography }, appearanceOrigin());
+function previewTaskAppearance({ id, typography, design, useGeneralAppearance }) {
+  frame.contentWindow.postMessage({ type: 'bingo:preview-task-appearance', id, typography, design, useGeneralAppearance }, appearanceOrigin());
 }
 
 function notifyTaskViews() {
@@ -137,7 +284,7 @@ function moveTask(id, direction) {
 function duplicateTask(id) {
   updateTasks(tasks => {
     const index = tasks.findIndex(task => task.id === id);
-    if (index >= 0) tasks.splice(index + 1, 0, { ...tasks[index], id: newTaskId() });
+    if (index >= 0) tasks.splice(index + 1, 0, { ...structuredClone(tasks[index]), id: newTaskId() });
     return tasks;
   });
 }
@@ -434,10 +581,20 @@ individualTaskAppearance.addEventListener('toggle', () => {
     return;
   }
   const saved = taskList.find(task => task.id === taskDraft.id);
-  const content = saved ?? { ...taskDraft, text: taskForm.elements.text.value };
+  let content = taskDraft.type === 'oral' ? {
+    ...taskDraft, rounds: taskDraft.rounds, previewRound: oralRoundIndex,
+  } : saved ?? { ...taskDraft, text: taskForm.elements.text.value };
+  if (!saved && ['double', 'magic', 'memory'].includes(taskDraft.type) &&
+      !(taskDraft.type === 'double'
+        ? taskDraft.elements.filter(item => doubleElementReady(item, taskDraft.display)).length >= taskDraft.cardSize * 2 - 1 &&
+          (taskDraft.roundMode === 'automatic' || taskDraft.rounds.length > 0)
+        : taskDraft.type === 'magic' ? taskDraft.rounds.every(validMagicRound)
+          : taskDraft.chains.every(validMemoryChain))) {
+    content = { id: taskDraft.id, type: 'oral', text: taskForm.elements.text.value, images: [], audio: null };
+  }
   frame.contentWindow.postMessage({
     type: 'bingo:open-task-style-preview',
-    task: { ...content, typography: taskDraft.typography },
+    task: { ...content, typography: taskDraft.typography, design: taskDraft.design, useGeneralAppearance: taskDraft.useGeneralAppearance },
   }, appearanceOrigin());
 });
 
@@ -453,7 +610,7 @@ taskEditor.addEventListener('close', () => {
     clearTaskOptionThumbs();
     const saved = taskList.find(task => task.id === taskDraft.id);
     if (saved && ['reveal', 'count'].includes(saved.type)) sendRoundTaskPreview(saved, false);
-    else if (saved) previewTaskTypography(taskDraft.id, saved.typography);
+    else if (saved) previewTaskAppearance(saved);
     else frame.contentWindow.postMessage({
       type: 'bingo:close-task-style-preview', id: taskDraft.id,
     }, appearanceOrigin());

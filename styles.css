@@ -223,16 +223,16 @@ h2 { margin: 0; font-size: clamp(1rem, 1.6vw, 1.35rem); }
 .status[role="status"] { overflow-wrap: anywhere; }
 
 #task {
-  --task-frame: var(--task-border-width, 1px);
+  --task-frame: var(--task-custom-window-thickness, var(--task-border-width, 1px));
   width: fit-content;
   min-width: min(19rem, 78%);
   max-width: 78%;
   max-height: 94dvh;
   padding: 0;
   overflow: hidden;
-  border: var(--task-frame) solid var(--task-border, var(--mint));
-  border-radius: var(--task-radius, 24px);
-  background: color-mix(in srgb, var(--task-background, var(--panel)) var(--task-opacity, 100%), transparent);
+  border: var(--task-frame) solid var(--task-custom-window-border, var(--task-border, var(--mint)));
+  border-radius: var(--task-custom-window-radius, var(--task-radius, 24px));
+  background: color-mix(in srgb, var(--task-custom-window-background, var(--task-background, var(--panel))) var(--task-custom-window-opacity, var(--task-opacity, 100%)), transparent);
   color: var(--text);
   box-shadow: 0 0 60px #6bf4c12b;
 }

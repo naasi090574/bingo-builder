@@ -260,9 +260,26 @@ function taskMediaUrl(blob) {
   return url;
 }
 
-function applyIndividualTaskTypography(typography) {
+function applyIndividualTaskAppearance({ typography, design, useGeneralAppearance } = {}) {
+  if (useGeneralAppearance === true) {
+    typography = undefined;
+    design = undefined;
+  }
+  for (const [group, [, fields]] of Object.entries(taskAppearanceGroups)) {
+    for (const [key, field] of Object.entries(fields)) {
+      if (!field) continue;
+      const name = `--task-custom-${group}-${key}`;
+      const value = taskAppearanceValue(field, design?.[group]?.[key]);
+      if (key === 'shape') {
+        if (value) task.dataset[`highlight${group}`] = value;
+        else delete task.dataset[`highlight${group}`];
+      } else if (value) task.style.setProperty(name, value);
+      else task.style.removeProperty(name);
+    }
+    task.toggleAttribute(`data-custom-${group}`, Boolean(design?.[group]));
+  }
   for (const key of individualTaskTypographyKeys) {
-    for (const field of ['Font', 'Size', 'Color']) {
+    for (const field of ['Font', 'Size', 'Color', 'Spacing']) {
       const property = `--individual-${key}-${field.toLowerCase()}`;
       const value = typographyValue(key, field, typography?.[key]?.[field]);
       if (value) task.style.setProperty(property, value);
@@ -276,10 +293,10 @@ function showTask(content, preview = false, progress) {
   previewingTask = preview;
   displayedTaskId = content?.id;
   setTaskSoundOpen(true);
-  applyIndividualTaskTypography(content?.typography);
+  applyIndividualTaskAppearance(content);
   const oralRounds = content?.type === 'oral' ? oralTaskRounds(content) : null;
-  const rounds = progress?.rounds ?? (oralRounds && content.roundOrder === 'random' ? shuffle(oralRounds, Math.random) : oralRounds);
-  const roundIndex = progress?.index ?? 0;
+  const rounds = progress?.rounds ?? (oralRounds && content.previewRound == null && content.roundOrder === 'random' ? shuffle(oralRounds, Math.random) : oralRounds);
+  const roundIndex = progress?.index ?? (preview ? content?.previewRound : undefined) ?? 0;
   const current = rounds ? rounds[roundIndex] : content;
   const nextOralRound = Boolean(rounds && roundIndex + 1 < rounds.length);
   taskText.textContent = typeof current === 'string' ? current : current?.text ?? '';
@@ -518,9 +535,9 @@ window.addEventListener('message', event => {
     receivedTaskUpdate = true;
     replaceGameTasks(event.data.tasks);
   }
-  if (event.data?.type === 'bingo:preview-task-typography' && task.open &&
+  if (event.data?.type === 'bingo:preview-task-appearance' && task.open &&
       displayedTaskId && event.data.id === displayedTaskId) {
-    applyIndividualTaskTypography(event.data.typography);
+    applyIndividualTaskAppearance(event.data);
   }
   if (event.data?.type === 'bingo:round-task-draft' &&
       (task.open ? previewingTask && (event.data.open || displayedTaskId === event.data.task.id) : event.data.open)) {
@@ -528,7 +545,7 @@ window.addEventListener('message', event => {
   }
   if (event.data?.type === 'bingo:open-task-style-preview') {
     const content = event.data.task;
-    if (task.open && displayedTaskId === content.id) applyIndividualTaskTypography(content.typography);
+    if (task.open && displayedTaskId === content.id) applyIndividualTaskAppearance(content);
     else if (!task.open || previewingTask) showTask(content, true);
   }
   if (event.data?.type === 'bingo:close-task-style-preview' && task.open &&
