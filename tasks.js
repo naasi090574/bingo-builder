@@ -72,10 +72,17 @@ function validMagicRound(round) {
 }
 
 function choiceTaskRounds(task) {
-  return task.rounds ?? [{
-    text: task.text, images: task.images ?? [], audio: task.audio,
+  const legacyImages = task.images ?? [];
+  if (task.rounds == null) return [{
+    text: task.text, images: legacyImages, audio: task.audio,
     options: task.options, showQuestion: true, shuffle: Boolean(task.shuffle),
   }];
+  if (!Array.isArray(task.rounds) || !legacyImages.length) return task.rounds;
+  // Early projects may still have illustrations stored on the task itself.
+  return task.rounds.map((round, index) => {
+    if (index !== 0 || !round || (round.images != null && !Array.isArray(round.images))) return round;
+    return { ...round, images: [...legacyImages, ...(round.images ?? [])] };
+  });
 }
 
 function composeTaskRounds(task) {

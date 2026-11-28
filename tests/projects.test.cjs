@@ -337,3 +337,19 @@ test('composition rounds preserve long sequences, instructions and samples', asy
     assert.equal(await newTask.rounds[0].sample.image.text(), 'sample image');
   })()`, context);
 });
+
+test('choice tasks keep legacy question illustrations and retain round-specific images', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const media = name => ({ name, image: new File([name], name, { type: 'image/png' }) });
+    const options = [{ text: 'Кот', correct: true }, { text: 'Кит' }];
+    const legacy = { ...data.tasks[0], type: 'choice', images: [media('старый.png')], options };
+    const round = { text: 'Вопрос', images: [], audio: null, options, shuffle: false, showQuestion: true };
+    data.tasks = [legacy, { ...legacy, id: 'mixed', roundOrder: 'sequential',
+      rounds: [round, { ...round, images: [media('второй.png')] }] }];
+    const [oldTask, mixed] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(await choiceTaskRounds(oldTask)[0].images[0].image.text(), 'старый.png');
+    assert.deepEqual(choiceTaskRounds(mixed).map(item => item.images.map(image => image.name)),
+      [['старый.png'], ['второй.png']]);
+  })()`, context);
+});

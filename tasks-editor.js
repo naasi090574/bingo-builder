@@ -7,6 +7,9 @@ const taskEditor = document.querySelector('#task-editor');
 const taskForm = document.querySelector('#edit-task');
 const taskEditorStatus = document.querySelector('#task-editor-status');
 const taskImagesInput = document.querySelector('#task-images-input');
+const taskImagesBlock = document.querySelector('#task-question-illustrations');
+const taskImagesHome = document.querySelector('#task-images-home');
+const choiceRoundIllustrations = document.querySelector('#choice-round-illustrations');
 const taskAudioInput = document.querySelector('#task-audio-input');
 const taskDraftImages = document.querySelector('#task-draft-images');
 const taskAudioName = document.querySelector('#task-audio-name');
@@ -246,7 +249,10 @@ function openTaskEditor(task, type = 'oral') {
   const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка' };
   document.querySelector('#task-question-label').textContent = questionLabels[taskDraft.type] ??
     (isInteractive ? 'Текст вопроса или инструкция' : 'Текст задания');
-  taskImagesInput.closest('.image-picker').parentElement.hidden = ['magic', 'reveal', 'count'].includes(taskDraft.type);
+  const roundIllustrations = taskDraft.type === 'choice';
+  taskImagesHome.hidden = roundIllustrations || ['magic', 'reveal', 'count'].includes(taskDraft.type);
+  choiceRoundIllustrations.hidden = !roundIllustrations;
+  (roundIllustrations ? choiceRoundIllustrations : taskImagesHome).append(taskImagesBlock);
   taskAudioInput.closest('.task-audio-controls').hidden = taskDraft.type === 'reveal';
   document.querySelector('#task-images-label').textContent = isInteractive
     ? 'Добавить иллюстрации к вопросу (необязательно)' : 'Добавить картинки';
