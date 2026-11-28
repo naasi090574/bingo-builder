@@ -33,6 +33,7 @@
   <script defer src="memory-editor.js"></script>
   <script defer src="magic-editor.js"></script>
   <script defer src="reveal-editor.js"></script>
+  <script defer src="count-editor.js"></script>
   <script defer src="tokens-editor.js"></script>
   <script defer src="sounds-editor.js"></script>
   <script defer src="projects-editor.js"></script>
@@ -373,6 +374,7 @@
         <button id="add-pairs-task" class="secondary" type="button">Добавить «Соедини пары»</button>
         <button id="add-sequence-task" class="secondary" type="button">Добавить «Восстанови последовательность»</button>
         <button id="add-odd-task" class="secondary" type="button">Добавить «Найди лишнее»</button>
+        <button id="add-count-task" class="secondary" type="button">Добавить «Посчитай»</button>
         <button id="add-reveal-task" class="secondary" type="button">Добавить «Открой картинку»</button>
         <button id="add-magic-task" class="secondary" type="button">Добавить «Волшебное превращение»</button>
         <button id="add-memory-task" class="secondary" type="button">Добавить «Запомни порядок»</button>
@@ -545,6 +547,19 @@
           <textarea id="compose-follow-up" rows="3"></textarea>
         </label>
       </div>
+      <section id="count-draft" hidden>
+        <button id="count-live-preview" class="library-button" type="button">Показать предпросмотр задания</button>
+        <label>Порядок раундов
+          <select id="count-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+        </label>
+        <label class="choice-checkbox"><input id="count-show-number" type="checkbox">Показывать количество предметов цифрой</label>
+        <label>Размер изображений
+          <input id="count-image-size" type="range" min="25" max="100" step="5">
+          <output id="count-image-size-value" for="count-image-size"></output>
+        </label>
+        <div id="count-rounds"></div>
+        <button id="count-add-round" class="secondary" type="button">Добавить раунд</button>
+      </section>
       <section id="reveal-draft" hidden>
         <button id="reveal-live-preview" class="library-button" type="button">Показать предпросмотр задания</button>
         <label>Порядок раундов

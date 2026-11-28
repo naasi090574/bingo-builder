@@ -65,6 +65,7 @@ const interactiveTaskTitles = {
   memory: 'Запомни порядок',
   magic: 'Волшебное превращение',
   reveal: 'Открой картинку',
+  count: 'Посчитай',
   compose: 'Собери слово или предложение',
 };
 let taskDraft;
@@ -78,6 +79,10 @@ let taskQueue = readTaskLibrary().then(tasks => {
 }).catch(() => {
   taskLibraryStatus.textContent = 'Не удалось загрузить задания.';
 });
+
+function sendRoundTaskPreview(content, open = true) {
+  frame.contentWindow.postMessage({ type: 'bingo:round-task-draft', task: content, open }, appearanceOrigin());
+}
 
 function previewTaskTypography(id, typography) {
   frame.contentWindow.postMessage({ type: 'bingo:preview-task-typography', id, typography }, appearanceOrigin());
@@ -221,16 +226,17 @@ function openTaskEditor(task, type = 'oral') {
   if (taskDraft.type === 'memory') initializeMemoryDraft(task);
   if (taskDraft.type === 'magic') initializeMagicDraft(task);
   if (taskDraft.type === 'reveal') initializeRevealDraft(task);
+  if (taskDraft.type === 'count') initializeCountDraft(task);
   taskForm.reset();
   taskForm.elements.text.value = taskDraft.text;
   renderIndividualTaskAppearance();
   const isInteractive = Object.hasOwn(interactiveTaskTitles, taskDraft.type);
   document.querySelector('#task-editor-title').textContent = isInteractive
     ? interactiveTaskTitles[taskDraft.type] : 'Устное задание';
-  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка' };
+  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка' };
   document.querySelector('#task-question-label').textContent = questionLabels[taskDraft.type] ??
     (isInteractive ? 'Текст вопроса или инструкция' : 'Текст задания');
-  taskImagesInput.closest('.image-picker').parentElement.hidden = ['magic', 'reveal'].includes(taskDraft.type);
+  taskImagesInput.closest('.image-picker').parentElement.hidden = ['magic', 'reveal', 'count'].includes(taskDraft.type);
   taskAudioInput.closest('.task-audio-controls').hidden = taskDraft.type === 'reveal';
   document.querySelector('#task-images-label').textContent = isInteractive
     ? 'Добавить иллюстрации к вопросу (необязательно)' : 'Добавить картинки';
@@ -244,6 +250,7 @@ function openTaskEditor(task, type = 'oral') {
   renderMemoryDraft();
   renderMagicDraft();
   renderRevealDraft();
+  renderCountDraft();
   taskEditorStatus.textContent = '';
   renderTaskDraftMedia();
   taskEditor.showModal();
@@ -284,6 +291,10 @@ async function validateTaskAudio(file) {
 
 individualTaskAppearance.addEventListener('toggle', () => {
   if (!taskEditor.open || !individualTaskAppearance.open) return;
+  if (taskDraft.type === 'count') {
+    refreshCountDraftPreview();
+    return;
+  }
   if (taskDraft.type === 'reveal') {
     refreshRevealDraftPreview();
     return;
@@ -306,7 +317,7 @@ taskEditor.addEventListener('close', () => {
     clearTaskThumbs();
     clearTaskOptionThumbs();
     const saved = taskList.find(task => task.id === taskDraft.id);
-    if (saved?.type === 'reveal') sendRevealPreview(saved, false);
+    if (saved && ['reveal', 'count'].includes(saved.type)) sendRoundTaskPreview(saved, false);
     else if (saved) previewTaskTypography(taskDraft.id, saved.typography);
     else frame.contentWindow.postMessage({
       type: 'bingo:close-task-style-preview', id: taskDraft.id,
@@ -350,7 +361,7 @@ removeTaskAudio.addEventListener('click', () => {
 taskForm.addEventListener('submit', event => {
   event.preventDefault();
   taskDraft.text = taskForm.elements.text.value;
-  if (!['sorting', 'pairs', 'sequence', 'odd', 'compose', 'memory', 'magic', 'reveal'].includes(taskDraft.type)
+  if (!['sorting', 'pairs', 'sequence', 'odd', 'compose', 'memory', 'magic', 'reveal', 'count'].includes(taskDraft.type)
     && !taskDraft.text.trim() && !taskDraft.images.length && !taskDraft.audio) {
     taskEditorStatus.textContent = 'Добавьте текст, картинку или аудио.';
     return;
@@ -362,6 +373,7 @@ taskForm.addEventListener('submit', event => {
   if (taskDraft.type === 'memory' && !validateMemoryDraft()) return;
   if (taskDraft.type === 'magic' && !validateMagicDraft()) return;
   if (taskDraft.type === 'reveal' && !validateRevealDraft()) return;
+  if (taskDraft.type === 'count' && !validateCountDraft()) return;
   const task = taskDraft;
   runTaskDraftAction(async () => {
     try {

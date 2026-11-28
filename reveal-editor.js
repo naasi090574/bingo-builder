@@ -16,13 +16,9 @@ function initializeRevealDraft(task) {
   if (!task) taskDraft.text = 'Отгадай загадку и нажми на карточку.';
 }
 
-function sendRevealPreview(content, open = true) {
-  frame.contentWindow.postMessage({ type: 'bingo:reveal-draft', task: content, open }, appearanceOrigin());
-}
-
 function refreshRevealDraftPreview() {
   if (!taskEditor.open || taskDraft.type !== 'reveal' || !individualTaskAppearance.open) return;
-  sendRevealPreview({ ...taskDraft, text: taskForm.elements.text.value, previewRound: revealPreviewIndex });
+  sendRoundTaskPreview({ ...taskDraft, text: taskForm.elements.text.value, previewRound: revealPreviewIndex });
 }
 
 function revealAudioField(round, index) {

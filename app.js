@@ -23,6 +23,7 @@ const interactiveTasks = {
   odd: { label: 'Найди лишнее', mount: mountOddTask },
   sorting: { label: 'Рассортируй по группам', mount: mountSortingTask },
   pairs: { label: 'Соедини пары', mount: mountPairsTask },
+  count: { label: 'Посчитай', mount: mountCountTask },
   reveal: { label: 'Открой картинку', mount: mountRevealTask },
   magic: { label: 'Волшебное превращение', mount: mountMagicTask },
   memory: { label: 'Запомни порядок', mount: mountMemoryTask },
@@ -496,7 +497,7 @@ window.addEventListener('message', event => {
       displayedTaskId && event.data.id === displayedTaskId) {
     applyIndividualTaskTypography(event.data.typography);
   }
-  if (event.data?.type === 'bingo:reveal-draft' &&
+  if (event.data?.type === 'bingo:round-task-draft' &&
       (task.open ? previewingTask && (event.data.open || displayedTaskId === event.data.task.id) : event.data.open)) {
     showTask(event.data.task, true);
   }

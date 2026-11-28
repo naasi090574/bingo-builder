@@ -261,3 +261,21 @@ test('picture reveal rounds preserve hidden riddles and all media', async () => 
     await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
   })()`, context);
 });
+
+test('counting rounds preserve quantities, image and presentation settings', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const image = new File(['object image'], 'яблоко.png', { type: 'image/png' });
+    const media = { image, name: image.name };
+    data.tasks = [{ ...data.tasks[0], type: 'count', roundOrder: 'random', showNumber: true, imageSize: 65,
+      rounds: [{ media, start: 1, target: 10 }, { media, start: 10, target: 1 }] }];
+    const [restored] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(restored.roundOrder, 'random');
+    assert.equal(restored.showNumber, true);
+    assert.equal(restored.imageSize, 65);
+    assert.deepEqual(restored.rounds.map(({ start, target }) => [start, target]), [[1, 10], [10, 1]]);
+    assert.equal(await restored.rounds[1].media.image.text(), 'object image');
+    data.tasks[0].rounds[0].target = 11;
+    await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
+  })()`, context);
+});
