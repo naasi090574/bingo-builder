@@ -132,6 +132,22 @@ function addInteractiveAppearance(selector, groups) {
         <input id="${key}" name="${key}" type="range" min="0" max="${max}" data-unit="${unit === 'px' ? ' пкс' : unit}">
       </label>`;
     }).join('');
+    if (prefix === 'choiceDrop') {
+      formFields.insertAdjacentHTML('beforeend', `
+        <label class="range-setting"><span>Размер изображений в области ответов</span><output for="choiceDropImageSize"></output>
+          <input id="choiceDropImageSize" name="choiceDropImageSize" type="range" min="25" max="100" data-unit="%">
+        </label>
+        <label class="range-setting"><span>Ширина области ответов</span><output for="choiceDropWidth"></output>
+          <input id="choiceDropWidth" name="choiceDropWidth" type="range" min="25" max="65" data-unit="%">
+        </label>
+        <label>Столбцы в области ответов
+          <select name="choiceDropColumns">
+            <option value="0">Автоматически</option>
+            <option value="1">1</option><option value="2">2</option>
+            <option value="3">3</option><option value="4">4</option>
+          </select>
+        </label>`);
+    }
     group.append(summary, formFields);
     parent.append(group);
     return [prefix, group];

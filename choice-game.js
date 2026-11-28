@@ -16,12 +16,14 @@ function mountChoiceTask(task, container, checkButton, mediaUrl, setReady, onAns
 
   const layout = document.createElement('div');
   layout.className = dragMode ? 'choice-layout is-drag' : 'choice-layout';
+  if (dragMode && previewingTask) layout.classList.add('is-preview');
   const pool = document.createElement('div');
   pool.className = 'choice-options';
   pool.dataset.count = String(options.length);
   pool.setAttribute('role', 'group');
   pool.setAttribute('aria-label', 'Варианты ответа');
-  pool.style.setProperty('--choice-columns', options.length > 4 ? Math.ceil(options.length / 2) : options.length);
+  const poolColumns = options.length > 4 ? Math.ceil(options.length / 2) : options.length;
+  pool.style.setProperty('--choice-columns', poolColumns);
   if (odd && options.length > 10) {
     const columns = Math.ceil(Math.sqrt(options.length * 1.6));
     pool.dataset.many = '';
@@ -32,6 +34,8 @@ function mountChoiceTask(task, container, checkButton, mediaUrl, setReady, onAns
 
   let drop;
   let received;
+  let hint;
+  let dropObserver;
   if (dragMode) {
     drop = document.createElement('div');
     drop.className = 'choice-drop';
@@ -44,11 +48,30 @@ function mountChoiceTask(task, container, checkButton, mediaUrl, setReady, onAns
       image.draggable = false;
       drop.append(image);
     }
-    const hint = document.createElement('p');
+    hint = document.createElement('p');
+    hint.className = 'choice-drop-hint';
     hint.textContent = 'Перетащи сюда';
     drop.append(hint);
     received = document.createElement('div');
     received.className = 'choice-received';
+    const capacity = batch ? options.length : Math.max(1, options.filter(option => option.correct).length);
+    received.style.setProperty('--drop-capacity', capacity);
+    pool.style.setProperty('--choice-pool-rows', Math.ceil(options.length / poolColumns));
+    dropObserver = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      const gap = parseFloat(getComputedStyle(received).gap) || 0;
+      let optimum = 1;
+      let bestSize = 0;
+      for (let columns = 1; columns <= Math.min(4, capacity); columns++) {
+        const rows = Math.ceil(capacity / columns);
+        const size = Math.min((width - (columns - 1) * gap) / columns, (height - (rows - 1) * gap) / rows);
+        if (size > bestSize) {
+          optimum = columns;
+          bestSize = size;
+        }
+      }
+      received.style.setProperty('--drop-auto-columns', optimum);
+    });
+    dropObserver.observe(received);
     drop.append(received);
     layout.append(drop);
   }
@@ -82,6 +105,10 @@ function mountChoiceTask(task, container, checkButton, mediaUrl, setReady, onAns
       button.classList.toggle('is-wrong', wrong.has(index));
       if (dragMode) button.title = chosen ? 'Вернуть вариант' : 'Переместить вариант';
     });
+    if (dragMode) {
+      hint.hidden = selected.size > 0;
+      drop.classList.toggle('has-received', selected.size > 0);
+    }
     checkButton.disabled = completed || !selected.size;
     if (odd) checkButton.hidden = !batch || completed;
   }
@@ -180,6 +207,8 @@ function mountChoiceTask(task, container, checkButton, mediaUrl, setReady, onAns
       select(index, !selected.has(index));
     });
     if (dragMode) {
+      button.style.setProperty('--choice-source-column', index % poolColumns + 1);
+      button.style.setProperty('--choice-source-row', Math.floor(index / poolColumns) + 1);
       button.draggable = true;
       button.addEventListener('dragstart', event => {
         dragged = index;
@@ -219,6 +248,7 @@ function mountChoiceTask(task, container, checkButton, mediaUrl, setReady, onAns
   update();
   return () => {
     timers.forEach(clearTimeout);
+    dropObserver?.disconnect();
     checkButton.removeEventListener('click', verify);
   };
 }

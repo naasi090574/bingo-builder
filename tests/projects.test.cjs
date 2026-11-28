@@ -279,3 +279,18 @@ test('counting rounds preserve quantities, image and presentation settings', asy
     await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
   })()`, context);
 });
+
+test('drag answer layout settings round-trip and older projects get automatic columns', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const keys = ['choiceDropImageSize', 'choiceDropWidth', 'choiceDropColumns'];
+    for (const key of keys) delete data.appearance.values[key];
+    const legacy = await importProjectFile(await exportProjectFile(data));
+    assert.deepEqual(keys.map(key => legacy.appearance.values[key]), ['100', '48', '0']);
+    Object.assign(data.appearance.values, {
+      choiceDropImageSize: '75', choiceDropWidth: '62', choiceDropColumns: '3',
+    });
+    const restored = await importProjectFile(await exportProjectFile(data));
+    assert.deepEqual(keys.map(key => restored.appearance.values[key]), ['75', '62', '3']);
+  })()`, context);
+});

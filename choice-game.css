@@ -14,7 +14,6 @@
 
 #task-choice { display: grid; width: 100%; min-width: 0; gap: .4rem; }
 .choice-layout { display: grid; align-items: start; gap: .6rem; min-width: 0; }
-.choice-layout.is-drag { grid-template-columns: minmax(0, 1fr) minmax(0, 28%); align-items: stretch; }
 .choice-options {
   display: grid;
   grid-template-columns: repeat(var(--choice-columns), minmax(0, 1fr));
@@ -75,10 +74,6 @@
 }
 .choice-drop > p, .choice-feedback { margin: 0; }
 .choice-drop > img { width: 100%; height: clamp(2rem, 9dvh, 6rem); object-fit: contain; pointer-events: none; }
-.choice-received { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
-.choice-received:empty { display: none; }
-.choice-received .choice-option { min-height: 1.7rem; padding: .2rem; }
-.choice-received img { height: clamp(1.6rem, 5dvh, 3.4rem); }
 .choice-feedback { min-height: 1.15em; text-align: center; color: var(--text); }
 #task:is(.has-choice, .has-odd) #check-choice {
   background: var(--choiceCheckBackground, var(--mint));
@@ -91,7 +86,6 @@
 #close-task-preview { font-size: .875rem; }
 
 @media (max-width: 600px) and (max-aspect-ratio: 4/3) {
-  .choice-layout.is-drag { grid-template-columns: minmax(0, 1fr); }
   .choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -134,3 +128,98 @@
 #task.has-odd .choice-options[data-many] img {
   height: min(var(--answer-image-height), max(1.25rem, calc(49dvh / var(--odd-option-rows) - 1.8rem)));
 }
+
+#task.has-choice:has(.choice-layout.is-drag) { width: 76rem; }
+#task.has-choice:has(.choice-layout.is-drag) .task-sheet {
+  height: calc(92dvh - 2 * var(--task-frame));
+}
+#task.has-choice:has(.choice-layout.is-drag) :is(.task-body, #task-choice) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+}
+#task.has-choice:has(.choice-layout.is-drag) .task-text { flex-shrink: 0; text-align: center; }
+#task.has-choice:has(.choice-layout.is-drag) .task-images img { height: clamp(2rem, 10dvh, 7rem); }
+#task.has-choice:has(.choice-layout.is-drag) #complete[hidden],
+#task.has-choice:has(.choice-layout.is-drag.is-preview) #close-task-preview[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
+#task .choice-layout.is-drag {
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--choice-drop-width, 48%));
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#task .choice-layout.is-drag .choice-options {
+  grid-template-columns: repeat(var(--choice-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--choice-pool-rows), minmax(0, 1fr));
+  min-height: 0;
+}
+#task .choice-layout.is-drag .choice-options > .choice-option {
+  grid-area: var(--choice-source-row) / var(--choice-source-column);
+}
+#task .choice-layout.is-drag .choice-option {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#task .choice-layout.is-drag .choice-option > img {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+#task .choice-layout.is-drag .choice-option > span {
+  flex-shrink: 0;
+  max-height: 100%;
+  overflow-wrap: anywhere;
+}
+#task .choice-layout.is-drag .choice-drop {
+  position: relative;
+  min-height: 0;
+  justify-items: center;
+}
+#task .choice-layout.is-drag .choice-drop.has-received > img { opacity: .25; }
+#task .choice-layout.is-drag .choice-received {
+  --drop-gap: .35rem;
+  --drop-columns: var(--choice-drop-columns, var(--drop-auto-columns, 2));
+  --drop-rows: round(up, calc(var(--drop-capacity) / var(--drop-columns)), 1);
+  --drop-square: max(0px, min(
+    calc((100cqw - (var(--drop-columns) - 1) * var(--drop-gap)) / var(--drop-columns)),
+    calc((100cqh - (var(--drop-rows) - 1) * var(--drop-gap)) / var(--drop-rows))
+  ));
+  position: absolute;
+  inset: .4rem;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  container-type: size;
+  grid-template-columns: repeat(var(--drop-columns), minmax(0, 1fr));
+  justify-items: center;
+  gap: var(--drop-gap);
+  pointer-events: none;
+}
+#task .choice-layout.is-drag .choice-received > .choice-option {
+  width: var(--drop-square);
+  height: var(--drop-square);
+  padding: min(.2rem, calc(var(--drop-square) / 12));
+  pointer-events: auto;
+}
+#task .choice-layout.is-drag .choice-received .choice-option > img {
+  width: var(--choice-drop-image-size, 100%);
+  height: var(--choice-drop-image-size, 100%);
+}
+#task .choice-layout.is-drag .choice-received .choice-option > span {
+  font-size: min(1em, calc(var(--drop-square) / 4));
+}
+@media (max-width: 600px) and (max-aspect-ratio: 4/3) {
+  #task .choice-layout.is-drag {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+#task .choice-layout.is-drag + .choice-feedback { display: block; min-height: 1lh; }
