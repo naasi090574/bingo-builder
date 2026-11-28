@@ -301,7 +301,7 @@ test('choice rounds preserve separate question media, visibility and shuffle set
     const audio = new File(['question audio'], 'вопрос.wav', { type: 'audio/wav' });
     const options = [{ text: 'Кот', correct: true }, { text: 'Кит', correct: false }];
     const legacy = { ...data.tasks[0], type: 'choice', text: 'Старый вопрос', options, shuffle: true };
-    data.tasks = [legacy, { ...legacy, id: 'choice-rounds', roundOrder: 'random', rounds: [
+    data.tasks = [legacy, { ...legacy, id: 'choice-rounds', roundOrder: 'random', instruction: 'Общая инструкция', showInstruction: false, rounds: [
       { text: 'Первый вопрос', images: [], audio: null, options, showQuestion: true, shuffle: false },
       { text: 'Второй вопрос', images: [], audio: { file: audio, name: audio.name },
         options: options.map(option => ({ ...option, correct: true })), showQuestion: false, shuffle: true },
@@ -310,6 +310,9 @@ test('choice rounds preserve separate question media, visibility and shuffle set
     assert.equal(choiceTaskRounds(oldTask)[0].showQuestion, true);
     assert.equal(choiceTaskRounds(oldTask)[0].shuffle, true);
     assert.equal(newTask.roundOrder, 'random');
+    assert.equal(newTask.instruction, 'Общая инструкция');
+    assert.equal(newTask.showInstruction, false);
+    assert.equal(newTask.rounds[0].text, 'Первый вопрос');
     assert.equal(newTask.rounds[1].showQuestion, false);
     assert.equal(newTask.rounds[1].shuffle, true);
     assert.equal(newTask.rounds[1].options.filter(option => option.correct).length, 2);

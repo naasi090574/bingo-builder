@@ -300,6 +300,11 @@ function mountOddTask(task, container, checkButton, mediaUrl, setReady, onAnswer
 }
 
 function mountChoiceRounds(task, container, checkButton, mediaUrl, setReady, onAnswer, prompt) {
+  const instruction = document.createElement('p');
+  instruction.className = 'task-text choice-general-instruction';
+  instruction.textContent = task.showInstruction === false ? '' : task.instruction ?? '';
+  instruction.hidden = !instruction.textContent.trim();
+  prompt.before(instruction);
   const configuredRounds = choiceTaskRounds(task);
   const rounds = task.roundOrder === 'random' ? shuffle(configuredRounds, Math.random) : configuredRounds;
   const counter = document.createElement('p');
@@ -357,5 +362,8 @@ function mountChoiceRounds(task, container, checkButton, mediaUrl, setReady, onA
     stage.querySelector('button')?.focus();
   });
   showRound();
-  return () => disposeRound?.();
+  return () => {
+    disposeRound?.();
+    instruction.remove();
+  };
 }

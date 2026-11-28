@@ -175,7 +175,9 @@ function validateProjectData(data) {
     ),
     choice: task => {
       const rounds = choiceTaskRounds(task);
-      return (!task.rounds || ['sequential', 'random'].includes(task.roundOrder)) &&
+      return (task.instruction === undefined || text(task.instruction)) &&
+        (task.showInstruction === undefined || typeof task.showInstruction === 'boolean') &&
+        (!task.rounds || ['sequential', 'random'].includes(task.roundOrder)) &&
         list(rounds, round => round && text(round.text) && typeof round.showQuestion === 'boolean' &&
           typeof round.shuffle === 'boolean' && list(round.images, imageEntry) &&
           (!round.audio || (text(round.audio.name) && round.audio.file instanceof Blob)) &&

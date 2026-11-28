@@ -18,6 +18,8 @@ const oddLaterRound = document.querySelector('#odd-later-round');
 const choiceRoundSettings = document.querySelector('#choice-round-settings');
 const choiceRoundOrder = document.querySelector('#choice-round-order');
 const choiceShowQuestion = document.querySelector('#choice-show-question');
+const choiceRoundQuestion = document.querySelector('#choice-round-question');
+const choiceRoundQuestionSettings = document.querySelector('#choice-round-question-settings');
 let choiceRoundIndex = 0;
 let taskOptionThumbUrls = [];
 
@@ -51,7 +53,11 @@ function initializeChoiceDraft(task) {
   taskDraft.rounds = rounds.map(copyChoiceRound);
   delete taskDraft.options;
   delete taskDraft.followUp;
-  if (!odd) taskDraft.roundOrder ??= 'sequential';
+  if (!odd) {
+    taskDraft.roundOrder ??= 'sequential';
+    taskDraft.instruction ??= '';
+    taskDraft.showInstruction ??= true;
+  }
   choiceRoundIndex = 0;
 }
 
@@ -113,6 +119,7 @@ function renderChoiceDraft() {
   const round = activeChoiceRound();
   oddRoundControls.hidden = false;
   choiceRoundSettings.hidden = odd;
+  choiceRoundQuestionSettings.hidden = odd;
   oddRoundSelect.replaceChildren(...rounds.map((_, index) =>
     new Option(`Раунд ${index + 1} из ${rounds.length}`, String(index))));
   oddRoundSelect.value = String(choiceRoundIndex);
@@ -123,7 +130,7 @@ function renderChoiceDraft() {
   else {
     choiceRoundOrder.value = taskDraft.roundOrder;
     choiceShowQuestion.checked = round.showQuestion;
-    taskForm.elements.text.value = round.text;
+    choiceRoundQuestion.value = round.text;
     renderTaskDraftMedia();
   }
   choiceMethod.value = taskDraft.method;
@@ -239,9 +246,7 @@ choiceShuffle.addEventListener('change', () => {
 });
 choiceRoundOrder.addEventListener('change', () => { taskDraft.roundOrder = choiceRoundOrder.value; });
 choiceShowQuestion.addEventListener('change', () => { activeChoiceRound().showQuestion = choiceShowQuestion.checked; });
-taskForm.elements.text.addEventListener('input', () => {
-  if (taskDraft.type === 'choice') activeChoiceRound().text = taskForm.elements.text.value;
-});
+choiceRoundQuestion.addEventListener('input', () => { activeChoiceRound().text = choiceRoundQuestion.value; });
 choiceAddOption.addEventListener('click', () => {
   const options = activeChoiceRound().options;
   if (options.length >= choiceOptionLimit()) return;

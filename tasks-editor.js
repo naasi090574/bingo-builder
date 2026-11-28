@@ -344,19 +344,27 @@ function openTaskEditor(task, type = 'oral') {
   if (taskDraft.type === 'reveal') initializeRevealDraft(task);
   if (taskDraft.type === 'count') initializeCountDraft(task);
   taskForm.reset();
-  taskForm.elements.text.value = taskDraft.text;
+  const choice = taskDraft.type === 'choice';
+  taskForm.elements.text.value = choice ? taskDraft.instruction : taskDraft.text;
+  const showInstruction = document.querySelector('#choice-show-instruction');
+  showInstruction.checked = choice && taskDraft.showInstruction;
+  showInstruction.closest('label').hidden = !choice;
   renderIndividualTaskAppearance();
   const isInteractive = Object.hasOwn(interactiveTaskTitles, taskDraft.type);
   document.querySelector('#task-editor-title').textContent = isInteractive
     ? interactiveTaskTitles[taskDraft.type] : 'Устное задание';
-  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка', missing: 'Общая инструкция для ребёнка' };
+  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка', choice: 'Общая инструкция для ребёнка', missing: 'Общая инструкция для ребёнка' };
   document.querySelector('#task-question-label').textContent = questionLabels[taskDraft.type] ??
     (isInteractive ? 'Текст вопроса или инструкция' : 'Текст задания');
   const roundIllustrations = taskDraft.type === 'choice';
   taskImagesHome.hidden = roundIllustrations || ['magic', 'reveal', 'count'].includes(taskDraft.type);
   choiceRoundIllustrations.hidden = !roundIllustrations;
   (roundIllustrations ? choiceRoundIllustrations : taskImagesHome).append(taskImagesBlock);
-  taskAudioInput.closest('.task-audio-controls').hidden = ['reveal', 'missing'].includes(taskDraft.type);
+  const audioControls = taskAudioInput.closest('.task-audio-controls');
+  const audioHome = document.querySelector('#task-audio-home');
+  audioHome.hidden = choice || ['reveal', 'missing'].includes(taskDraft.type);
+  (choice ? document.querySelector('#choice-round-audio') : audioHome).append(audioControls);
+  document.querySelector('#task-audio-label').textContent = choice ? 'Добавить или заменить аудио вопроса' : 'Добавить или заменить аудио';
   document.querySelector('#task-images-label').textContent = isInteractive && taskDraft.type !== 'missing'
     ? 'Добавить иллюстрации к вопросу (необязательно)' : 'Добавить картинки';
   document.querySelector('#task-images-help').hidden = !isInteractive || taskDraft.type === 'missing';
@@ -497,8 +505,9 @@ taskForm.addEventListener('submit', event => {
     taskDraft.images = [];
     taskDraft.audio = null;
   } else if (taskDraft.type === 'choice') {
-    activeChoiceRound().text = taskForm.elements.text.value;
-    taskDraft.text = taskDraft.rounds[0].text;
+    taskDraft.instruction = taskForm.elements.text.value;
+    taskDraft.showInstruction = document.querySelector('#choice-show-instruction').checked;
+    taskDraft.text = taskDraft.instruction.trim() || taskDraft.rounds[0].text;
     taskDraft.images = [];
     taskDraft.audio = null;
   } else taskDraft.text = taskForm.elements.text.value;
