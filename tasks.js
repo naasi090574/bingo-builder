@@ -109,6 +109,11 @@ function validMissingRound(round) {
     (round.selection !== 'fixed' || round.images.filter(image => image?.disappear).length === round.count));
 }
 
+function doublePrompt(task) {
+  const oldDefault = 'Найди общий элемент и нажми на него на обеих карточках.';
+  return task.answerMode === undefined && task.text === oldDefault ? 'Найди общий элемент на карточках.' : task.text;
+}
+
 function doubleElementReady(element, display) {
   if (!element || typeof element.text !== 'string') return false;
   const hasText = Boolean(element.text.trim());
@@ -125,7 +130,8 @@ function validDoubleRound(round, size, eligibleIds) {
 }
 
 function validDoubleTask(task) {
-  if (!['images', 'text', 'both', 'mixed'].includes(task.display) ||
+  if ((task.answerMode !== undefined && !['single', 'pair'].includes(task.answerMode)) ||
+      !['images', 'text', 'both', 'mixed'].includes(task.display) ||
       !['sequential', 'random'].includes(task.roundOrder) ||
       !Number.isInteger(task.cardSize) || task.cardSize < 3 || task.cardSize > 10 ||
       !Array.isArray(task.elements) || !task.elements.every(element => element && typeof element.id === 'string') ||

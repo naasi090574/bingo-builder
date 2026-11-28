@@ -31,10 +31,10 @@ const appearanceColors = {
 };
 
 const appearanceScales = {
-  doubleCardSize: ['--double-card-size', 45, 100, 'ratio'],
+  doubleCardSize: ['--double-card-size', 25, 115, 'ratio'],
   doubleImageSize: ['--double-image-size', 25, 100, '%'],
   doubleFontSize: ['--double-font-size', 8, 44, 'px'],
-  doubleGap: ['--double-gap', 0, 64, 'px'],
+  doubleGap: ['--double-gap', 0, 100, 'px'],
   doubleOpacity: ['--double-opacity', 0, 100, '%'],
   doubleBorderWidth: ['--double-border-width', 0, 12, 'px'],
   sortingPoolImageSize: ['--sorting-pool-image-size', 25, 100, '%'],

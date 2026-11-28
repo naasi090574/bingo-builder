@@ -362,7 +362,7 @@
             <label class="color-setting">Цвет карточек<input name="doubleBackground" type="color"></label>
             <label class="color-setting">Цвет рамки<input name="doubleBorder" type="color"></label>
             <label class="range-setting"><span>Размер карточек</span><output for="doubleCardSize"></output>
-              <input id="doubleCardSize" name="doubleCardSize" type="range" min="45" max="100" data-unit="%">
+              <input id="doubleCardSize" name="doubleCardSize" type="range" min="25" max="115" data-unit="%">
             </label>
             <label class="range-setting"><span>Размер изображений</span><output for="doubleImageSize"></output>
               <input id="doubleImageSize" name="doubleImageSize" type="range" min="25" max="100" data-unit="%">
@@ -371,7 +371,7 @@
               <input id="doubleFontSize" name="doubleFontSize" type="range" min="8" max="44" data-unit=" пкс">
             </label>
             <label class="range-setting"><span>Расстояние между карточками</span><output for="doubleGap"></output>
-              <input id="doubleGap" name="doubleGap" type="range" min="0" max="64" data-unit=" пкс">
+              <input id="doubleGap" name="doubleGap" type="range" min="0" max="100" data-unit=" пкс">
             </label>
             <label class="range-setting"><span>Непрозрачность карточек</span><output for="doubleOpacity"></output>
               <input id="doubleOpacity" name="doubleOpacity" type="range" min="0" max="100" data-unit="%">
@@ -575,6 +575,10 @@
         <input id="choice-show-instruction" type="checkbox">Показывать общую инструкцию
       </label>
       <section id="double-draft" hidden>
+        <label>Способ выбора ответа<select id="double-answer-mode">
+          <option value="single">Нажатие на один элемент</option>
+          <option value="pair">Нажатие на оба элемента</option>
+        </select></label>
         <label>Режим отображения<select id="double-display">
           <option value="images">Только изображения</option><option value="text">Только текст</option>
           <option value="both">Изображения с текстом</option><option value="mixed">Слева изображения, справа слова</option>

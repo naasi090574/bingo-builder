@@ -9,7 +9,9 @@ function doubleSequenceRandom(id) {
   };
 }
 
-function mountDoubleTask(task, container, checkButton, mediaUrl, setReady, onAnswer) {
+function mountDoubleTask(task, container, checkButton, mediaUrl, setReady, onAnswer, prompt) {
+  prompt.textContent = doublePrompt(task);
+  prompt.hidden = !prompt.textContent.trim();
   const automatic = task.roundMode === 'automatic';
   const eligible = task.elements.filter(element => doubleElementReady(element, task.display));
   const ids = eligible.map(element => element.id);
@@ -21,6 +23,7 @@ function mountDoubleTask(task, container, checkButton, mediaUrl, setReady, onAns
   const selected = [null, null];
   let index = 0;
   let solved = false;
+  let commonId;
   let resetMistake;
 
   const counter = document.createElement('p');
@@ -38,39 +41,61 @@ function mountDoubleTask(task, container, checkButton, mediaUrl, setReady, onAns
   next.type = 'button';
   next.className = 'task-action double-next';
   next.textContent = 'Далее';
-  container.classList.toggle('double-preview', previewingTask);
-  container.append(counter, canvas, feedback, next);
+  const footer = document.createElement('div');
+  footer.className = 'double-footer';
+  taskComplete.before(footer);
+  footer.append(taskPreviewClose, next, taskComplete);
+  const statusBar = document.createElement('div');
+  statusBar.className = 'double-status';
+  statusBar.append(counter, feedback);
+  container.append(statusBar, canvas);
   checkButton.hidden = true;
+
+  function grade(correct, buttons) {
+    solved = correct;
+    onAnswer(correct);
+    if (correct) {
+      for (const button of buttons) {
+        button.classList.add('is-right');
+        button.setAttribute('aria-pressed', 'true');
+      }
+      feedback.textContent = 'Дубль найден!';
+      if (index === total - 1) {
+        setReady(true);
+        taskComplete.focus();
+      } else {
+        next.hidden = false;
+        next.focus();
+      }
+      return;
+    }
+    feedback.textContent = 'Попробуй ещё раз.';
+    for (const button of buttons) {
+      button.classList.add('is-wrong');
+      button.setAttribute('aria-pressed', 'false');
+    }
+    selected.fill(null);
+    resetMistake = setTimeout(() => {
+      for (const button of cards.querySelectorAll('.is-wrong')) button.classList.remove('is-wrong');
+    }, 550);
+  }
 
   function choose(side, button) {
     if (solved) return;
     clearTimeout(resetMistake);
     for (const element of cards.querySelectorAll('.is-wrong')) element.classList.remove('is-wrong');
+    feedback.textContent = '';
+    if (task.answerMode !== 'pair') {
+      const correct = button.dataset.element === commonId;
+      const pair = correct ? [...cards.querySelectorAll('.double-element')].filter(element => element.dataset.element === commonId) : [button];
+      grade(correct, pair);
+      return;
+    }
     const previous = selected[side];
     previous?.setAttribute('aria-pressed', 'false');
     selected[side] = previous === button ? null : button;
     selected[side]?.setAttribute('aria-pressed', 'true');
-    feedback.textContent = '';
-    if (selected.some(element => !element)) return;
-
-    solved = selected[0].dataset.element === selected[1].dataset.element;
-    onAnswer(solved);
-    if (solved) {
-      selected.forEach(element => element.classList.add('is-right'));
-      feedback.textContent = 'Дубль найден!';
-      if (index === total - 1) setReady(true);
-      else next.hidden = false;
-      return;
-    }
-    feedback.textContent = 'Попробуй ещё раз.';
-    selected.forEach((element, sideIndex) => {
-      element.classList.add('is-wrong');
-      element.setAttribute('aria-pressed', 'false');
-      selected[sideIndex] = null;
-    });
-    resetMistake = setTimeout(() => {
-      for (const element of cards.querySelectorAll('.is-wrong')) element.classList.remove('is-wrong');
-    }, 550);
+    if (selected.every(Boolean)) grade(selected[0].dataset.element === selected[1].dataset.element, selected);
   }
 
   function makeCard(entryIds, side) {
@@ -80,8 +105,8 @@ function mountDoubleTask(task, container, checkButton, mediaUrl, setReady, onAns
     const count = entryIds.length;
     const center = count >= 7;
     const ringCount = center ? count - 1 : count;
-    const tile = count === 3 ? 28 : count <= 7 ? 23 : 16.5;
-    const radius = count <= 4 ? 26 : 33;
+    const tile = { 3: 32, 4: 29, 5: 25.5, 6: 26, 7: 26, 8: 21, 9: 21, 10: 17.5 }[count];
+    const radius = { 3: 27, 4: 31, 5: 32, 6: 32, 7: 32, 8: 34, 9: 34, 10: 35 }[count];
     card.style.setProperty('--double-tile', `${tile}%`);
     card.style.setProperty('--double-tile-ratio', tile / 100);
     shuffle(entryIds, Math.random).forEach((id, position) => {
@@ -126,6 +151,7 @@ function mountDoubleTask(task, container, checkButton, mediaUrl, setReady, onAns
     feedback.textContent = '';
     counter.textContent = `Раунд ${index + 1} из ${total}`;
     const { left, right } = automatic ? dealDoubleRound(ids, task.cardSize, dealRandom) : order[index];
+    commonId = left.find(id => right.includes(id));
     cards.replaceChildren(makeCard(left, 0), makeCard(right, 1));
   }
 
@@ -137,6 +163,8 @@ function mountDoubleTask(task, container, checkButton, mediaUrl, setReady, onAns
   showRound();
   return () => {
     clearTimeout(resetMistake);
-    container.classList.remove('double-preview');
+    oralRoundNext.before(taskPreviewClose);
+    oralRoundNext.after(taskComplete);
+    footer.remove();
   };
 }

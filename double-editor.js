@@ -5,6 +5,7 @@ const doubleItems = document.querySelector('#double-items');
 const doubleRounds = document.querySelector('#double-rounds');
 const doubleStatus = document.querySelector('#double-collection-status');
 const doubleFields = {
+  answerMode: document.querySelector('#double-answer-mode'),
   display: document.querySelector('#double-display'),
   cardSize: document.querySelector('#double-size'),
   roundOrder: document.querySelector('#double-order'),
@@ -16,11 +17,12 @@ function initializeDoubleDraft(task) {
   taskDraft.elements = task ? task.elements.map(element => ({ ...element })) : [];
   taskDraft.rounds = task ? (task.rounds ?? []).map(round => ({ left: [...round.left], right: [...round.right] })) : [];
   taskDraft.display ??= 'images';
+  taskDraft.answerMode ??= 'single';
   taskDraft.cardSize ??= 7;
   taskDraft.roundOrder ??= 'random';
   taskDraft.roundMode ??= 'automatic';
   taskDraft.roundCount ??= 3;
-  if (!task) taskDraft.text = 'Найди общий элемент и нажми на него на обеих карточках.';
+  taskDraft.text = task ? doublePrompt(task) : 'Найди общий элемент на карточках.';
 }
 
 function addDoubleElement(media = null) {
