@@ -124,6 +124,14 @@
   grid-template-rows: auto minmax(0, 1fr);
   align-content: stretch;
 }
+#task.has-sorting .sorting-pool { grid-template-rows: minmax(0, 1fr); }
+.sorting-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: .35rem;
+}
+.sorting-footer .sorting-return { justify-self: start; max-width: 100%; }
 #task.has-sorting .sorting-pool.is-empty { border-color: transparent; }
 #task.has-sorting .sorting-group {
   border-color: color-mix(in srgb, var(--sortingGroupBorder, #50617a) var(--sorting-group-border-opacity, 100%), transparent);

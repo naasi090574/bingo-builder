@@ -24,14 +24,19 @@ function mountSortingTask(task, container, checkButton, mediaUrl, setReady, onAn
   poolLabel.className = 'sorting-return';
   poolLabel.textContent = 'Вернуть в список';
   pool.setAttribute('aria-label', 'Нераспределённые элементы');
-  pool.append(poolLabel);
+  poolLabel.addEventListener('click', () => {
+    if (selected !== null) move(selected, null);
+  });
   const groups = document.createElement('div');
   groups.className = 'sorting-groups';
   groups.style.setProperty('--sorting-groups', task.groups.length);
   const feedback = document.createElement('p');
   feedback.className = 'choice-feedback sorting-feedback';
   feedback.setAttribute('role', 'status');
-  board.append(pool, groups, feedback);
+  const footer = document.createElement('div');
+  footer.className = 'sorting-footer';
+  footer.append(poolLabel, feedback);
+  board.append(pool, groups, footer);
   container.append(board);
 
   function appendContent(element, entry) {
@@ -96,7 +101,8 @@ function mountSortingTask(task, container, checkButton, mediaUrl, setReady, onAn
       const source = contents === unassigned;
       const count = contents.childElementCount;
       const capacity = Math.max(1, expected, count);
-      const autoColumns = Math.ceil(Math.sqrt(capacity * (source ? 3 : 1.8)));
+      const autoColumns = source && capacity <= 8
+        ? capacity : Math.ceil(Math.sqrt(capacity * (source ? 3 : 1.8)));
       contents.style.setProperty('--sorting-total', capacity);
       contents.style.setProperty('--sorting-auto-columns', Math.min(capacity, autoColumns));
       contents.style.setProperty('--sorting-visible', source ? capacity : Math.max(1, count));
