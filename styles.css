@@ -199,7 +199,14 @@ h2 { margin: 0; font-size: clamp(1rem, 1.6vw, 1.35rem); }
   border-radius: 13px;
   background: #111c2d;
 }
-.placeholder { color: #9bacbf; font-size: 2.4rem; font-weight: 700; }
+#draw-slot > .placeholder {
+  color: #f6f8ff;
+  font-size: var(--fit-size, clamp(1.25rem, 42cqi, 5rem));
+  font-weight: 800;
+  line-height: 1;
+  -webkit-text-stroke: 1px #15233d;
+  text-shadow: none;
+}
 .primary {
   display: block;
   padding: 12px 14px;

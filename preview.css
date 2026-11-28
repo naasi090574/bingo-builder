@@ -52,7 +52,6 @@
   .reset, .primary { font-size: var(--fit-size, var(--label-button-size, 1.05rem)); }
   .status { min-height: 2.8rem; font-size: var(--fit-size, var(--label-text-size, 1.05rem)); }
   .game-rules label, .game-rules select { font-size: var(--fit-size, inherit); }
-  .placeholder { font-size: var(--fit-size, var(--label-text-size, 2.4rem)); }
   .board .winner-badge { font-size: var(--fit-size, var(--label-text-size, .875rem)); }
   #game-title, .board-heading h2, .game-rules label, #draw-title, .reset, .primary, .winner-badge {
     min-width: 0;
