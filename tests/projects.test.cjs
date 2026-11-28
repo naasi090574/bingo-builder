@@ -294,3 +294,25 @@ test('drag answer layout settings round-trip and older projects get automatic co
     assert.deepEqual(keys.map(key => restored.appearance.values[key]), ['75', '62', '3']);
   })()`, context);
 });
+
+test('choice rounds preserve separate question media, visibility and shuffle settings', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const audio = new File(['question audio'], 'вопрос.wav', { type: 'audio/wav' });
+    const options = [{ text: 'Кот', correct: true }, { text: 'Кит', correct: false }];
+    const legacy = { ...data.tasks[0], type: 'choice', text: 'Старый вопрос', options, shuffle: true };
+    data.tasks = [legacy, { ...legacy, id: 'choice-rounds', roundOrder: 'random', rounds: [
+      { text: 'Первый вопрос', images: [], audio: null, options, showQuestion: true, shuffle: false },
+      { text: 'Второй вопрос', images: [], audio: { file: audio, name: audio.name },
+        options: options.map(option => ({ ...option, correct: true })), showQuestion: false, shuffle: true },
+    ] }];
+    const [oldTask, newTask] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(choiceTaskRounds(oldTask)[0].showQuestion, true);
+    assert.equal(choiceTaskRounds(oldTask)[0].shuffle, true);
+    assert.equal(newTask.roundOrder, 'random');
+    assert.equal(newTask.rounds[1].showQuestion, false);
+    assert.equal(newTask.rounds[1].shuffle, true);
+    assert.equal(newTask.rounds[1].options.filter(option => option.correct).length, 2);
+    assert.equal(await newTask.rounds[1].audio.file.text(), 'question audio');
+  })()`, context);
+});

@@ -298,3 +298,64 @@ function mountOddTask(task, container, checkButton, mediaUrl, setReady, onAnswer
   showRound();
   return () => disposeRound?.();
 }
+
+function mountChoiceRounds(task, container, checkButton, mediaUrl, setReady, onAnswer, prompt) {
+  const configuredRounds = choiceTaskRounds(task);
+  const rounds = task.roundOrder === 'random' ? shuffle(configuredRounds, Math.random) : configuredRounds;
+  const counter = document.createElement('p');
+  counter.className = 'choice-round-counter';
+  counter.setAttribute('role', 'status');
+  const stage = document.createElement('div');
+  stage.className = 'choice-round-stage';
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'task-action choice-next-round';
+  next.textContent = 'Далее';
+  container.append(counter, stage, next);
+  let disposeRound;
+  let index = 0;
+  const urls = new Map();
+
+  function roundMediaUrl(blob) {
+    if (!urls.has(blob)) urls.set(blob, mediaUrl(blob));
+    return urls.get(blob);
+  }
+
+  function showRound() {
+    disposeRound?.();
+    stage.replaceChildren();
+    const round = rounds[index];
+    const final = index === rounds.length - 1;
+    counter.textContent = `Раунд ${index + 1} из ${rounds.length}`;
+    next.hidden = true;
+    next.classList.toggle('has-next-round', !final);
+    setReady(false);
+    prompt.textContent = round.showQuestion ? round.text : '';
+    prompt.hidden = !prompt.textContent.trim();
+    taskImages.replaceChildren(...round.images.map(item => {
+      const image = document.createElement('img');
+      image.src = roundMediaUrl(item.image);
+      image.alt = item.name;
+      return image;
+    }));
+    taskImages.hidden = !round.images.length;
+    taskAudio.pause();
+    if (round.audio) taskAudio.src = roundMediaUrl(round.audio.file);
+    else taskAudio.removeAttribute('src');
+    taskAudio.hidden = !round.audio;
+    taskAudio.load();
+
+    disposeRound = mountChoiceTask({ ...task, ...round }, stage, checkButton, roundMediaUrl, correct => {
+      next.hidden = !correct || final;
+      setReady(correct && final);
+    }, onAnswer);
+  }
+
+  next.addEventListener('click', () => {
+    index++;
+    showRound();
+    stage.querySelector('button')?.focus();
+  });
+  showRound();
+  return () => disposeRound?.();
+}

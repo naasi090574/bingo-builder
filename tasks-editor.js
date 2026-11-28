@@ -183,9 +183,14 @@ function clearTaskThumbs() {
   taskThumbUrls = [];
 }
 
+function currentTaskDraftMedia() {
+  return taskDraft.type === 'choice' ? activeChoiceRound() : taskDraft;
+}
+
 function renderTaskDraftMedia() {
+  const media = currentTaskDraftMedia();
   clearTaskThumbs();
-  taskDraftImages.replaceChildren(...taskDraft.images.map((item, index) => {
+  taskDraftImages.replaceChildren(...media.images.map((item, index) => {
     const row = document.createElement('li');
     const image = document.createElement('img');
     const url = URL.createObjectURL(item.image);
@@ -200,20 +205,20 @@ function renderTaskDraftMedia() {
       const file = replace.files[0];
       if (file) runTaskDraftAction(async () => {
         const { image } = await readCardImage(file);
-        taskDraft.images[index] = { image, name: file.name };
+        media.images[index] = { image, name: file.name };
         renderTaskDraftMedia();
       });
     });
     row.append(image, replace,
       libraryButton('Заменить', `Заменить картинку ${index + 1}`, () => replace.click()),
       libraryButton('Удалить', `Удалить картинку ${index + 1}`, () => {
-        taskDraft.images.splice(index, 1);
+        media.images.splice(index, 1);
         renderTaskDraftMedia();
       }));
     return row;
   }));
-  taskAudioName.textContent = taskDraft.audio?.name ?? '';
-  removeTaskAudio.hidden = !taskDraft.audio;
+  taskAudioName.textContent = media.audio?.name ?? '';
+  removeTaskAudio.hidden = !media.audio;
 }
 
 function openTaskEditor(task, type = 'oral') {
@@ -339,7 +344,7 @@ taskImagesInput.addEventListener('change', () => {
     for (const file of files) {
       try {
         const { image } = await readCardImage(file);
-        taskDraft.images.push({ image, name: file.name });
+        currentTaskDraftMedia().images.push({ image, name: file.name });
       } catch {
         failed++;
       }
@@ -354,19 +359,24 @@ taskAudioInput.addEventListener('change', () => {
   if (!file) return;
   runTaskDraftAction(async () => {
     await validateTaskAudio(file);
-    taskDraft.audio = { file, name: file.name };
+    currentTaskDraftMedia().audio = { file, name: file.name };
     renderTaskDraftMedia();
   });
 });
 removeTaskAudio.addEventListener('click', () => {
-  taskDraft.audio = null;
+  currentTaskDraftMedia().audio = null;
   renderTaskDraftMedia();
 });
 
 taskForm.addEventListener('submit', event => {
   event.preventDefault();
-  taskDraft.text = taskForm.elements.text.value;
-  if (!['sorting', 'pairs', 'sequence', 'odd', 'compose', 'memory', 'magic', 'reveal', 'count'].includes(taskDraft.type)
+  if (taskDraft.type === 'choice') {
+    activeChoiceRound().text = taskForm.elements.text.value;
+    taskDraft.text = taskDraft.rounds[0].text;
+    taskDraft.images = [];
+    taskDraft.audio = null;
+  } else taskDraft.text = taskForm.elements.text.value;
+  if (!['sorting', 'pairs', 'sequence', 'odd', 'choice', 'compose', 'memory', 'magic', 'reveal', 'count'].includes(taskDraft.type)
     && !taskDraft.text.trim() && !taskDraft.images.length && !taskDraft.audio) {
     taskEditorStatus.textContent = 'Добавьте текст, картинку или аудио.';
     return;

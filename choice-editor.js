@@ -15,7 +15,10 @@ const oddRoundSelect = document.querySelector('#odd-round');
 const oddRemoveRound = document.querySelector('#odd-remove-round');
 const oddEarlierRound = document.querySelector('#odd-earlier-round');
 const oddLaterRound = document.querySelector('#odd-later-round');
-let oddRoundIndex = 0;
+const choiceRoundSettings = document.querySelector('#choice-round-settings');
+const choiceRoundOrder = document.querySelector('#choice-round-order');
+const choiceShowQuestion = document.querySelector('#choice-show-question');
+let choiceRoundIndex = 0;
 let taskOptionThumbUrls = [];
 
 function isChoiceDraft(type) {
@@ -30,27 +33,30 @@ function newChoiceOption() {
   return { text: '', correct: false, media: null };
 }
 
-function emptyOddRound() {
-  return { options: [newChoiceOption(), newChoiceOption()], followUp: '' };
+function newChoiceRound() {
+  const options = [newChoiceOption(), newChoiceOption()];
+  if (taskDraft.type === 'odd') return { options, followUp: '' };
+  return { options, text: '', images: [], audio: null, showQuestion: true, shuffle: false };
 }
 
-function copyOddRound(round) {
-  return { followUp: round.followUp ?? '', options: round.options.map(option => ({ ...option })) };
+function copyChoiceRound(round) {
+  const copy = { ...round, options: round.options.map(option => ({ ...option })) };
+  if (round.images) copy.images = [...round.images];
+  return copy;
 }
 
 function initializeChoiceDraft(task) {
-  if (taskDraft.type === 'odd') {
-    taskDraft.rounds = task ? oddTaskRounds(task).map(copyOddRound) : [emptyOddRound()];
-    delete taskDraft.options;
-    delete taskDraft.followUp;
-    oddRoundIndex = 0;
-  } else {
-    taskDraft.options = task ? task.options.map(option => ({ ...option })) : [newChoiceOption(), newChoiceOption()];
-  }
+  const odd = taskDraft.type === 'odd';
+  const rounds = task ? (odd ? oddTaskRounds(task) : choiceTaskRounds(task)) : [newChoiceRound()];
+  taskDraft.rounds = rounds.map(copyChoiceRound);
+  delete taskDraft.options;
+  delete taskDraft.followUp;
+  if (!odd) taskDraft.roundOrder ??= 'sequential';
+  choiceRoundIndex = 0;
 }
 
-function activeChoiceOptions() {
-  return taskDraft.type === 'odd' ? taskDraft.rounds[oddRoundIndex].options : taskDraft.options;
+function activeChoiceRound() {
+  return taskDraft.rounds[choiceRoundIndex];
 }
 
 function clearTaskOptionThumbs() {
@@ -103,25 +109,31 @@ function renderChoiceDraft() {
   const odd = taskDraft.type === 'odd';
   choiceMethodField.hidden = odd;
   oddFollowUpField.hidden = !odd;
-  oddRoundControls.hidden = !odd;
-  if (odd) {
-    const rounds = taskDraft.rounds;
-    oddRoundSelect.replaceChildren(...rounds.map((_, index) =>
-      new Option(`Раунд ${index + 1} из ${rounds.length}`, String(index))));
-    oddRoundSelect.value = String(oddRoundIndex);
-    oddFollowUp.value = rounds[oddRoundIndex].followUp;
-    oddRemoveRound.disabled = rounds.length === 1;
-    oddEarlierRound.disabled = oddRoundIndex === 0;
-    oddLaterRound.disabled = oddRoundIndex === rounds.length - 1;
+  const rounds = taskDraft.rounds;
+  const round = activeChoiceRound();
+  oddRoundControls.hidden = false;
+  choiceRoundSettings.hidden = odd;
+  oddRoundSelect.replaceChildren(...rounds.map((_, index) =>
+    new Option(`Раунд ${index + 1} из ${rounds.length}`, String(index))));
+  oddRoundSelect.value = String(choiceRoundIndex);
+  oddRemoveRound.disabled = rounds.length === 1;
+  oddEarlierRound.disabled = choiceRoundIndex === 0;
+  oddLaterRound.disabled = choiceRoundIndex === rounds.length - 1;
+  if (odd) oddFollowUp.value = round.followUp;
+  else {
+    choiceRoundOrder.value = taskDraft.roundOrder;
+    choiceShowQuestion.checked = round.showQuestion;
+    taskForm.elements.text.value = round.text;
+    renderTaskDraftMedia();
   }
   choiceMethod.value = taskDraft.method;
   choiceCheckMode.value = taskDraft.check;
-  choiceShuffle.checked = taskDraft.shuffle;
+  choiceShuffle.checked = odd ? taskDraft.shuffle : round.shuffle;
   choiceDropDraft.hidden = odd || taskDraft.method !== 'drag';
   choiceDropDraft.replaceChildren(...(choiceDropDraft.hidden ? [] : [
     taskOptionImageField(taskDraft.dropImage, 'Картинка принимающей области', image => { taskDraft.dropImage = image; }),
   ]));
-  const options = activeChoiceOptions();
+  const options = activeChoiceRound().options;
   choiceDraftOptions.replaceChildren(...options.map((option, index) => {
     const row = document.createElement('fieldset');
     const legend = document.createElement('legend');
@@ -169,63 +181,69 @@ function renderChoiceDraft() {
 
 function validateChoiceDraft() {
   const odd = taskDraft.type === 'odd';
-  const rounds = odd ? taskDraft.rounds : [{ options: taskDraft.options }];
+  const rounds = taskDraft.rounds;
   for (const [index, { options }] of rounds.entries()) {
     const missingContent = options.some(option => !option.text.trim() && !option.media);
     const missingAnswer = !options.some(option => option.correct);
     if (!missingContent && !missingAnswer) continue;
-    if (odd) {
-      oddRoundIndex = index;
-      renderChoiceDraft();
-    }
+    choiceRoundIndex = index;
+    renderChoiceDraft();
     const message = missingContent ? 'Добавьте текст или картинку для каждого варианта.'
       : (odd ? 'Отметьте хотя бы один лишний элемент.' : 'Отметьте хотя бы один правильный вариант.');
-    taskEditorStatus.textContent = odd ? `Раунд ${index + 1}. ${message}` : message;
+    taskEditorStatus.textContent = rounds.length > 1 || odd ? `Раунд ${index + 1}. ${message}` : message;
     return false;
   }
   return true;
 }
 
 document.querySelector('#add-odd-task').addEventListener('click', () => openTaskEditor(null, 'odd'));
-oddFollowUp.addEventListener('input', () => { taskDraft.rounds[oddRoundIndex].followUp = oddFollowUp.value; });
+oddFollowUp.addEventListener('input', () => { taskDraft.rounds[choiceRoundIndex].followUp = oddFollowUp.value; });
 oddRoundSelect.addEventListener('change', () => {
-  oddRoundIndex = Number(oddRoundSelect.value);
+  choiceRoundIndex = Number(oddRoundSelect.value);
   renderChoiceDraft();
 });
 document.querySelector('#odd-add-round').addEventListener('click', () => {
-  taskDraft.rounds.push(emptyOddRound());
-  oddRoundIndex = taskDraft.rounds.length - 1;
+  taskDraft.rounds.push(newChoiceRound());
+  choiceRoundIndex = taskDraft.rounds.length - 1;
   renderChoiceDraft();
 });
 document.querySelector('#odd-duplicate-round').addEventListener('click', () => {
   const rounds = taskDraft.rounds;
-  rounds.splice(oddRoundIndex + 1, 0, copyOddRound(rounds[oddRoundIndex]));
-  oddRoundIndex++;
+  rounds.splice(choiceRoundIndex + 1, 0, copyChoiceRound(rounds[choiceRoundIndex]));
+  choiceRoundIndex++;
   renderChoiceDraft();
 });
 oddRemoveRound.addEventListener('click', () => {
-  taskDraft.rounds.splice(oddRoundIndex, 1);
-  oddRoundIndex = Math.min(oddRoundIndex, taskDraft.rounds.length - 1);
+  taskDraft.rounds.splice(choiceRoundIndex, 1);
+  choiceRoundIndex = Math.min(choiceRoundIndex, taskDraft.rounds.length - 1);
   renderChoiceDraft();
 });
-function moveOddRound(offset) {
+function moveChoiceRound(offset) {
   const rounds = taskDraft.rounds;
-  const next = oddRoundIndex + offset;
-  [rounds[oddRoundIndex], rounds[next]] = [rounds[next], rounds[oddRoundIndex]];
-  oddRoundIndex = next;
+  const next = choiceRoundIndex + offset;
+  [rounds[choiceRoundIndex], rounds[next]] = [rounds[next], rounds[choiceRoundIndex]];
+  choiceRoundIndex = next;
   renderChoiceDraft();
 }
-oddEarlierRound.addEventListener('click', () => moveOddRound(-1));
-oddLaterRound.addEventListener('click', () => moveOddRound(1));
+oddEarlierRound.addEventListener('click', () => moveChoiceRound(-1));
+oddLaterRound.addEventListener('click', () => moveChoiceRound(1));
 document.querySelector('#add-choice-task').addEventListener('click', () => openTaskEditor(null, 'choice'));
 choiceMethod.addEventListener('change', () => {
   taskDraft.method = choiceMethod.value;
   renderChoiceDraft();
 });
 choiceCheckMode.addEventListener('change', () => { taskDraft.check = choiceCheckMode.value; });
-choiceShuffle.addEventListener('change', () => { taskDraft.shuffle = choiceShuffle.checked; });
+choiceShuffle.addEventListener('change', () => {
+  const destination = taskDraft.type === 'odd' ? taskDraft : activeChoiceRound();
+  destination.shuffle = choiceShuffle.checked;
+});
+choiceRoundOrder.addEventListener('change', () => { taskDraft.roundOrder = choiceRoundOrder.value; });
+choiceShowQuestion.addEventListener('change', () => { activeChoiceRound().showQuestion = choiceShowQuestion.checked; });
+taskForm.elements.text.addEventListener('input', () => {
+  if (taskDraft.type === 'choice') activeChoiceRound().text = taskForm.elements.text.value;
+});
 choiceAddOption.addEventListener('click', () => {
-  const options = activeChoiceOptions();
+  const options = activeChoiceRound().options;
   if (options.length >= choiceOptionLimit()) return;
   options.push(newChoiceOption());
   renderChoiceDraft();

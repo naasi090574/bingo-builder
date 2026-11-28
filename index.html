@@ -491,6 +491,12 @@
         <label class="choice-checkbox"><input id="choice-shuffle" type="checkbox">Перемешивать варианты</label>
         <div id="choice-drop-draft" hidden></div>
         <div id="odd-round-controls" hidden>
+          <div id="choice-round-settings" hidden>
+            <label>Порядок раундов
+              <select id="choice-round-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+            </label>
+            <label class="choice-checkbox"><input id="choice-show-question" type="checkbox">Показывать текст вопроса</label>
+          </div>
           <label>Раунд <select id="odd-round"></select></label>
           <div class="library-actions">
             <button id="odd-add-round" class="library-button" type="button">Добавить раунд</button>

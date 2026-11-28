@@ -168,7 +168,15 @@ function validateProjectData(data) {
 
   const taskDetails = {
     oral: () => true,
-    choice: task => list(task.options, textEntry) && task.options.length >= 2 && task.options.some(option => option.correct),
+    choice: task => {
+      const rounds = choiceTaskRounds(task);
+      return (!task.rounds || ['sequential', 'random'].includes(task.roundOrder)) &&
+        list(rounds, round => round && text(round.text) && typeof round.showQuestion === 'boolean' &&
+          typeof round.shuffle === 'boolean' && list(round.images, imageEntry) &&
+          (!round.audio || (text(round.audio.name) && round.audio.file instanceof Blob)) &&
+          list(round.options, textEntry) && round.options.length >= 2 && round.options.some(option => option.correct)) &&
+        rounds.length > 0;
+    },
     odd: task => {
       const rounds = oddTaskRounds(task);
       return list(rounds, round => round && text(round.followUp ?? '') &&

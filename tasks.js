@@ -70,3 +70,10 @@ function validMagicRound(round) {
   return [beforeSize, afterSize].every(size => Number.isInteger(size) && size >= 15 && size <= 100) &&
     (round.mode === 'shrink' ? beforeSize > afterSize : beforeSize < afterSize);
 }
+
+function choiceTaskRounds(task) {
+  return task.rounds ?? [{
+    text: task.text, images: task.images ?? [], audio: task.audio,
+    options: task.options, showQuestion: true, shuffle: Boolean(task.shuffle),
+  }];
+}

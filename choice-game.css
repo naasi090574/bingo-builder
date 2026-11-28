@@ -223,3 +223,17 @@
 }
 
 #task .choice-layout.is-drag + .choice-feedback { display: block; min-height: 1lh; }
+
+.choice-round-counter { margin: 0; text-align: center; }
+.choice-round-stage { display: grid; min-width: 0; gap: .4rem; }
+.choice-next-round { align-self: center; justify-self: center; }
+#task .choice-round-stage:has(.choice-layout.is-drag) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+#task.has-choice:has(.choice-layout.is-drag) .choice-next-round.has-next-round[hidden] {
+  display: block !important;
+  visibility: hidden;
+}

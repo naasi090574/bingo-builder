@@ -19,7 +19,7 @@ const choiceArea = document.querySelector('#task-choice');
 const taskComplete = document.querySelector('#complete');
 const taskPreviewClose = document.querySelector('#close-task-preview');
 const interactiveTasks = {
-  choice: { label: 'Выбери правильный ответ', mount: mountChoiceTask },
+  choice: { label: 'Выбери правильный ответ', mount: mountChoiceRounds },
   odd: { label: 'Найди лишнее', mount: mountOddTask },
   sorting: { label: 'Рассортируй по группам', mount: mountSortingTask },
   pairs: { label: 'Соедини пары', mount: mountPairsTask },
@@ -272,17 +272,18 @@ function showTask(content, preview = false) {
   applyIndividualTaskTypography(content?.typography);
   taskText.textContent = typeof content === 'string' ? content : content?.text ?? '';
   taskText.hidden = !taskText.textContent.trim();
-  for (const item of content?.images ?? []) {
+  const choiceRounds = content?.type === 'choice';
+  for (const item of choiceRounds ? [] : content?.images ?? []) {
     const image = document.createElement('img');
     image.src = taskMediaUrl(item.image);
     image.alt = item.name;
     taskImages.append(image);
   }
   taskImages.hidden = !taskImages.childElementCount;
-  if (content?.audio) {
+  if (!choiceRounds && content?.audio) {
     taskAudio.src = taskMediaUrl(content.audio.file);
   }
-  taskAudio.hidden = !content?.audio;
+  taskAudio.hidden = choiceRounds || !content?.audio;
   const type = content?.type;
   if (type === 'compose' || type === 'reveal') choiceArea.before(taskAudio);
   else if (taskAudio.parentElement === taskBody) taskBody.after(taskAudio);
