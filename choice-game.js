@@ -22,7 +22,8 @@ function mountChoiceTask(task, container, checkButton, mediaUrl, setReady, onAns
   pool.dataset.count = String(options.length);
   pool.setAttribute('role', 'group');
   pool.setAttribute('aria-label', 'Варианты ответа');
-  const poolColumns = options.length > 4 ? Math.ceil(options.length / 2) : options.length;
+  const splitRows = options.length > 4 || (dragMode && options.length === 4);
+  const poolColumns = splitRows ? Math.ceil(options.length / 2) : options.length;
   pool.style.setProperty('--choice-columns', poolColumns);
   if (odd && options.length > 10) {
     const columns = Math.ceil(Math.sqrt(options.length * 1.6));
