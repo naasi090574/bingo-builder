@@ -7,6 +7,9 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
   counter.setAttribute('role', 'status');
   const grid = document.createElement('div');
   grid.className = 'missing-grid';
+  const layout = document.createElement('div');
+  layout.className = 'missing-layout';
+  grid.append(layout);
   const controls = document.createElement('div');
   controls.className = 'missing-controls';
   controls.classList.toggle('is-preview', previewingTask);
@@ -91,13 +94,15 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
     counter.textContent = `Раунд ${index + 1} из ${rounds.length}`;
     grid.classList.toggle('show-holes', round.holes);
     grid.style.setProperty('--missing-total', positions.length);
-    grid.style.setProperty('--missing-auto-columns', Math.ceil(Math.sqrt(positions.length * 1.6)));
+    const autoColumns = { 3: 3, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 3 };
+    grid.style.setProperty('--missing-auto-columns', autoColumns[positions.length] ?? Math.ceil(Math.sqrt(positions.length * 1.6)));
     pictures = [];
-    slots = positions.map(position => {
+    slots = positions.map((position, displayIndex) => {
       const media = round.images[position];
       const slot = document.createElement('button');
       slot.type = 'button';
       slot.className = 'missing-slot';
+      slot.style.setProperty('--missing-index', displayIndex);
       slot.classList.toggle('will-disappear', disappearing.has(position));
       slot.addEventListener('click', restore);
       const image = document.createElement('img');
@@ -109,7 +114,7 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
       slot.append(image);
       return slot;
     });
-    grid.replaceChildren(...slots);
+    layout.replaceChildren(...slots);
     memorize();
   }
 

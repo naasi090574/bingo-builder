@@ -333,8 +333,20 @@
                 <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
               </select>
             </label>
-            <label class="color-setting">Цвет пустых ячеек<input name="missingSlotColor" type="color"></label>
-            <label class="range-setting"><span>Непрозрачность пустых ячеек</span><output for="missingSlotOpacity"></output>
+            <label>Место исчезнувшей картинки
+              <select name="missingSlotStyle">
+                <option value="transparent">Прозрачное пустое место</option>
+                <option value="outline">Контур без заливки</option>
+                <option value="fill">Полупрозрачная ячейка</option>
+                <option value="question">Знак вопроса</option>
+              </select>
+            </label>
+            <label class="color-setting">Цвет контура<input name="missingOutlineColor" type="color"></label>
+            <label class="range-setting"><span>Толщина контура</span><output for="missingOutlineWidth"></output>
+              <input id="missingOutlineWidth" name="missingOutlineWidth" type="range" min="0" max="10" data-unit=" пкс">
+            </label>
+            <label class="color-setting">Цвет ячейки или знака вопроса<input name="missingSlotColor" type="color"></label>
+            <label class="range-setting"><span>Непрозрачность оформления</span><output for="missingSlotOpacity"></output>
               <input id="missingSlotOpacity" name="missingSlotOpacity" type="range" min="0" max="100" data-unit="%">
             </label>
           </div>
