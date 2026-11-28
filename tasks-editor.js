@@ -68,6 +68,7 @@ const interactiveTaskTitles = {
   sequence: 'Восстанови последовательность',
   memory: 'Запомни порядок',
   missing: 'Что исчезло?',
+  double: 'Найди дубль',
   magic: 'Волшебное превращение',
   reveal: 'Открой картинку',
   count: 'Посчитай',
@@ -343,6 +344,7 @@ function openTaskEditor(task, type = 'oral') {
   if (taskDraft.type === 'magic') initializeMagicDraft(task);
   if (taskDraft.type === 'reveal') initializeRevealDraft(task);
   if (taskDraft.type === 'count') initializeCountDraft(task);
+  if (taskDraft.type === 'double') initializeDoubleDraft(task);
   taskForm.reset();
   const choice = taskDraft.type === 'choice';
   taskForm.elements.text.value = choice ? taskDraft.instruction : taskDraft.text;
@@ -353,16 +355,16 @@ function openTaskEditor(task, type = 'oral') {
   const isInteractive = Object.hasOwn(interactiveTaskTitles, taskDraft.type);
   document.querySelector('#task-editor-title').textContent = isInteractive
     ? interactiveTaskTitles[taskDraft.type] : 'Устное задание';
-  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка', choice: 'Общая инструкция для ребёнка', missing: 'Общая инструкция для ребёнка' };
+  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка', choice: 'Общая инструкция для ребёнка', missing: 'Общая инструкция для ребёнка', double: 'Общая инструкция для ребёнка' };
   document.querySelector('#task-question-label').textContent = questionLabels[taskDraft.type] ??
     (isInteractive ? 'Текст вопроса или инструкция' : 'Текст задания');
   const roundIllustrations = taskDraft.type === 'choice';
-  taskImagesHome.hidden = roundIllustrations || ['magic', 'reveal', 'count'].includes(taskDraft.type);
+  taskImagesHome.hidden = roundIllustrations || ['magic', 'reveal', 'count', 'double'].includes(taskDraft.type);
   choiceRoundIllustrations.hidden = !roundIllustrations;
   (roundIllustrations ? choiceRoundIllustrations : taskImagesHome).append(taskImagesBlock);
   const audioControls = taskAudioInput.closest('.task-audio-controls');
   const audioHome = document.querySelector('#task-audio-home');
-  audioHome.hidden = choice || ['reveal', 'missing'].includes(taskDraft.type);
+  audioHome.hidden = choice || ['reveal', 'missing', 'double'].includes(taskDraft.type);
   (choice ? document.querySelector('#choice-round-audio') : audioHome).append(audioControls);
   document.querySelector('#task-audio-label').textContent = choice ? 'Добавить или заменить аудио вопроса' : 'Добавить или заменить аудио';
   document.querySelector('#task-images-label').textContent = isInteractive && taskDraft.type !== 'missing'
@@ -378,6 +380,7 @@ function openTaskEditor(task, type = 'oral') {
   renderMagicDraft();
   renderRevealDraft();
   renderCountDraft();
+  renderDoubleDraft();
   taskEditorStatus.textContent = '';
   oralRoundSettings.hidden = !['oral', 'missing'].includes(taskDraft.type);
   missingRoundSettings.hidden = taskDraft.type !== 'missing';
@@ -511,7 +514,7 @@ taskForm.addEventListener('submit', event => {
     taskDraft.images = [];
     taskDraft.audio = null;
   } else taskDraft.text = taskForm.elements.text.value;
-  if (!['sorting', 'pairs', 'sequence', 'odd', 'choice', 'oral', 'compose', 'memory', 'magic', 'reveal', 'count', 'missing'].includes(taskDraft.type)
+  if (!['sorting', 'pairs', 'sequence', 'odd', 'choice', 'oral', 'compose', 'memory', 'magic', 'reveal', 'count', 'missing', 'double'].includes(taskDraft.type)
     && !taskDraft.text.trim() && !taskDraft.images.length && !taskDraft.audio) {
     taskEditorStatus.textContent = 'Добавьте текст, картинку или аудио.';
     return;
@@ -533,6 +536,7 @@ taskForm.addEventListener('submit', event => {
   if (taskDraft.type === 'magic' && !validateMagicDraft()) return;
   if (taskDraft.type === 'reveal' && !validateRevealDraft()) return;
   if (taskDraft.type === 'count' && !validateCountDraft()) return;
+  if (taskDraft.type === 'double' && !validateDoubleDraft()) return;
   const task = taskDraft;
   runTaskDraftAction(async () => {
     try {

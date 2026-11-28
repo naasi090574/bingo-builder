@@ -108,3 +108,43 @@ function validMissingRound(round) {
     typeof round.holes === 'boolean' && typeof round.shuffle === 'boolean' &&
     (round.selection !== 'fixed' || round.images.filter(image => image?.disappear).length === round.count));
 }
+
+function doubleElementReady(element, display) {
+  if (!element || typeof element.text !== 'string') return false;
+  const hasText = Boolean(element.text.trim());
+  return (display === 'images' || hasText) && (display === 'text' || Boolean(element.media));
+}
+
+function validDoubleRound(round, size, eligibleIds) {
+  if (!round || !Array.isArray(round.left) || !Array.isArray(round.right)) return false;
+  const left = new Set(round.left);
+  const right = new Set(round.right);
+  return [left, right].every(side => side.size === size && [...side].every(id => eligibleIds.has(id))) &&
+    round.left.length === size && round.right.length === size &&
+    [...left].filter(id => right.has(id)).length === 1;
+}
+
+function validDoubleTask(task) {
+  if (!['images', 'text', 'both', 'mixed'].includes(task.display) ||
+      !['sequential', 'random'].includes(task.roundOrder) ||
+      !Number.isInteger(task.cardSize) || task.cardSize < 3 || task.cardSize > 10 ||
+      !Array.isArray(task.elements) || !task.elements.every(element => element && typeof element.id === 'string') ||
+      new Set(task.elements.map(element => element.id)).size !== task.elements.length) return false;
+  const eligible = new Set(task.elements.filter(element => doubleElementReady(element, task.display)).map(element => element.id));
+  if (eligible.size < 2 * task.cardSize - 1) return false;
+  if (task.rounds !== undefined && (!Array.isArray(task.rounds) ||
+      !task.rounds.every(round => round && Array.isArray(round.left) && Array.isArray(round.right)))) return false;
+  return task.roundMode === 'automatic'
+    ? Number.isSafeInteger(task.roundCount) && task.roundCount > 0
+    : task.roundMode === 'manual' && Array.isArray(task.rounds) && task.rounds.length > 0 &&
+      task.rounds.every(round => validDoubleRound(round, task.cardSize, eligible));
+}
+
+function dealDoubleRound(ids, size, random) {
+  const chosen = [...ids];
+  for (let index = 0; index < 2 * size - 1; index++) {
+    const other = index + Math.floor(random() * (chosen.length - index));
+    [chosen[other], chosen[index]] = [chosen[index], chosen[other]];
+  }
+  return { left: chosen.slice(0, size), right: [chosen[0], ...chosen.slice(size, 2 * size - 1)] };
+}

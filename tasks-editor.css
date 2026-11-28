@@ -171,3 +171,7 @@ body:has(#task-editor[open] #individual-task-appearance[open]) .preview-stage {
 #oral-round-settings { display: grid; gap: .55rem; }
 #missing-round-settings { display: grid; gap: .55rem; }
 .missing-image-mark { grid-column: 1 / -1; }
+
+#double-draft, #double-items, #double-manual, #double-rounds, #double-draft fieldset { display: grid; gap: .55rem; min-width: 0; }
+#double-draft fieldset { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: .55rem; }
+#double-draft .image-picker { position: relative; }

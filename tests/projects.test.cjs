@@ -411,3 +411,27 @@ test('sorting layout settings survive export and import', async () => {
     }
   })()`, context);
 });
+
+test('double tasks deal one common ID and preserve manual mixed rounds', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const image = new File(['element image'], 'элемент.png', { type: 'image/png' });
+    const elements = Array.from({ length: 19 }, (_, i) => ({
+      id: String(i), text: 'Слово ' + i, media: { image, name: image.name },
+    }));
+    const ids = elements.map(element => element.id);
+    const eligible = new Set(ids);
+    for (let size = 3; size <= 10; size++) {
+      assert.equal(validDoubleRound(dealDoubleRound(ids, size, () => .4), size, eligible), true);
+    }
+    const round = dealDoubleRound(ids, 7, () => .4);
+    data.tasks = [{ ...data.tasks[0], type: 'double', display: 'mixed', cardSize: 7,
+      roundOrder: 'sequential', roundMode: 'manual', roundCount: 1, elements, rounds: [round] }];
+    const [restored] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(restored.display, 'mixed');
+    assert.deepEqual(restored.rounds[0], round);
+    assert.equal(await restored.elements[0].media.image.text(), 'element image');
+    data.tasks[0].rounds[0].right = [...round.left];
+    await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
+  })()`, context);
+});

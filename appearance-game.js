@@ -5,6 +5,8 @@ let activeImageVersion;
 let activeImageUrl;
 
 const appearanceColors = {
+  doubleBackground: '--double-background',
+  doubleBorder: '--double-border',
   missingOutlineColor: '--missing-outline-color',
   missingSlotColor: '--missing-slot-color',
   backgroundColor: '--chosen-background',
@@ -29,6 +31,12 @@ const appearanceColors = {
 };
 
 const appearanceScales = {
+  doubleCardSize: ['--double-card-size', 45, 100, 'ratio'],
+  doubleImageSize: ['--double-image-size', 25, 100, '%'],
+  doubleFontSize: ['--double-font-size', 8, 44, 'px'],
+  doubleGap: ['--double-gap', 0, 64, 'px'],
+  doubleOpacity: ['--double-opacity', 0, 100, '%'],
+  doubleBorderWidth: ['--double-border-width', 0, 12, 'px'],
   sortingPoolImageSize: ['--sorting-pool-image-size', 25, 100, '%'],
   sortingGroupImageSize: ['--sorting-group-image-size', 25, 100, '%'],
   sortingGroupHeight: ['--sorting-group-height', 35, 75, '%'],
@@ -147,6 +155,7 @@ function applyAppearance({ values, image, imageVersion }) {
   }
   applyGameLabelEffects(body.style, values);
   body.dataset.background = values.backgroundMode;
+  body.dataset.doubleShape = ['square', 'rectangle'].includes(values.doubleShape) ? values.doubleShape : 'circle';
   body.dataset.missingSlotStyle = ['outline', 'fill', 'question'].includes(values.missingSlotStyle)
     ? values.missingSlotStyle : 'transparent';
   window.scheduleGameLabelFit?.();
