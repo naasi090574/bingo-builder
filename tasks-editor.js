@@ -67,6 +67,7 @@ const interactiveTaskTitles = {
   pairs: 'Соедини пары',
   sequence: 'Восстанови последовательность',
   memory: 'Запомни порядок',
+  missing: 'Что исчезло?',
   magic: 'Волшебное превращение',
   reveal: 'Открой картинку',
   count: 'Посчитай',
@@ -193,6 +194,29 @@ const oralRoundSelect = document.querySelector('#oral-round-select');
 const oralRoundActions = document.querySelector('#oral-round-actions');
 let oralRoundIndex = 0;
 
+const missingRoundSettings = document.querySelector('#missing-round-settings');
+const missingRoundFields = Object.fromEntries(['selection', 'count', 'timing', 'seconds', 'holes', 'shuffle']
+  .map(name => [name, document.querySelector(`#missing-${name}`)]));
+const missingSecondsField = document.querySelector('#missing-seconds-field');
+
+function renderMissingRoundFields(round) {
+  for (const [name, field] of Object.entries(missingRoundFields)) {
+    if (field.type === 'checkbox') field.checked = round[name];
+    else field.value = round[name];
+  }
+  missingSecondsField.hidden = round.timing !== 'automatic';
+  missingRoundFields.seconds.disabled = missingSecondsField.hidden;
+}
+
+for (const [name, field] of Object.entries(missingRoundFields)) {
+  field.addEventListener('change', () => {
+    const round = currentTaskDraftMedia();
+    round[name] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value;
+    if (name === 'timing') renderMissingRoundFields(round);
+    if (name === 'selection') renderTaskDraftMedia();
+  });
+}
+
 function renderOralRoundEditor() {
   const rounds = taskDraft.rounds;
   const round = rounds[oralRoundIndex];
@@ -200,7 +224,8 @@ function renderOralRoundEditor() {
   oralRoundSelect.replaceChildren(...rounds.map((_, index) =>
     new Option(`Раунд ${index + 1} из ${rounds.length}`, index)));
   oralRoundSelect.value = oralRoundIndex;
-  taskForm.elements.text.value = round.text;
+  if (taskDraft.type === 'oral') taskForm.elements.text.value = round.text;
+  else renderMissingRoundFields(round);
   const actions = [];
   function addAction(label, action, disabled = false) {
     const button = libraryButton(label, label, () => {
@@ -211,7 +236,7 @@ function renderOralRoundEditor() {
     actions.push(button);
   }
   addAction('Добавить раунд', () => {
-    rounds.push({ text: '', images: [], audio: null });
+    rounds.push(taskDraft.type === 'missing' ? newMissingRound() : { text: '', images: [], audio: null });
     oralRoundIndex = rounds.length - 1;
   });
   addAction('Дублировать раунд', () => {
@@ -243,7 +268,7 @@ taskForm.elements.text.addEventListener('input', event => {
 });
 
 function currentTaskDraftMedia() {
-  if (taskDraft.type === 'oral') return taskDraft.rounds[oralRoundIndex];
+  if (['oral', 'missing'].includes(taskDraft.type)) return taskDraft.rounds[oralRoundIndex];
   return taskDraft.type === 'choice' ? activeChoiceRound() : taskDraft;
 }
 
@@ -265,7 +290,7 @@ function renderTaskDraftMedia() {
       const file = replace.files[0];
       if (file) runTaskDraftAction(async () => {
         const { image } = await readCardImage(file);
-        media.images[index] = { image, name: file.name };
+        media.images[index] = { ...item, image, name: file.name };
         renderTaskDraftMedia();
       });
     });
@@ -275,6 +300,16 @@ function renderTaskDraftMedia() {
         media.images.splice(index, 1);
         renderTaskDraftMedia();
       }));
+    if (taskDraft.type === 'missing' && media.selection === 'fixed') {
+      const label = document.createElement('label');
+      label.className = 'choice-checkbox missing-image-mark';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = Boolean(item.disappear);
+      checkbox.addEventListener('change', () => { media.images[index] = { ...item, disappear: checkbox.checked }; });
+      label.append(checkbox, `Скрыть картинку ${index + 1}`);
+      row.append(label);
+    }
     return row;
   }));
   taskAudioName.textContent = media.audio?.name ?? '';
@@ -287,6 +322,12 @@ function openTaskEditor(task, type = 'oral') {
   if (taskDraft.type === 'oral') {
     taskDraft.rounds = oralTaskRounds(taskDraft).map(round => ({ ...round, images: [...round.images] }));
     taskDraft.roundOrder ??= 'sequential';
+    oralRoundIndex = 0;
+  }
+  if (taskDraft.type === 'missing') {
+    taskDraft.rounds = task ? task.rounds.map(round => ({ ...round, images: [...round.images] })) : [newMissingRound()];
+    taskDraft.roundOrder ??= 'sequential';
+    if (!task) taskDraft.text = 'Назови картинки и запомни их. Что исчезло?';
     oralRoundIndex = 0;
   }
   if (isChoiceDraft(taskDraft.type)) {
@@ -308,17 +349,17 @@ function openTaskEditor(task, type = 'oral') {
   const isInteractive = Object.hasOwn(interactiveTaskTitles, taskDraft.type);
   document.querySelector('#task-editor-title').textContent = isInteractive
     ? interactiveTaskTitles[taskDraft.type] : 'Устное задание';
-  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка' };
+  const questionLabels = { memory: 'Инструкция для запоминания', magic: 'Инструкция до превращения', reveal: 'Общая инструкция для ребёнка', count: 'Общая инструкция для ребёнка', compose: 'Общая инструкция для ребёнка', missing: 'Общая инструкция для ребёнка' };
   document.querySelector('#task-question-label').textContent = questionLabels[taskDraft.type] ??
     (isInteractive ? 'Текст вопроса или инструкция' : 'Текст задания');
   const roundIllustrations = taskDraft.type === 'choice';
   taskImagesHome.hidden = roundIllustrations || ['magic', 'reveal', 'count'].includes(taskDraft.type);
   choiceRoundIllustrations.hidden = !roundIllustrations;
   (roundIllustrations ? choiceRoundIllustrations : taskImagesHome).append(taskImagesBlock);
-  taskAudioInput.closest('.task-audio-controls').hidden = taskDraft.type === 'reveal';
-  document.querySelector('#task-images-label').textContent = isInteractive
+  taskAudioInput.closest('.task-audio-controls').hidden = ['reveal', 'missing'].includes(taskDraft.type);
+  document.querySelector('#task-images-label').textContent = isInteractive && taskDraft.type !== 'missing'
     ? 'Добавить иллюстрации к вопросу (необязательно)' : 'Добавить картинки';
-  document.querySelector('#task-images-help').hidden = !isInteractive;
+  document.querySelector('#task-images-help').hidden = !isInteractive || taskDraft.type === 'missing';
   if (isInteractive) taskImagesInput.setAttribute('aria-describedby', 'task-images-help');
   else taskImagesInput.removeAttribute('aria-describedby');
   renderChoiceDraft();
@@ -330,8 +371,10 @@ function openTaskEditor(task, type = 'oral') {
   renderRevealDraft();
   renderCountDraft();
   taskEditorStatus.textContent = '';
-  oralRoundSettings.hidden = taskDraft.type !== 'oral';
-  if (taskDraft.type === 'oral') renderOralRoundEditor();
+  oralRoundSettings.hidden = !['oral', 'missing'].includes(taskDraft.type);
+  missingRoundSettings.hidden = taskDraft.type !== 'missing';
+  for (const field of Object.values(missingRoundFields)) field.disabled = missingRoundSettings.hidden;
+  if (!oralRoundSettings.hidden) renderOralRoundEditor();
   else renderTaskDraftMedia();
   taskEditor.showModal();
 }
@@ -387,6 +430,7 @@ individualTaskAppearance.addEventListener('toggle', () => {
   }, appearanceOrigin());
 });
 
+document.querySelector('#add-missing-task').addEventListener('click', () => openTaskEditor(null, 'missing'));
 document.querySelector('#add-task').addEventListener('click', () => openTaskEditor());
 document.querySelector('#cancel-task-edit').addEventListener('click', () => taskEditor.close());
 taskEditor.addEventListener('cancel', event => {
@@ -458,7 +502,7 @@ taskForm.addEventListener('submit', event => {
     taskDraft.images = [];
     taskDraft.audio = null;
   } else taskDraft.text = taskForm.elements.text.value;
-  if (!['sorting', 'pairs', 'sequence', 'odd', 'choice', 'oral', 'compose', 'memory', 'magic', 'reveal', 'count'].includes(taskDraft.type)
+  if (!['sorting', 'pairs', 'sequence', 'odd', 'choice', 'oral', 'compose', 'memory', 'magic', 'reveal', 'count', 'missing'].includes(taskDraft.type)
     && !taskDraft.text.trim() && !taskDraft.images.length && !taskDraft.audio) {
     taskEditorStatus.textContent = 'Добавьте текст, картинку или аудио.';
     return;
@@ -467,6 +511,15 @@ taskForm.addEventListener('submit', event => {
   if (taskDraft.type === 'sorting' && !validateSortingDraft()) return;
   if (taskDraft.type === 'pairs' && !validatePairsDraft()) return;
   if (isSequenceDraft(taskDraft.type) && !validateSequenceDraft()) return;
+  if (taskDraft.type === 'missing') {
+    const invalid = taskDraft.rounds.findIndex(round => !validMissingRound(round));
+    if (invalid !== -1) {
+      oralRoundIndex = invalid;
+      renderOralRoundEditor();
+      taskEditorStatus.textContent = `Раунд ${invalid + 1}: добавьте минимум две картинки, укажите число исчезающих меньше общего числа. В ручном выборе отметьте ровно столько картинок.`;
+      return;
+    }
+  }
   if (taskDraft.type === 'memory' && !validateMemoryDraft()) return;
   if (taskDraft.type === 'magic' && !validateMagicDraft()) return;
   if (taskDraft.type === 'reveal' && !validateRevealDraft()) return;

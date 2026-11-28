@@ -169,3 +169,5 @@ body:has(#task-editor[open] #individual-task-appearance[open]) .preview-stage {
 #compose-round-settings { display: grid; gap: .55rem; }
 
 #oral-round-settings { display: grid; gap: .55rem; }
+#missing-round-settings { display: grid; gap: .55rem; }
+.missing-image-mark { grid-column: 1 / -1; }

@@ -1,0 +1,67 @@
+#task.has-missing { width: 76rem; }
+#task.has-missing .task-sheet {
+  height: calc(91dvh - 2 * var(--task-frame));
+  padding: .65rem 1rem;
+  gap: .45rem;
+}
+#task.has-missing :is(.task-body, #task-choice) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+}
+.missing-counter { margin: 0; text-align: center; }
+.missing-grid {
+  --columns: max(1, min(var(--missing-total), var(--missing-columns, var(--missing-auto-columns))));
+  --rows: round(up, calc(var(--missing-total) / var(--columns)), 1);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: clamp(1px, .55dvh, .4rem);
+}
+.missing-slot {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--choiceOptionRadius, 12px);
+  background: transparent;
+}
+.missing-slot img {
+  display: block;
+  width: var(--missing-image-size, 100%);
+  height: var(--missing-image-size, 100%);
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  transition: opacity 150ms ease;
+}
+.missing-grid[data-phase="blank"] img,
+.missing-grid[data-phase="recall"] .will-disappear img { opacity: 0; }
+.missing-grid.show-holes[data-phase="recall"] .will-disappear {
+  background: color-mix(in srgb, var(--missing-slot-color, #26374b) var(--missing-slot-opacity, 80%), transparent);
+  outline: var(--choiceDropBorderWidth, 2px) dashed var(--choiceDropBorder, #50617a);
+  outline-offset: -2px;
+}
+.missing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+}
+.missing-controls > span { width: 100%; min-height: 1lh; text-align: center; font-size: .8rem; }
+.missing-controls > span.is-hidden { visibility: hidden; }
+#task.has-missing :is(#complete, .missing-controls > button:first-child)[hidden],
+#task.has-missing:has(.missing-controls.is-preview) #close-task-preview[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .missing-slot img { transition: none; }
+}

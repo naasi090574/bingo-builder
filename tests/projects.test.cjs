@@ -372,3 +372,24 @@ test('oral rounds preserve independent text and audio while legacy tasks remain 
     await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
   })()`, context);
 });
+
+test('missing-picture rounds preserve fixed selections, timing and image data', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const images = ['кот.png', 'кит.png', 'лиса.png'].map(name => ({
+      name, image: new File([name], name, { type: 'image/png' }),
+    }));
+    images[1].disappear = true;
+    data.tasks = [{ ...data.tasks[0], type: 'missing', roundOrder: 'random', rounds: [
+      { ...newMissingRound(), images, selection: 'fixed' },
+      { ...newMissingRound(), images, selection: 'random', count: 2, timing: 'automatic', seconds: 3,
+        holes: false, shuffle: true },
+    ] }];
+    const [task] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(task.rounds[0].images[1].disappear, true);
+    assert.equal(await task.rounds[0].images[1].image.text(), 'кит.png');
+    assert.deepEqual([task.rounds[1].count, task.rounds[1].seconds, task.rounds[1].holes], [2, 3, false]);
+    data.tasks[0].rounds[0].count = 2;
+    await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
+  })()`, context);
+});

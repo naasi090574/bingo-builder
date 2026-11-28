@@ -5,6 +5,7 @@ let activeImageVersion;
 let activeImageUrl;
 
 const appearanceColors = {
+  missingSlotColor: '--missing-slot-color',
   backgroundColor: '--chosen-background',
   boardColor: '--chosen-board',
   cellColor: '--chosen-cell',
@@ -27,6 +28,9 @@ const appearanceColors = {
 };
 
 const appearanceScales = {
+  missingImageSize: ['--missing-image-size', 25, 100, '%'],
+  missingColumns: ['--missing-columns', 0, 10, ''],
+  missingSlotOpacity: ['--missing-slot-opacity', 0, 100, '%'],
   boardOpacity: ['--board-fill', 0, 100, '%'],
   boardDim: ['--board-dim', 0, 80, '%'],
   boardBorderWidth: ['--board-border-width', 0, 10, 'px'],

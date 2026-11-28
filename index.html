@@ -320,6 +320,25 @@
             </label>
           </div>
         </details>
+        <details class="appearance-group">
+          <summary>Что исчезло?</summary>
+          <div class="appearance-fields">
+            <label class="range-setting"><span>Размер изображений</span><output for="missingImageSize"></output>
+              <input id="missingImageSize" name="missingImageSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+            <label>Количество столбцов
+              <select name="missingColumns">
+                <option value="0">Автоматически</option>
+                <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+                <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+              </select>
+            </label>
+            <label class="color-setting">Цвет пустых ячеек<input name="missingSlotColor" type="color"></label>
+            <label class="range-setting"><span>Непрозрачность пустых ячеек</span><output for="missingSlotOpacity"></output>
+              <input id="missingSlotOpacity" name="missingSlotOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+          </div>
+        </details>
         <details class="appearance-group" id="task-appearance">
           <summary>Окно задания</summary>
           <div class="appearance-fields">
@@ -394,6 +413,7 @@
         <button id="add-count-task" class="secondary" type="button">Добавить «Посчитай»</button>
         <button id="add-reveal-task" class="secondary" type="button">Добавить «Открой картинку»</button>
         <button id="add-magic-task" class="secondary" type="button">Добавить «Волшебное превращение»</button>
+        <button id="add-missing-task" class="secondary" type="button">Добавить «Что исчезло?»</button>
         <button id="add-memory-task" class="secondary" type="button">Добавить «Запомни порядок»</button>
         <button id="add-compose-task" class="secondary" type="button">Добавить «Собери слово или предложение»</button>
         <p id="task-library-status" role="status"></p>
@@ -485,6 +505,18 @@
         <div id="oral-round-actions" class="library-actions"></div>
       </section>
       <label><span id="task-question-label">Текст задания</span> <textarea name="text" rows="5"></textarea></label>
+      <section id="missing-round-settings" hidden>
+        <label>Какие картинки исчезают
+          <select id="missing-selection"><option value="random">Случайные</option><option value="fixed">Заданные в редакторе</option></select>
+        </label>
+        <label>Количество исчезающих картинок<input id="missing-count" type="number" min="1" step="1"></label>
+        <label>Режим запоминания
+          <select id="missing-timing"><option value="manual">По кнопке «Я запомнил!»</option><option value="automatic">Автоматический</option></select>
+        </label>
+        <label id="missing-seconds-field">Время запоминания, сек<input id="missing-seconds" type="number" min="1" max="600" step="1"></label>
+        <label class="choice-checkbox"><input id="missing-holes" type="checkbox">Оставлять пустые ячейки</label>
+        <label class="choice-checkbox"><input id="missing-shuffle" type="checkbox">Перемешивать картинки перед раундом</label>
+      </section>
       <div id="task-images-home">
         <div id="task-question-illustrations">
           <label class="secondary image-picker"><span id="task-images-label">Добавить картинки</span>

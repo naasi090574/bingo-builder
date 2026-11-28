@@ -95,3 +95,16 @@ function composeTaskRounds(task) {
 function oralTaskRounds(task) {
   return task.rounds ?? [{ text: task.text, images: task.images ?? [], audio: task.audio }];
 }
+
+function newMissingRound() {
+  return { images: [], count: 1, selection: 'random', timing: 'manual', seconds: 5, holes: true, shuffle: false };
+}
+
+function validMissingRound(round) {
+  return Boolean(round && Array.isArray(round.images) && round.images.length >= 2 &&
+    Number.isInteger(round.count) && round.count >= 1 && round.count < round.images.length &&
+    ['random', 'fixed'].includes(round.selection) && ['manual', 'automatic'].includes(round.timing) &&
+    Number.isInteger(round.seconds) && round.seconds >= 1 && round.seconds <= 600 &&
+    typeof round.holes === 'boolean' && typeof round.shuffle === 'boolean' &&
+    (round.selection !== 'fixed' || round.images.filter(image => image?.disappear).length === round.count));
+}
