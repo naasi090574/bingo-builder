@@ -17,6 +17,8 @@ const taskImages = document.querySelector('#task-images');
 const taskAudio = document.querySelector('#task-audio');
 const choiceArea = document.querySelector('#task-choice');
 const taskComplete = document.querySelector('#complete');
+const oralRoundNext = document.querySelector('#oral-round-next');
+const oralRoundCounter = document.querySelector('#oral-round-counter');
 const taskPreviewClose = document.querySelector('#close-task-preview');
 const interactiveTasks = {
   choice: { label: 'Выбери правильный ответ', mount: mountChoiceRounds },
@@ -227,6 +229,9 @@ function searchMessage(wrong = false) {
 }
 
 function clearTaskMedia() {
+  oralRoundCounter.hidden = true;
+  oralRoundNext.hidden = true;
+  oralRoundNext.onclick = null;
   disposeInteractiveTask?.();
   disposeInteractiveTask = undefined;
   choiceArea.replaceChildren();
@@ -264,26 +269,31 @@ function applyIndividualTaskTypography(typography) {
   }
 }
 
-function showTask(content, preview = false) {
+function showTask(content, preview = false, progress) {
   clearTaskMedia();
   previewingTask = preview;
   displayedTaskId = content?.id;
   setTaskSoundOpen(true);
   applyIndividualTaskTypography(content?.typography);
-  taskText.textContent = typeof content === 'string' ? content : content?.text ?? '';
+  const oralRounds = content?.type === 'oral' ? oralTaskRounds(content) : null;
+  const rounds = progress?.rounds ?? (oralRounds && content.roundOrder === 'random' ? shuffle(oralRounds, Math.random) : oralRounds);
+  const roundIndex = progress?.index ?? 0;
+  const current = rounds ? rounds[roundIndex] : content;
+  const nextOralRound = Boolean(rounds && roundIndex + 1 < rounds.length);
+  taskText.textContent = typeof current === 'string' ? current : current?.text ?? '';
   taskText.hidden = !taskText.textContent.trim();
   const choiceRounds = content?.type === 'choice';
-  for (const item of choiceRounds ? [] : content?.images ?? []) {
+  for (const item of choiceRounds ? [] : current?.images ?? []) {
     const image = document.createElement('img');
     image.src = taskMediaUrl(item.image);
     image.alt = item.name;
     taskImages.append(image);
   }
   taskImages.hidden = !taskImages.childElementCount;
-  if (!choiceRounds && content?.audio) {
-    taskAudio.src = taskMediaUrl(content.audio.file);
+  if (!choiceRounds && current?.audio) {
+    taskAudio.src = taskMediaUrl(current.audio.file);
   }
-  taskAudio.hidden = choiceRounds || !content?.audio;
+  taskAudio.hidden = choiceRounds || !current?.audio;
   const type = content?.type;
   if (type === 'compose' || type === 'reveal') choiceArea.before(taskAudio);
   else if (taskAudio.parentElement === taskBody) taskBody.after(taskAudio);
@@ -294,7 +304,19 @@ function showTask(content, preview = false) {
     task.classList.add(`has-${type}`);
   }
   task.setAttribute('aria-label', interactive?.label ?? 'Устное задание');
-  setTaskReady(!interactiveTask);
+  setTaskReady(!interactiveTask && !nextOralRound);
+  if (rounds?.length > 1) {
+    oralRoundCounter.textContent = `Раунд ${roundIndex + 1} из ${rounds.length}`;
+    oralRoundCounter.hidden = false;
+    oralRoundNext.hidden = !nextOralRound;
+    if (nextOralRound) {
+      taskPreviewClose.hidden = !preview;
+      oralRoundNext.onclick = () => {
+        showTask(content, preview, { rounds, index: roundIndex + 1 });
+        (oralRoundNext.hidden ? taskComplete : oralRoundNext).focus();
+      };
+    }
+  }
   if (interactive) {
     choiceArea.hidden = false;
     disposeInteractiveTask = interactive.mount(content, choiceArea, choiceCheckButton, taskMediaUrl, setTaskReady,

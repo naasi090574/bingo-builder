@@ -91,3 +91,7 @@ function composeTaskRounds(task) {
     shuffle: task.shuffle !== false, followUp: task.followUp ?? '',
   }];
 }
+
+function oralTaskRounds(task) {
+  return task.rounds ?? [{ text: task.text, images: task.images ?? [], audio: task.audio }];
+}

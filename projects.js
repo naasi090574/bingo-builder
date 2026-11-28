@@ -167,7 +167,12 @@ function validateProjectData(data) {
       || (data.appearance.background && !(data.appearance.background instanceof Blob))) throw invalidProject();
 
   const taskDetails = {
-    oral: () => true,
+    oral: task => task.rounds === undefined || (
+      ['sequential', 'random'].includes(task.roundOrder) &&
+      list(task.rounds, round => round && text(round.text) && list(round.images, imageEntry) &&
+        (!round.audio || (text(round.audio.name) && round.audio.file instanceof Blob)) &&
+        (round.text.trim() || round.images.length || round.audio)) && task.rounds.length > 0
+    ),
     choice: task => {
       const rounds = choiceTaskRounds(task);
       return (!task.rounds || ['sequential', 'random'].includes(task.roundOrder)) &&

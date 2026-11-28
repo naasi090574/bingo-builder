@@ -87,6 +87,7 @@
   </div>
   <dialog id="task" aria-label="Устное задание">
     <div class="task-sheet">
+      <p id="oral-round-counter" role="status" hidden></p>
       <div class="task-body" id="task-body" hidden>
         <p class="task-text" id="task-text" hidden></p>
         <div class="task-images" id="task-images" hidden></div>
@@ -95,6 +96,7 @@
       <audio id="task-audio" controls aria-label="Аудио задания" hidden></audio>
       <button id="check-choice" class="task-action" type="button" hidden>Проверить</button>
       <button id="close-task-preview" class="task-action" type="button" hidden>Закрыть предпросмотр</button>
+      <button id="oral-round-next" class="task-action" type="button" hidden>Далее</button>
       <button id="complete" class="task-action" type="button">Задание выполнено</button>
       <span data-sound-control></span>
     </div>

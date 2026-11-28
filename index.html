@@ -477,6 +477,13 @@
   <dialog id="task-editor" class="card-editor" aria-labelledby="task-editor-title">
     <form id="edit-task" class="settings-form">
       <h2 id="task-editor-title">Устное задание</h2>
+      <section id="oral-round-settings" hidden>
+        <label>Порядок раундов
+          <select id="oral-round-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+        </label>
+        <label>Раунд <select id="oral-round-select"></select></label>
+        <div id="oral-round-actions" class="library-actions"></div>
+      </section>
       <label><span id="task-question-label">Текст задания</span> <textarea name="text" rows="5"></textarea></label>
       <div id="task-images-home">
         <div id="task-question-illustrations">

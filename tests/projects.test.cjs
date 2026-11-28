@@ -353,3 +353,22 @@ test('choice tasks keep legacy question illustrations and retain round-specific 
       [['старый.png'], ['второй.png']]);
   })()`, context);
 });
+
+test('oral rounds preserve independent text and audio while legacy tasks remain playable', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const legacy = data.tasks[0];
+    const file = new File(['round narration'], 'раунд.wav', { type: 'audio/wav' });
+    data.tasks = [legacy, { ...legacy, id: 'oral-rounds', text: 'Первый раунд', roundOrder: 'random', rounds: [
+      { text: 'Первый раунд', images: [], audio: null },
+      { text: '', images: [], audio: { file, name: file.name } },
+    ] }];
+    const [oldTask, newTask] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(oralTaskRounds(oldTask)[0].text, legacy.text);
+    assert.equal(newTask.roundOrder, 'random');
+    assert.equal(newTask.rounds[0].audio, null);
+    assert.equal(await newTask.rounds[1].audio.file.text(), 'round narration');
+    data.tasks[1].rounds[1].audio = null;
+    await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
+  })()`, context);
+});

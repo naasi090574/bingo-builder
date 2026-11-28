@@ -148,9 +148,10 @@ function renderTasks() {
   taskList.forEach((task, index) => {
     const row = document.createElement('li');
     const title = document.createElement('p');
-    const text = task.text.replace(/\s+/g, ' ').trim();
+    const summary = task.type === 'oral' ? oralTaskRounds(task)[0] : task;
+    const text = summary.text.replace(/\s+/g, ' ').trim();
     title.textContent = text ? (text.length > 100 ? `${text.slice(0, 100)}…` : text)
-      : [task.images.length ? `Изображений: ${task.images.length}` : '', task.audio ? 'Аудио' : '']
+      : [summary.images.length ? `Изображений: ${summary.images.length}` : '', summary.audio ? 'Аудио' : '']
         .filter(Boolean).join(' · ');
     const actions = document.createElement('div');
     actions.className = 'library-actions';
@@ -186,7 +187,63 @@ function clearTaskThumbs() {
   taskThumbUrls = [];
 }
 
+const oralRoundSettings = document.querySelector('#oral-round-settings');
+const oralRoundOrder = document.querySelector('#oral-round-order');
+const oralRoundSelect = document.querySelector('#oral-round-select');
+const oralRoundActions = document.querySelector('#oral-round-actions');
+let oralRoundIndex = 0;
+
+function renderOralRoundEditor() {
+  const rounds = taskDraft.rounds;
+  const round = rounds[oralRoundIndex];
+  oralRoundOrder.value = taskDraft.roundOrder;
+  oralRoundSelect.replaceChildren(...rounds.map((_, index) =>
+    new Option(`Раунд ${index + 1} из ${rounds.length}`, index)));
+  oralRoundSelect.value = oralRoundIndex;
+  taskForm.elements.text.value = round.text;
+  const actions = [];
+  function addAction(label, action, disabled = false) {
+    const button = libraryButton(label, label, () => {
+      action();
+      renderOralRoundEditor();
+    });
+    button.disabled = disabled;
+    actions.push(button);
+  }
+  addAction('Добавить раунд', () => {
+    rounds.push({ text: '', images: [], audio: null });
+    oralRoundIndex = rounds.length - 1;
+  });
+  addAction('Дублировать раунд', () => {
+    rounds.splice(oralRoundIndex + 1, 0, { ...round, images: [...round.images] });
+    oralRoundIndex++;
+  });
+  addAction('Удалить раунд', () => {
+    rounds.splice(oralRoundIndex, 1);
+    oralRoundIndex = Math.min(oralRoundIndex, rounds.length - 1);
+  }, rounds.length === 1);
+  for (const [offset, label] of [[-1, 'Поднять раунд'], [1, 'Опустить раунд']]) {
+    const destination = oralRoundIndex + offset;
+    addAction(label, () => {
+      [rounds[oralRoundIndex], rounds[destination]] = [rounds[destination], rounds[oralRoundIndex]];
+      oralRoundIndex = destination;
+    }, !rounds[destination]);
+  }
+  oralRoundActions.replaceChildren(...actions);
+  renderTaskDraftMedia();
+}
+
+oralRoundOrder.addEventListener('change', () => { taskDraft.roundOrder = oralRoundOrder.value; });
+oralRoundSelect.addEventListener('change', () => {
+  oralRoundIndex = Number(oralRoundSelect.value);
+  renderOralRoundEditor();
+});
+taskForm.elements.text.addEventListener('input', event => {
+  if (taskDraft.type === 'oral') taskDraft.rounds[oralRoundIndex].text = event.target.value;
+});
+
 function currentTaskDraftMedia() {
+  if (taskDraft.type === 'oral') return taskDraft.rounds[oralRoundIndex];
   return taskDraft.type === 'choice' ? activeChoiceRound() : taskDraft;
 }
 
@@ -227,6 +284,11 @@ function renderTaskDraftMedia() {
 function openTaskEditor(task, type = 'oral') {
   taskDraft = task ? { ...task, images: [...task.images] }
     : { id: newTaskId(), type, text: '', images: [], audio: null };
+  if (taskDraft.type === 'oral') {
+    taskDraft.rounds = oralTaskRounds(taskDraft).map(round => ({ ...round, images: [...round.images] }));
+    taskDraft.roundOrder ??= 'sequential';
+    oralRoundIndex = 0;
+  }
   if (isChoiceDraft(taskDraft.type)) {
     initializeChoiceDraft(task);
     taskDraft.method ??= 'click';
@@ -268,7 +330,9 @@ function openTaskEditor(task, type = 'oral') {
   renderRevealDraft();
   renderCountDraft();
   taskEditorStatus.textContent = '';
-  renderTaskDraftMedia();
+  oralRoundSettings.hidden = taskDraft.type !== 'oral';
+  if (taskDraft.type === 'oral') renderOralRoundEditor();
+  else renderTaskDraftMedia();
   taskEditor.showModal();
 }
 
@@ -376,13 +440,25 @@ removeTaskAudio.addEventListener('click', () => {
 
 taskForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (taskDraft.type === 'choice') {
+  if (taskDraft.type === 'oral') {
+    currentTaskDraftMedia().text = taskForm.elements.text.value;
+    const empty = taskDraft.rounds.findIndex(round => !round.text.trim() && !round.images.length && !round.audio);
+    if (empty !== -1) {
+      oralRoundIndex = empty;
+      renderOralRoundEditor();
+      taskEditorStatus.textContent = `Раунд ${empty + 1}: добавьте текст, картинку или аудио.`;
+      return;
+    }
+    taskDraft.text = taskDraft.rounds[0].text;
+    taskDraft.images = [];
+    taskDraft.audio = null;
+  } else if (taskDraft.type === 'choice') {
     activeChoiceRound().text = taskForm.elements.text.value;
     taskDraft.text = taskDraft.rounds[0].text;
     taskDraft.images = [];
     taskDraft.audio = null;
   } else taskDraft.text = taskForm.elements.text.value;
-  if (!['sorting', 'pairs', 'sequence', 'odd', 'choice', 'compose', 'memory', 'magic', 'reveal', 'count'].includes(taskDraft.type)
+  if (!['sorting', 'pairs', 'sequence', 'odd', 'choice', 'oral', 'compose', 'memory', 'magic', 'reveal', 'count'].includes(taskDraft.type)
     && !taskDraft.text.trim() && !taskDraft.images.length && !taskDraft.audio) {
     taskEditorStatus.textContent = 'Добавьте текст, картинку или аудио.';
     return;

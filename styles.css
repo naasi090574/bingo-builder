@@ -419,3 +419,5 @@ h2 { margin: 0; font-size: clamp(1rem, 1.6vw, 1.35rem); }
 @media (prefers-reduced-motion: reduce) {
   .turn-notice { animation: none; }
 }
+
+#oral-round-counter { margin: 0; text-align: center; }
