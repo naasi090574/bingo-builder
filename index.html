@@ -380,7 +380,8 @@
         <button id="add-memory-task" class="secondary" type="button">Добавить «Запомни порядок»</button>
         <button id="add-compose-task" class="secondary" type="button">Добавить «Собери слово или предложение»</button>
         <p id="task-library-status" role="status"></p>
-        <ol id="task-items" class="task-items"></ol>
+        <h2 id="task-list-heading" class="task-list-heading">Созданные задания: 0</h2>
+        <ol id="task-items" class="task-items" aria-labelledby="task-list-heading" tabindex="0"></ol>
       </section>
       <section id="token-settings" class="token-settings" aria-label="Настройки игровых фишек" hidden>
         <label class="token-checkbox"><input id="shared-tokens" type="checkbox" checked> Одинаковые фишки для обоих игроков</label>

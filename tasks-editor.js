@@ -1,6 +1,7 @@
 'use strict';
 
 const taskItems = document.querySelector('#task-items');
+const taskListHeading = document.querySelector('#task-list-heading');
 const taskLibraryStatus = document.querySelector('#task-library-status');
 const taskEditor = document.querySelector('#task-editor');
 const taskForm = document.querySelector('#edit-task');
@@ -137,6 +138,7 @@ function duplicateTask(id) {
 }
 
 function renderTasks() {
+  taskListHeading.textContent = `Созданные задания: ${taskList.length}`;
   taskLibraryStatus.textContent = taskList.length ? ''
     : 'Список пуст. В игре будет доступна кнопка подтверждения хода.';
   const fragment = document.createDocumentFragment();
@@ -162,12 +164,15 @@ function renderTasks() {
       button('Изменить', () => openTaskEditor(task)),
       button('Дублировать', () => duplicateTask(task.id)),
       button('Удалить', () => updateTasks(tasks => tasks.filter(saved => saved.id !== task.id))));
-    if (Object.hasOwn(interactiveTaskTitles, task.type)) {
-      const kind = document.createElement('small');
-      kind.textContent = interactiveTaskTitles[task.type];
-      row.append(kind);
-    }
-    row.append(title, actions);
+    const metadata = document.createElement('div');
+    metadata.className = 'task-item-metadata';
+    const number = document.createElement('span');
+    number.className = 'task-item-number';
+    number.textContent = `№ ${index + 1}`;
+    const kind = document.createElement('small');
+    kind.textContent = interactiveTaskTitles[task.type] ?? 'Устное задание';
+    metadata.append(number, kind);
+    row.append(metadata, title, actions);
     fragment.append(row);
   });
   taskItems.replaceChildren(fragment);
