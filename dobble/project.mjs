@@ -121,7 +121,10 @@ export function saveProject(key, project) {
   const { media: files, ...metadata } = compactProject(project);
   return projectStore('readwrite', (projects, media) => {
     projects.put(metadata, key);
-    for (const [id, file] of Object.entries(files)) media.put(file, id);
+    for (const [id, file] of Object.entries(files)) {
+      const existing = media.getKey(id);
+      existing.onsuccess = () => { if (existing.result === undefined) media.put(file, id); };
+    }
     const all = projects.getAll();
     all.onsuccess = () => {
       const used = new Set(all.result.flatMap(item => [...activeFileIds(item)]));

@@ -1,5 +1,5 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
-import { arrangeSlots, fitRotated, fitManual, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
+import { arrangeSlots, fitRotated, fitManual, fitManualCircle, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
 import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults } from './project.mjs';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
@@ -73,20 +73,42 @@ function fieldWarning(entry) {
     .some(other => other.geometry && overlapRatio(node.geometry, other.geometry) > .2)) ?? false;
 }
 
+function circleInArea(area, bounds) {
+  if (options.shape !== 'circle') return null;
+  const card = area.parentElement;
+  const field = card.getBoundingClientRect();
+  return {
+    x: field.left + field.width / 2 - bounds.left,
+    y: field.top + field.height / 2 - bounds.top,
+    radius: Math.max(0, Math.min(field.width, field.height) / 2 - card.clientLeft - 1),
+  };
+}
+
+function positionSpace(area, bounds) {
+  const circle = circleInArea(area, bounds);
+  return circle ? {
+    x: circle.x - circle.radius, y: circle.y - circle.radius, width: circle.radius * 2, height: circle.radius * 2,
+    space: 'circle',
+  } : { x: 0, y: 0, width: bounds.width, height: bounds.height };
+}
+
+function relativePosition(space, x, y) {
+  return { x: (x - space.x) / space.width, y: (y - space.y) / space.height, space: space.space };
+}
+
 function showLayoutSelection() {
   if (!isEditingLayout() || !cards) return;
   for (const entry of cards) {
-    entry.card.toggleAttribute('data-layout-field', entry.field === layoutSelection?.field);
     for (const node of entry.nodes) node.button.toggleAttribute('data-layout-selected',
       entry.field === layoutSelection?.field && node.id === layoutSelection.id);
   }
   const entry = cards[layoutSelection?.field];
   const node = entry?.nodes.find(item => item.id === layoutSelection?.id);
-  const bounds = entry?.area.getBoundingClientRect();
+  const position = node?.geometry ? relativePosition(positionSpace(entry.area, entry.area.getBoundingClientRect()),
+    node.geometry.x, node.geometry.y) : {};
   layoutMessage('layout-selection', {
     field: entry?.field ?? 0, id: node?.id ?? null, label: node?.button.getAttribute('aria-label'),
-    x: node ? node.geometry?.x / bounds.width : undefined,
-    y: node ? node.geometry?.y / bounds.height : undefined,
+    x: position.x, y: position.y,
     angle: node?.angle, warning: fieldWarning(entry),
   });
 }
@@ -113,10 +135,8 @@ function attachLayoutDrag(button, area, field, id) {
     if (drag?.button !== button || drag.pointer !== event.pointerId || !isEditingLayout()) return;
     const bounds = area.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
-    const value = {
-      x: (event.clientX - bounds.left - drag.offsetX) / bounds.width,
-      y: (event.clientY - bounds.top - drag.offsetY) / bounds.height,
-    };
+    const value = relativePosition(positionSpace(area, bounds),
+      event.clientX - bounds.left - drag.offsetX, event.clientY - bounds.top - drag.offsetY);
     moveLayoutSymbol(field, id, value);
   });
 
@@ -137,10 +157,9 @@ function attachLayoutDrag(button, area, field, id) {
     event.preventDefault();
     selectLayout(field, id);
     const step = event.shiftKey ? .05 : .015;
-    moveLayoutSymbol(field, id, {
-      x: node.geometry.x / area.clientWidth + direction[0] * step,
-      y: node.geometry.y / area.clientHeight + direction[1] * step,
-    });
+    const space = positionSpace(area, area.getBoundingClientRect());
+    moveLayoutSymbol(field, id, relativePosition(space,
+      node.geometry.x + direction[0] * step * space.width, node.geometry.y + direction[1] * step * space.height));
   });
 }
 
@@ -154,14 +173,14 @@ function moveLayoutSymbol(field, id, value) {
   const saved = previous[field]?.find(item => item.id === id);
   project.manualLayout = updateFieldAdjustment(previous, field, id, { ...saved, ...value });
   renderLayout(entry.area);
-  if (collision() > Math.max(.35, before + .001)) {
+  if (options.shape !== 'circle' && collision() > Math.max(.35, before + .001)) {
     project.manualLayout = previous;
     renderLayout(entry.area);
     layoutMessage('layout-blocked', {});
     return;
   }
   const bounds = entry.area.getBoundingClientRect();
-  const position = { x: node.geometry.x / bounds.width, y: node.geometry.y / bounds.height };
+  const position = relativePosition(positionSpace(entry.area, bounds), node.geometry.x, node.geometry.y);
   project.manualLayout = updateFieldAdjustment(previous, field, id, { ...saved, ...position });
   if (drag) drag.value = position;
   else layoutMessage('layout-move', { field, id, value: position });
@@ -267,7 +286,9 @@ function textAspect(symbol) {
 
 function renderLayout(area) {
   const nodes = cardDetails.get(area);
-  const { width, height } = area.getBoundingClientRect();
+  const bounds = area.getBoundingClientRect();
+  const { width, height } = bounds;
+  const circle = isManual() ? circleInArea(area, bounds) : null;
   const field = Number(area.dataset.field);
   const adjustments = new Map((isManual() ? project.manualLayout?.[field] ?? [] : []).map(item => [item.id, item]));
   const slots = arrangeSlots(nodes.length, width, height, options.symbolGap ?? 4);
@@ -279,7 +300,12 @@ function renderLayout(area) {
     const scale = options.scale * (options.randomSize ? variance : 1);
     const aspect = symbol.src ? (symbol.text ? 1.15 : 1) : Math.max(.65, textAspect(symbol) * 1.12);
     const baseline = { ...slot, ...fitRotated(slot.width, slot.height, aspect, baseAngle, scale) };
-    const fit = isManual() ? fitManual(baseline, { width, height }, angle, { scale: 100, ...adjustment }) : baseline;
+    let fit = baseline;
+    if (isManual()) {
+      const manual = { scale: 100, ...adjustment };
+      fit = circle?.radius > 0 ? fitManualCircle(baseline, bounds, circle, angle, manual)
+        : fitManual(baseline, bounds, angle, manual);
+    }
     nodes[i].geometry = fit;
     nodes[i].angle = angle;
     const spacing = options.symbolSpacing ?? 0;
@@ -404,7 +430,6 @@ function refreshCards() {
   const family = fontFamily('symbol');
   for (const { card, area } of cards) {
     card.dataset.shape = options.shape;
-    card.toggleAttribute('data-field-frame', !options.noCardBorder && options.borderWidth > 0);
     card.style.backgroundImage = options.backdrop ? `url("${options.backdrop}")` : '';
     const inner = (100 - options.innerSize) / 2;
     const base = options.shape === 'circle' ? 14.65 : 0;

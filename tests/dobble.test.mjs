@@ -170,3 +170,24 @@ test('manual layout clamps rotated shapes and stores separate overrides for a sh
   assert.deepEqual(updateFieldAdjustment(both, 0, 'same', null), { 1: both[1] });
   assert.equal(layoutRandom('same seed')(), layoutRandom('same seed')());
 });
+
+test('circle placement reaches the curved edge and contains every rotated corner', async () => {
+  const { fitManualCircle } = await import('../dobble/layout.mjs');
+  const base = { x: 60, y: 60, width: 52, height: 38 };
+  const area = { width: 120, height: 120 };
+  const circle = { x: 60, y: 60, radius: 115 };
+  for (const angle of [0, 35, 90, 170]) {
+    const radians = angle * Math.PI / 180;
+    for (const [x, y] of [[0, .5], [1, .5], [.5, 0], [.5, 1], [1, 1], [0, 0]]) {
+      const result = fitManualCircle(base, area, circle, angle, { x, y, space: 'circle', scale: 100 });
+      if (x === .5 || y === .5) assert.ok(result.x < 0 || result.x > area.width || result.y < 0 || result.y > area.height);
+      for (const h of [-result.width / 2, result.width / 2]) for (const v of [-result.height / 2, result.height / 2]) {
+        assert.ok(Math.hypot(result.x - circle.x + h * Math.cos(radians) - v * Math.sin(radians),
+          result.y - circle.y + h * Math.sin(radians) + v * Math.cos(radians)) <= circle.radius + 1e-8);
+      }
+    }
+  }
+  const legacy = fitManualCircle(base, area, circle, 0, { x: .25, y: .7, scale: 100 });
+  assert.equal(legacy.x, 30);
+  assert.equal(legacy.y, 84);
+});

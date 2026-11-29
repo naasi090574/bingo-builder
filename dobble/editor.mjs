@@ -122,12 +122,48 @@ function refreshInfo() {
   $('#weight').textContent = `Вес медиа: ${(total / 1024).toLocaleString('ru', { maximumFractionDigits: 1 })} КБ`;
 }
 
-function changed() {
+let draftRevision = 0;
+let savedRevision = 0;
+let pendingDraft;
+const autosaveStatus = $('#autosave-status');
+
+function saveDraft() {
+  draftRevision++;
+  pendingDraft ??= (async () => {
+    autosaveStatus.textContent = 'Сохраняем черновик…';
+    autosaveStatus.removeAttribute('data-error');
+    try {
+      while (savedRevision < draftRevision) {
+        const revision = draftRevision;
+        await saveProject('draft', project);
+        savedRevision = revision;
+      }
+      autosaveStatus.textContent = 'Черновик сохранён';
+      return true;
+    } catch {
+      autosaveStatus.textContent = 'Не удалось сохранить черновик. Проверьте свободное место в браузере.';
+      autosaveStatus.setAttribute('data-error', '');
+      return false;
+    } finally {
+      pendingDraft = undefined;
+    }
+  })();
+  return pendingDraft;
+}
+
+window.addEventListener('beforeunload', event => {
+  if (savedRevision === draftRevision) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+
+function changed(persist = true) {
   project.media = compactProject(project).media;
   mediaUrls.prune(activeFileIds(project));
   refreshInfo();
   refreshVisibility();
   updatePreview();
+  if (persist) saveDraft();
 }
 
 async function addFile(file, limit) {
@@ -335,9 +371,9 @@ const upload = filePicker('Добавить изображения', 'image/*', 
     if (project.symbols.some(symbol => symbol.file === id)) continue;
     const label = file.name.replace(/\.[^.]+$/, '').trim() || 'Изображение';
     project.symbols.push({ id: crypto.randomUUID(), kind: 'image', label, text: '', file: id });
+    changed();
   } catch { failures++; }
   renderSymbols();
-  changed();
   if (failures) report(`Не удалось открыть изображений: ${failures}.`, true);
 }, true);
 const type = options({ letter: 'Буквы', syllable: 'Слоги', word: 'Слова', digit: 'Числа' });
@@ -432,8 +468,7 @@ taskEditor = initTasksEditor({
 });
 
 $('#save').addEventListener('click', async () => {
-  try { await saveProject('draft', project); report('Настройки сохранены в этом браузере.'); }
-  catch { report('Не удалось сохранить игру. Проверьте свободное место в браузере.', true); }
+  if (await saveDraft()) report('Настройки сохранены в этом браузере.');
 });
 $('#test').addEventListener('click', () => {
   const url = new URL('./', location.href);
@@ -446,7 +481,7 @@ $('#test').addEventListener('click', () => {
     report('Не удалось подготовить тестовую игру.', true);
   });
 });
-$('#shuffle').addEventListener('click', () => { project.shuffle++; updatePreview(); });
+$('#shuffle').addEventListener('click', () => { project.shuffle++; changed(); });
 let selectedLayout;
 const placement = $('#placement');
 const layoutField = $('#layout-field');
@@ -465,7 +500,7 @@ function syncPlacement() {
 function setPlacement(value) {
   project.placement = value;
   syncPlacement();
-  updatePreview();
+  changed();
 }
 placement.addEventListener('change', () => setPlacement(placement.value));
 $('#auto-layout').addEventListener('click', () => setPlacement('auto'));
@@ -475,7 +510,7 @@ layoutField.addEventListener('change', () => {
 function saveAdjustment(field, id, value) {
   const before = project.manualLayout[field]?.find(entry => entry.id === id);
   project.manualLayout = updateFieldAdjustment(project.manualLayout, field, id, value ? { ...before, ...value } : null);
-  updatePreview();
+  changed();
 }
 for (const [input, key, output, unit] of [
   [layoutScale, 'scale', $('#layout-scale-value'), '%'], [layoutAngle, 'angle', $('#layout-angle-value'), '°'],
@@ -490,7 +525,7 @@ $('#reset-symbol-layout').addEventListener('click', () => {
 $('#reset-field-layout').addEventListener('click', () => {
   const { [layoutField.value]: removed, ...others } = project.manualLayout;
   project.manualLayout = others;
-  updatePreview();
+  changed();
 });
 
 function receiveLayout(event) {
@@ -509,7 +544,7 @@ function receiveLayout(event) {
   if (type === 'dobble:layout-move' && Number.isInteger(field) && field >= 0 && field <= 12 && typeof id === 'string' &&
       [event.value?.x, event.value?.y].every(Number.isFinite)) {
     const clamp = value => Math.min(1, Math.max(0, value));
-    saveAdjustment(field, id, { x: clamp(event.value.x), y: clamp(event.value.y) });
+    saveAdjustment(field, id, { x: clamp(event.value.x), y: clamp(event.value.y), space: event.value.space === 'circle' ? 'circle' : undefined });
     return;
   }
   if (type !== 'dobble:layout-selection') return;
@@ -558,4 +593,4 @@ if (project.placement === 'manual') {
   inspector.parentElement.closest('details').open = true;
 }
 syncPlacement();
-changed();
+changed(false);
