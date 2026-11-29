@@ -10,10 +10,12 @@
 <body>
   <header class="shell heading">
     <a href="../">Все конструкторы</a>
-    <h1>Доббль</h1>
+    <img id="project-cover" alt="" hidden>
+    <div><h1>Доббль</h1><p id="project-description"></p></div>
   </header>
 
   <main class="shell">
+    <p id="project-error" role="alert"></p>
     <details class="setup" open>
       <summary>Настройки тестовой игры</summary>
       <form id="settings">
@@ -75,8 +77,10 @@
     </details>
 
     <section id="arena" class="arena" aria-label="Игровая область" hidden>
+      <img id="hero-1" class="hero" alt="" hidden>
+      <img id="hero-2" class="hero" alt="" hidden>
       <header class="game-bar">
-        <span id="round"></span><span id="score"></span><span id="timer"></span>
+        <span id="round"></span><span id="score"></span><span id="timer"></span><button id="mute" type="button" hidden>Выключить звук</button>
       </header>
       <div id="table" class="table"></div>
       <footer class="controls">

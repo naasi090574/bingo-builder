@@ -1,0 +1,361 @@
+import { minimumSymbols, symbolKinds } from './engine.mjs';
+import { createProject, defaults, defaultCopy, activeFileIds, compactProject, readProject, saveProject,
+  soundEvents, soundChoices, initialSounds, usableSymbols } from './project.mjs';
+import { sections } from './editor-fields.mjs';
+import { optimizeImage, createMediaUrls, createSoundPlayer } from './media.mjs';
+
+const $ = selector => document.querySelector(selector);
+const settings = $('#settings');
+const frame = $('iframe');
+const status = $('#status');
+const mediaUrls = createMediaUrls();
+const sounds = createSoundPlayer();
+const kindLabels = { image: 'Изображение', letter: 'Буква', syllable: 'Слог', word: 'Слово', digit: 'Число', mixed: 'Картинка с текстом' };
+const labels = {
+  find: 'Подсказка', correct: 'Правильный ответ', wrong: 'Ошибка', turn: 'Чей ход', next: 'Далее', finish: 'Завершить',
+  confirm: 'Подтверждение', pass: 'Пропуск', restart: 'Повтор игры', mute: 'Выключение звука', unmute: 'Включение звука',
+  round: 'Счётчик раундов', opponents: 'Счётчик карточек', score: 'Счёт', timer: 'Таймер', win: 'Победитель',
+  tie: 'Ничья', complete: 'Конец игры', skipped: 'Ход пропущен',
+};
+const project = createProject();
+const controls = new Map();
+const sentFiles = new Set();
+let previewUpdate;
+let previewReady = false;
+
+function element(tag, props = {}) {
+  return Object.assign(document.createElement(tag), props);
+}
+
+function button(title, action, label = title) {
+  const control = element('button', { type: 'button', textContent: title });
+  control.setAttribute('aria-label', label);
+  control.addEventListener('click', action);
+  return control;
+}
+
+function options(values) {
+  const control = element('select');
+  for (const [value, label] of Object.entries(values)) control.add(new Option(label, value));
+  return control;
+}
+
+function panel(title, open = false) {
+  const block = element('details', { open });
+  const content = element('div', { className: 'panel' });
+  block.append(element('summary', { textContent: title }), content);
+  settings.append(block);
+  return content;
+}
+
+function report(message = '', error = false) {
+  status.textContent = message;
+  status.toggleAttribute('data-error', error);
+}
+
+function updatePreview() {
+  if (!previewReady || previewUpdate) return;
+  previewUpdate = requestAnimationFrame(() => {
+    previewUpdate = null;
+    const media = {};
+    const active = activeFileIds(project);
+    for (const id of active) if (!sentFiles.has(id) && project.media[id]) {
+      media[id] = project.media[id];
+      sentFiles.add(id);
+    }
+    for (const id of sentFiles) if (!active.has(id)) sentFiles.delete(id);
+    const { media: ignored, ...metadata } = project;
+    frame.contentWindow.postMessage({ type: 'dobble:preview', project: { ...metadata, media } }, location.origin);
+  });
+}
+
+function refreshInfo() {
+  const count = usableSymbols(project).length;
+  const minimum = minimumSymbols(project.settings.size);
+  const capacity = $('#capacity');
+  capacity.textContent = `Символов: ${count}. Нужно минимум: ${minimum}.${count < minimum ? ' Добавьте материал для запуска.' : ''}`;
+  capacity.toggleAttribute('data-error', count < minimum);
+  $('#test').disabled = count < minimum;
+  const total = Object.values(compactProject(project).media).reduce((sum, file) => sum + file.size, 0);
+  $('#weight').textContent = `Вес медиа: ${(total / 1024).toLocaleString('ru', { maximumFractionDigits: 1 })} КБ`;
+}
+
+function changed() {
+  project.media = compactProject(project).media;
+  mediaUrls.prune(activeFileIds(project));
+  refreshInfo();
+  refreshVisibility();
+  updatePreview();
+}
+
+async function addFile(file, limit) {
+  const optimized = limit ? await optimizeImage(file, limit) : file;
+  const digest = await crypto.subtle.digest('SHA-256', await optimized.arrayBuffer());
+  const id = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  project.media[id] ??= optimized;
+  return id;
+}
+
+function fileInput(accept, action, multiple = false) {
+  const input = element('input', { type: 'file', accept, multiple });
+  input.addEventListener('change', async () => {
+    const files = [...input.files];
+    input.value = '';
+    if (!files.length) return;
+    input.disabled = true;
+    try { await action(files); }
+    catch (error) { report(error.message || 'Не удалось открыть файл.', true); }
+    finally { input.disabled = false; }
+  });
+  return input;
+}
+
+function refreshVisibility() {
+  const values = project.settings;
+  const conditions = {
+    opponents: values.mode === 'all', seconds: values.mode === 'timed', hideTimer: values.mode === 'timed',
+    first: values.mode === 'competition', second: values.mode === 'competition', hidePass: values.mode === 'competition',
+    delay: values.transition === 'auto', angle: values.rotate,
+    gameColor: values.backgroundMode !== 'transparent', gameBackground: values.backgroundMode === 'image',
+    bgSize: values.backgroundMode === 'image', bgX: values.backgroundMode === 'image', bgY: values.backgroundMode === 'image',
+    radius: ['rounded', 'rectangle'].includes(values.shape),
+    symbolFontFile: values.symbolFont === 'custom', uiFontFile: values.uiFont === 'custom',
+  };
+  for (const number of [1, 2]) for (const suffix of ['Size', 'X', 'Y']) {
+    conditions[`hero${number}${suffix}`] = Boolean(project.files['hero' + number]);
+  }
+  for (const [key, shown] of Object.entries(conditions)) controls.get(key).row.hidden = !shown;
+}
+
+function field(container, [key, label, type, spec]) {
+  const row = element('div', { className: type === 'checkbox' ? 'field check' : 'field' });
+  const caption = element('label');
+  const name = element('span', { textContent: label });
+  if (type === 'image' || type === 'font') {
+    const info = element('div', { className: 'file-info' });
+    const refresh = () => {
+      info.replaceChildren();
+      const id = project.files[key];
+      if (!id) return;
+      if (type === 'image') info.append(element('img', { src: mediaUrls.get(id, project.media), alt: label }));
+      else info.append('Шрифт загружен');
+      info.append(button('Удалить', () => { delete project.files[key]; refresh(); changed(); }, 'Удалить ' + label));
+    };
+    const input = fileInput(type === 'image' ? 'image/*' : '.woff,.woff2,.ttf,.otf', async ([file]) => {
+      if (type === 'font') {
+        const font = new FontFace('DobbleValidation', await file.arrayBuffer());
+        await font.load();
+      }
+      project.files[key] = await addFile(file, type === 'image' ? (key === 'gameBackground' ? 1920 : 1024) : 0);
+      refresh();
+      changed();
+    });
+    input.setAttribute('aria-label', label);
+    caption.append(name, input);
+    row.append(caption, info);
+    row.style.gridTemplateColumns = '1fr';
+    controls.set(key, { row, refresh });
+  } else {
+    const input = type === 'select' ? options(spec) : type === 'textarea' ? element('textarea', { rows: 2 }) : element('input', { type });
+    if (spec && (type === 'range' || type === 'number')) Object.assign(input, { min: spec.min, max: spec.max, step: spec.step ?? 1 });
+    const readout = element('output');
+    const refresh = () => {
+      const value = project.settings[key];
+      if (type === 'checkbox') input.checked = value;
+      else input.value = value;
+      readout.value = value + (spec?.unit ?? '');
+    };
+    input.addEventListener('input', () => {
+      if ((type === 'range' || type === 'number') && (!input.validity.valid || input.value === '')) return;
+      project.settings[key] = type === 'checkbox' ? input.checked : ['range', 'number'].includes(type) ? input.valueAsNumber : input.value;
+      readout.value = project.settings[key] + (spec?.unit ?? '');
+      changed();
+    });
+    input.setAttribute('aria-label', label);
+    caption.append(name, input);
+    if (type === 'range') caption.append(readout);
+    row.append(caption, button('Сбросить', () => {
+      project.settings[key] = defaults[key];
+      refresh();
+      changed();
+    }, 'Сбросить: ' + label));
+    controls.set(key, { row, refresh });
+  }
+  container.append(row);
+}
+
+const list = element('ul', { className: 'symbol-list' });
+function symbolRow(symbol) {
+  const row = element('li');
+  const rebuild = () => row.replaceWith(symbolRow(symbol));
+  const kind = options(Object.fromEntries(symbolKinds.filter(type => symbol.file ? ['image', 'mixed'].includes(type) : !['image', 'mixed'].includes(type))
+    .map(type => [type, kindLabels[type]])));
+  kind.value = symbol.kind;
+  kind.addEventListener('change', () => {
+    symbol.kind = kind.value;
+    if (kind.value === 'mixed' && !symbol.text) symbol.text = symbol.label;
+    rebuild();
+    changed();
+  });
+  const typeLabel = element('label', { textContent: 'Тип символа' });
+  typeLabel.append(kind);
+  row.append(typeLabel);
+  if (symbol.file) row.append(element('img', { className: 'symbol-thumb', alt: '', src: mediaUrls.get(symbol.file, project.media) }));
+  const nameField = symbol.kind === 'image' ? 'label' : 'text';
+  const caption = element('label', { textContent: symbol.file ? 'Название изображения' : 'Текст символа' });
+  const input = element('input', { type: 'text', value: symbol[nameField] });
+  input.addEventListener('input', () => {
+    symbol[nameField] = input.value;
+    if (symbol.file) symbol.label = input.value;
+    changed();
+  });
+  caption.append(input);
+  row.append(caption);
+  if (symbol.file) {
+    const replace = element('label', { textContent: 'Заменить изображение' });
+    replace.append(fileInput('image/*', async ([file]) => {
+      symbol.file = await addFile(file, 1024);
+      rebuild();
+      changed();
+    }));
+    row.append(replace);
+  }
+  row.append(button('Удалить', () => {
+    project.symbols = project.symbols.filter(item => item !== symbol);
+    row.remove();
+    changed();
+  }, 'Удалить символ'));
+  return row;
+}
+
+function renderSymbols() { list.replaceChildren(...project.symbols.map(symbolRow)); }
+
+const material = panel('Игровой материал', true);
+const upload = element('label', { textContent: 'Добавить изображения' });
+upload.append(fileInput('image/*', async files => {
+  let failures = 0;
+  for (const file of files) try {
+    const id = await addFile(file, 1024);
+    if (project.symbols.some(symbol => symbol.file === id)) continue;
+    const label = file.name.replace(/\.[^.]+$/, '').trim() || 'Изображение';
+    project.symbols.push({ id: crypto.randomUUID(), kind: 'image', label, text: '', file: id });
+  } catch { failures++; }
+  renderSymbols();
+  changed();
+  if (failures) report(`Не удалось открыть изображений: ${failures}.`, true);
+}, true));
+const type = options({ letter: 'Буквы', syllable: 'Слоги', word: 'Слова', digit: 'Числа' });
+const textInput = element('textarea', { placeholder: 'По одному символу на строку', rows: 3 });
+const textLabel = element('label', { textContent: 'Текстовые символы' });
+textLabel.append(textInput);
+const typeLabel = element('label', { textContent: 'Тип текста' });
+typeLabel.append(type);
+material.append(upload, typeLabel, textLabel, button('Добавить текст', () => {
+  const known = new Set(project.symbols.filter(symbol => !symbol.file).map(symbol => symbol.text));
+  for (const text of new Set(textInput.value.normalize().split(/\r?\n/).map(line => line.trim()).filter(Boolean))) {
+    if (!known.has(text)) project.symbols.push({ id: crypto.randomUUID(), kind: type.value, text, label: '' });
+  }
+  textInput.value = '';
+  renderSymbols();
+  changed();
+}), list);
+
+for (const [title, fields] of sections) {
+  const group = panel(title, title === 'Правила игры');
+  for (const descriptor of fields) field(group, descriptor);
+}
+
+const copies = panel('Игровые надписи и кнопки');
+for (const [key, fallback] of Object.entries(defaultCopy)) {
+  const label = element('label', { textContent: labels[key] });
+  const input = element('input', { type: 'text', placeholder: fallback });
+  const refresh = () => { input.value = project.text[key] ?? fallback; };
+  label.append(input);
+  if (fallback.includes('{')) label.append(element('small', { textContent: fallback.match(/\{\w+\}/g).join(' ') }));
+  copies.append(label, button('Сбросить: ' + labels[key], () => { project.text[key] = fallback; refresh(); changed(); }));
+  input.addEventListener('input', () => { project.text[key] = input.value; changed(); });
+  controls.set('copy:' + key, { refresh });
+}
+
+const audio = panel('Звук');
+field(audio, ['muted', 'Отключить звуки игры', 'checkbox']);
+field(audio, ['volume', 'Общая громкость', 'range', { min: 0, max: 100, unit: '%' }]);
+for (const [event, labelText] of Object.entries(soundEvents)) {
+  const group = element('fieldset');
+  const label = element('label', { textContent: 'Звук' });
+  const select = options(soundChoices);
+  const gain = element('input', { type: 'range', min: 0, max: 100 });
+  const readout = element('output');
+  const volume = element('label', { textContent: 'Громкость события' });
+  volume.append(gain, readout);
+  const file = element('label', { textContent: 'Загрузить или заменить аудио' });
+  const refresh = () => {
+    const entry = project.sounds[event];
+    select.value = entry.choice;
+    gain.value = entry.volume;
+    readout.value = entry.volume + '%';
+    file.hidden = entry.choice !== 'custom';
+    remove.hidden = !entry.file;
+  };
+  file.append(fileInput('audio/*,.mp3,.ogg,.wav', async ([uploaded]) => {
+    project.sounds[event].file = await addFile(uploaded);
+    refresh();
+    changed();
+  }));
+  const remove = button('Удалить файл', () => {
+    delete project.sounds[event].file;
+    refresh();
+    changed();
+  });
+  select.addEventListener('input', () => { project.sounds[event].choice = select.value; refresh(); changed(); });
+  gain.addEventListener('input', () => { project.sounds[event].volume = gain.valueAsNumber; refresh(); changed(); });
+  label.append(select);
+  group.append(element('legend', { textContent: labelText }), label, volume, file, remove,
+    button('Прослушать', () => {
+      const entry = project.sounds[event];
+      sounds.play(entry.choice, mediaUrls.get(entry.file, project.media), entry.volume * project.settings.volume / 10000)
+        .catch(() => report('Не удалось воспроизвести звук.', true));
+    }), button('Сбросить звук', () => {
+      project.sounds[event] = { choice: initialSounds[event], volume: 100 };
+      refresh();
+      changed();
+    }));
+  audio.append(group);
+  controls.set('sound:' + event, { refresh });
+}
+
+$('#save').addEventListener('click', async () => {
+  try { await saveProject('draft', project); report('Настройки сохранены в этом браузере.'); }
+  catch { report('Не удалось сохранить игру. Проверьте свободное место в браузере.', true); }
+});
+$('#test').addEventListener('click', () => {
+  const url = new URL('./', location.href);
+  url.searchParams.set('test', '1');
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) { report('Браузер заблокировал новую вкладку.', true); return; }
+  tab.opener = null;
+  saveProject('test', project).then(() => tab.location.replace(url)).catch(() => {
+    tab.close();
+    report('Не удалось подготовить тестовую игру.', true);
+  });
+});
+$('#shuffle').addEventListener('click', () => { project.shuffle++; updatePreview(); });
+const ping = () => frame.contentWindow.postMessage({ type: 'dobble:ping' }, location.origin);
+frame.addEventListener('load', ping);
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'dobble:ready') return;
+  previewReady = true;
+  sentFiles.clear();
+  updatePreview();
+});
+
+ping();
+try {
+  const saved = await readProject('draft');
+  if (saved?.version === 1) Object.assign(project, saved, {
+    settings: { ...defaults, ...saved.settings }, text: { ...defaultCopy, ...saved.text },
+  });
+} catch { report('Не удалось восстановить сохранённые настройки.', true); }
+for (const { refresh } of controls.values()) refresh();
+renderSymbols();
+changed();

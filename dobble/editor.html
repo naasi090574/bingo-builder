@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Доббль — редактор игры</title>
+  <link rel="stylesheet" href="editor.css">
+  <script type="module" src="editor.mjs"></script>
+</head>
+<body>
+  <header class="masthead"><div class="shell header">
+    <a href="../">← Все конструкторы</a>
+    <h1>Редактор Доббля</h1>
+    <div class="actions">
+      <button type="button" id="save">Сохранить локально</button>
+      <button type="button" id="test" class="primary">Тестировать игру</button>
+    </div>
+  </div></header>
+  <main class="shell editor">
+    <div id="settings" class="settings"></div>
+    <aside class="preview">
+      <div class="preview-heading"><h2>Предпросмотр</h2><button type="button" id="shuffle">Перемешать символы</button></div>
+      <iframe src="./?preview=1" title="Предпросмотр Доббля"></iframe>
+      <p id="capacity" role="status"></p>
+      <p id="weight"></p>
+      <p id="status" role="status"></p>
+    </aside>
+  </main>
+</body>
+</html>
