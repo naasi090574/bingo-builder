@@ -13,7 +13,7 @@ const frame = $('iframe');
 const status = $('#status');
 const sectionNav = $('.section-nav');
 const sectionIcons = {
-  'Игровой материал': 'material', 'О проекте': 'project', 'Правила игры': 'rules', 'Дизайн карточек': 'cards',
+  'Игровой материал': 'material', 'О проекте': 'project', 'Правила игры': 'rules', 'Дизайн карточек (символов)': 'material', 'Дизайн игровых полей': 'cards',
   'Оформление игры': 'palette', 'Шрифт символов': 'type', 'Шрифт интерфейса': 'type',
   'Игровые надписи и кнопки': 'text', 'Звук': 'audio', 'Задания': 'tasks',
 };
@@ -359,6 +359,7 @@ material.append(upload, typeLabel, textLabel, button('Добавить текс�
 for (const [title, fields] of sections) {
   const group = panel(title, title === 'Правила игры');
   for (const descriptor of fields) field(group, descriptor);
+  if (title === 'Дизайн карточек (символов)') group.append($('#layout-template').content.cloneNode(true));
 }
 
 const copies = panel('Игровые надписи и кнопки');
@@ -551,6 +552,10 @@ try {
 for (const { refresh } of controls.values()) refresh();
 renderSymbols();
 taskEditor.restore();
-if (project.placement === 'manual') $('#symbol-layout').open = true;
+if (project.placement === 'manual') {
+  const inspector = $('#symbol-layout');
+  inspector.open = true;
+  inspector.parentElement.closest('details').open = true;
+}
 syncPlacement();
 changed();

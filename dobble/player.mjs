@@ -404,6 +404,7 @@ function refreshCards() {
   const family = fontFamily('symbol');
   for (const { card, area } of cards) {
     card.dataset.shape = options.shape;
+    card.toggleAttribute('data-field-frame', !options.noCardBorder && options.borderWidth > 0);
     card.style.backgroundImage = options.backdrop ? `url("${options.backdrop}")` : '';
     const inner = (100 - options.innerSize) / 2;
     const base = options.shape === 'circle' ? 14.65 : 0;

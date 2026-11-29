@@ -27,6 +27,11 @@
         <button type="button" id="shuffle" class="with-icon" data-icon="shuffle">Перемешать символы</button>
       </div>
       <div class="preview-stage"><iframe src="./?preview=1" title="Предпросмотр Доббля"></iframe></div>
+      <div class="preview-meta"><p id="capacity" role="status"></p><p id="weight"></p></div>
+      <p id="status" role="status"></p>
+    </aside>
+  </main>
+  <template id="layout-template">
       <details id="symbol-layout" class="symbol-layout">
         <summary>Расположение символов</summary>
         <div class="layout-controls">
@@ -49,9 +54,6 @@
           </div>
         </div>
       </details>
-      <div class="preview-meta"><p id="capacity" role="status"></p><p id="weight"></p></div>
-      <p id="status" role="status"></p>
-    </aside>
-  </main>
+  </template>
 </body>
 </html>
