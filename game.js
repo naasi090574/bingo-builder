@@ -101,6 +101,15 @@ class BingoGame {
     return card;
   }
 
+  nextTask() {
+    if (!this.taskDeck.length) {
+      this.taskDeck = this.taskOrder === 'sequential'
+        ? [...this.tasks].reverse()
+        : shuffle(this.tasks, this.random);
+    }
+    return this.taskDeck.at(-1);
+  }
+
   choose(player, index) {
     if (player !== this.player || this.pending || this.outcome || !this.drawn) {
       return 'ignored';
@@ -109,11 +118,7 @@ class BingoGame {
     if (!cell || cell.marked) return 'ignored';
     if (cardIdentity(cell.card) !== cardIdentity(this.drawn)) return 'wrong';
 
-    if (!this.taskDeck.length) {
-      this.taskDeck = this.taskOrder === 'sequential'
-        ? [...this.tasks].reverse()
-        : shuffle(this.tasks, this.random);
-    }
+    this.nextTask();
     const task = this.taskDeck.pop();
     this.pending = { index, task, text: typeof task === 'string' ? task : task?.text };
     return 'task';

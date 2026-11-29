@@ -102,31 +102,106 @@ async function uploadPublishedProject(project, token, progress) {
   });
 }
 
-async function readPublishedProject(id) {
+const publishedMedia = new WeakMap();
+
+async function openPublishedMediaCache() {
+  try {
+    return await globalThis.caches?.open('bingo-published-media-v1');
+  } catch {
+    return null;
+  }
+}
+
+async function readPublishedProject(id, initialResponse) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error('Неверная ссылка на игру.');
-  const { manifest, urls } = await publicationRequest(`/functions/v1/read-game?id=${encodeURIComponent(id)}`);
+  const read = () => publicationRequest(`/functions/v1/read-game?id=${encodeURIComponent(id)}`);
+  const { manifest, urls } = await (initialResponse ?? read());
   if (manifest?.format !== 'bingo-publication' || manifest.version !== 1 ||
       !Array.isArray(manifest.assets) || !Array.isArray(urls) || urls.length !== manifest.assets.length ||
       urls.length > 500) throw invalidProject();
-  const files = await transferMedia(urls, async (url, index) => {
-    const response = await fetch(checkedStorageUrl(url), { redirect: 'error' });
-    if (!response.ok) throw new Error('Не удалось загрузить медиа игры. Обновите страницу.');
+
+  const signed = urls.map(checkedStorageUrl);
+  const requests = new Map();
+  const placeholders = manifest.assets.map(asset => new Blob([], { type: asset.type }));
+  const cache = openPublishedMediaCache();
+  let refresh;
+
+  function load(index) {
+    if (!requests.has(index)) requests.set(index, download(index).catch(error => {
+      requests.delete(index);
+      throw error;
+    }));
+    return requests.get(index);
+  }
+
+  async function download(index) {
+    const { size, type } = manifest.assets[index];
+    const url = signed[index];
+    // The object path contains the immutable revision. Never cache the manifest or signed query string.
+    const path = url.pathname.split('/');
+    const versioned = path.at(-3) === id && /^[a-f0-9-]{36}$/i.test(path.at(-2)) && path.at(-1) === String(index);
+    const storage = versioned && size <= 4 * 1024 * 1024 ? await cache : null;
+    const key = url.origin + url.pathname;
+    const hit = await storage?.match(key).catch(() => null);
+    if (hit?.headers.get('Content-Length') === String(size) &&
+        Date.now() - Number(hit.headers.get('X-Bingo-Cached')) < 7 * 86400_000) return hit.blob();
+
+    const fetchFile = () => fetch(signed[index], { redirect: 'error' });
+    let response = await fetchFile();
+    if ([400, 401, 403].includes(response.status)) {
+      refresh ??= read().then(({ urls: updated }) => {
+        if (!Array.isArray(updated) || updated.length !== signed.length) throw new Error('Версия игры изменилась. Обновите страницу.');
+        const fresh = updated.map(checkedStorageUrl);
+        if (fresh.some((item, position) => item.pathname !== signed[position].pathname)) {
+          throw new Error('Версия игры изменилась. Обновите страницу.');
+        }
+        signed.splice(0, signed.length, ...fresh);
+      }).finally(() => { refresh = null; });
+      await refresh;
+      response = await fetchFile();
+    }
+    if (!response.ok) throw new Error('Не удалось загрузить медиа игры.');
     const blob = await response.blob();
-    if (blob.size !== manifest.assets[index].size) throw invalidProject();
-    return blob.slice(0, blob.size, manifest.assets[index].type);
-  });
+    if (blob.size !== size) throw invalidProject();
+    const typed = blob.slice(0, size, type);
+    if (storage) {
+      storage.put(key, new Response(typed, { headers: {
+        'Content-Type': type, 'Content-Length': String(size), 'X-Bingo-Cached': String(Date.now()),
+      } })).then(async () => {
+        const keys = await storage.keys();
+        await Promise.all(keys.slice(0, Math.max(0, keys.length - 96)).map(entry => storage.delete(entry)));
+      }).catch(() => {});
+    }
+    return typed;
+  }
+
   function unpack(value) {
     if (Array.isArray(value)) return value.map(unpack);
     if (!value || typeof value !== 'object') return value;
     if (Object.hasOwn(value, '$asset')) {
-      const blob = files[value.$asset];
+      const blob = placeholders[value.$asset];
       if (!Number.isInteger(value.$asset) || !blob) throw invalidProject();
-      return typeof value.name === 'string' ? new File([blob], value.name, {
-        type: blob.type, lastModified: value.lastModified,
-      }) : blob;
+      return blob;
     }
     if (Object.hasOwn(value, '$pixels')) return Uint8ClampedArray.from(value.$pixels);
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, unpack(item)]));
   }
-  return validateProjectData(unpack(manifest.data));
+  const data = validateProjectData(unpack(manifest.data));
+  placeholders.forEach((blob, index) => publishedMedia.set(blob, () => load(index)));
+  return data;
 }
+
+async function loadPublishedMedia(value) {
+  if (value instanceof Blob) return publishedMedia.get(value)?.() ?? value;
+  if (Array.isArray(value)) return Promise.all(value.map(loadPublishedMedia));
+  if (value && typeof value === 'object' && !ArrayBuffer.isView(value)) {
+    return Object.fromEntries(await Promise.all(Object.entries(value)
+      .map(async ([key, item]) => [key, await loadPublishedMedia(item)])));
+  }
+  return value;
+}
+
+const publishedManifestRequest = location.pathname.endsWith('/game.html') && new URLSearchParams(location.search).get('published');
+const initialPublishedManifest = publishedManifestRequest && /^[a-f0-9-]{36}$/i.test(publishedManifestRequest)
+  ? publicationRequest(`/functions/v1/read-game?id=${encodeURIComponent(publishedManifestRequest)}`) : null;
+initialPublishedManifest?.catch(() => {});

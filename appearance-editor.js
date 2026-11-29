@@ -10,6 +10,7 @@ const backgroundColor = appearanceForm.elements.backgroundColor;
 const quickAvatarSize = document.querySelector('#avatar-size-quick');
 const quickAvatarSizeValue = document.querySelector('#avatar-size-quick-value');
 let backgroundImage = null;
+let originalBackgroundSize;
 let imageRequest = 0;
 let imageVersion = 0;
 
@@ -43,6 +44,7 @@ function updateAppearance(trackChange = true) {
 function clearBackgroundImage() {
   imageRequest++;
   backgroundImage = null;
+  originalBackgroundSize = undefined;
   imageVersion++;
   imageInput.value = '';
   imageInput.disabled = false;
@@ -76,13 +78,13 @@ imageInput.addEventListener('change', async () => {
   if (!file) return;
   const request = ++imageRequest;
   imageInput.disabled = true;
-  const url = URL.createObjectURL(file);
   try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
+    const optimized = /^image\/(png|jpeg|webp)$/i.test(file.type)
+      ? (await readCardImage(file, 1920)).image
+      : await withDecodedImage(file, () => file);
     if (request !== imageRequest) return;
-    backgroundImage = file;
+    backgroundImage = new File([optimized], file.name, { type: optimized.type, lastModified: file.lastModified });
+    originalBackgroundSize = file.size;
     imageVersion++;
     backgroundStatus.textContent = file.name;
     updateAppearance();
@@ -93,7 +95,6 @@ imageInput.addEventListener('change', async () => {
     }
   } finally {
     if (request === imageRequest) imageInput.disabled = false;
-    URL.revokeObjectURL(url);
   }
 });
 

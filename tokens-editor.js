@@ -116,8 +116,8 @@ function makeTokenPlayer(index) {
     remove.disabled = true;
     tokenStatus.hidden = true;
     try {
-      const { image } = await readCardImage(selected);
-      Object.assign(editedTokens.players[index], { image, shape: 'custom' });
+      const media = await readCardImage(selected, 512, false);
+      Object.assign(editedTokens.players[index], { ...media, shape: 'custom' });
       render();
       saveTokens();
     } catch (error) {

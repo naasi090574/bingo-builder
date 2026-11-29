@@ -12,7 +12,7 @@ class MemoryFileReader {
 }
 
 const context = vm.createContext({ Blob, File, URLSearchParams, atob, assert, FileReader: MemoryFileReader });
-for (const file of ['content.js', 'settings.js', 'cards.js', 'tasks.js', 'appearance.js', 'tokens.js', 'sounds.js', 'projects.js']) {
+for (const file of ['content.js', 'settings.js', 'cards.js', 'tasks.js', 'appearance.js', 'tokens.js', 'sounds.js', 'project-validation.js', 'projects.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file });
 }
 

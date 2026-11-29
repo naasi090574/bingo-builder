@@ -488,8 +488,8 @@ function renderTaskDraftMedia() {
     replace.addEventListener('change', () => {
       const file = replace.files[0];
       if (file) runTaskDraftAction(async () => {
-        const { image } = await readCardImage(file);
-        media.images[index] = { ...item, image, name: file.name };
+        const mediaImage = await readCardImage(file, 1024);
+        media.images[index] = { ...item, ...mediaImage, name: file.name };
         renderTaskDraftMedia();
       });
     });
@@ -680,8 +680,8 @@ taskImagesInput.addEventListener('change', () => {
     let failed = 0;
     for (const file of files) {
       try {
-        const { image } = await readCardImage(file);
-        currentTaskDraftMedia().images.push({ image, name: file.name });
+        const mediaImage = await readCardImage(file, 1024);
+        currentTaskDraftMedia().images.push({ ...mediaImage, name: file.name });
       } catch {
         failed++;
       }

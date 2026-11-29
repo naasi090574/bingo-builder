@@ -107,3 +107,63 @@ test('publish, update, concurrent change, unpublish and republish preserve the s
   assert.equal((await commit(again, 5)).status, 200);
   assert.equal((await read(publicationId)).status, 200);
 });
+
+test('the player checks current publication and fetches only requested assets by revision', async () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const objects = new Map();
+  const requests = [];
+  const storage = {
+    match: async key => objects.get(key)?.clone(),
+    put: async (key, response) => { objects.set(key, response.clone()); },
+    keys: async () => [...objects.keys()],
+    delete: async key => objects.delete(key),
+  };
+  let revision = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  let published = true;
+  const context = vm.createContext({
+    Blob, Response, URL, URLSearchParams, ArrayBuffer, Uint8ClampedArray,
+    location: { pathname: '/index.html', search: '' }, caches: { open: async () => storage },
+    publicationConfig: { url: 'https://mock.test', publishableKey: 'sb_publishable_test' },
+    validateProjectData: data => data, invalidProject: () => Error('invalid'),
+    fetch: async url => {
+      requests.push(url.pathname);
+      if (url.pathname.startsWith('/functions/')) {
+        if (!published) return Response.json({ error: 'Игра снята с публикации.' }, { status: 404 });
+        const prefix = `https://mock.test/storage/v1/object/sign/game-publications/${publicationId}/${revision}/`;
+        return Response.json({
+          manifest: { format: 'bingo-publication', version: 1,
+            assets: [{ size: 4, type: 'image/png' }, { size: 4, type: 'audio/ogg' }],
+            data: { cards: [{ $asset: 0 }], duplicate: { $asset: 0 }, tasks: [{ $asset: 1 }] } },
+          urls: [0, 1].map(index => prefix + index + '?token=' + requests.length),
+        });
+      }
+      return new Response('data');
+    },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'publication-client.js'), 'utf8'), context);
+  const load = () => vm.runInContext(`readPublishedProject('${publicationId}')`, context);
+  const resolve = data => {
+    context.media = data;
+    return vm.runInContext('loadPublishedMedia(media)', context);
+  };
+  const project = await load();
+  assert.equal(requests.length, 1);
+  assert.equal(project.cards[0], project.duplicate);
+  const [cards, duplicate] = await Promise.all([resolve(project.cards), resolve(project.duplicate)]);
+  assert.equal(await cards[0].text(), 'data');
+  assert.equal(cards[0], duplicate);
+  assert.equal(requests.length, 2);
+  assert.ok(requests[1].endsWith('/0'));
+  assert.equal(await (await resolve((await load()).cards))[0].text(), 'data');
+  assert.equal(requests.length, 3);
+
+  revision = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  await resolve((await load()).cards);
+  assert.equal(requests.length, 5);
+  assert.ok(requests.at(-1).includes(revision));
+  published = false;
+  await assert.rejects(load(), /снята с публикации/);
+  assert.equal(requests.length, 6);
+});

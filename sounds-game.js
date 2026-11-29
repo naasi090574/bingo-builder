@@ -42,17 +42,39 @@ function narrationPlaying() {
   return !taskAudio.paused && !taskAudio.ended && !taskAudio.muted && taskAudio.volume > 0;
 }
 
+function deferredSound(track) {
+  return typeof publishedMedia !== 'undefined' && publishedMedia.has(track?.file)
+    ? loadPublishedMedia(track.file).then(file => ({ ...track, file })) : null;
+}
+
+let musicTrackRequest;
 function refreshMusic() {
   const { music } = gameSoundSettings;
   const audio = gameMusic.audio;
   audio.volume = playbackGain() * music.volume / 100;
   audio.loop = music.loop;
   if (!music.enabled) gameMusic.load(null);
-  else if (audioUnlocked) gameMusic.load(soundTrack(music));
+  else if (audioUnlocked && audio.volume) {
+    const track = soundTrack(music);
+    if (gameMusic.trackId !== track?.id && musicTrackRequest !== music) {
+      const pending = deferredSound(track);
+      if (pending) {
+        musicTrackRequest = music;
+        gameMusic.load(null);
+        pending.then(ready => {
+          if (gameSoundSettings.music !== music || !playbackGain()) return;
+          gameMusic.load(ready);
+          refreshMusic();
+        }).catch(() => {}).finally(() => {
+          if (musicTrackRequest === music) musicTrackRequest = null;
+        });
+      } else gameMusic.load(track);
+    }
+  }
   if (!audioUnlocked || !music.enabled || !audio.volume || currentEffect || narrationPlaying()
     || (taskSoundOpen && music.pauseOnTask)) {
     audio.pause();
-  } else if (audio.paused && (!audio.ended || audio.loop)) {
+  } else if (gameMusic.trackId && audio.paused && (!audio.ended || audio.loop)) {
     audio.play().catch(() => {});
   }
 }
@@ -68,9 +90,16 @@ function advanceEffect(finished) {
   const audio = gameEffects.audio;
   gameMusic.audio.pause();
   gameEffects.stop();
-  gameEffects.load(soundTrack(effect));
-  audio.volume = playbackGain() * effect.volume / 100;
-  audio.play().catch(() => advanceEffect(effect));
+  const track = soundTrack(effect);
+  const play = ready => {
+    if (effect !== currentEffect) return;
+    gameEffects.load(ready);
+    audio.volume = playbackGain() * effect.volume / 100;
+    audio.play().catch(() => advanceEffect(effect));
+  };
+  const pending = deferredSound(track);
+  if (pending) pending.then(play).catch(() => advanceEffect(effect));
+  else play(track);
 }
 
 function stopGameEffects() {

@@ -30,6 +30,7 @@ function normalizeTokenSettings(settings) {
       return {
         shape: data.shape === 'custom' && image ? 'custom' : option(data.shape, tokenShapes, defaultToken.shape),
         image,
+        ...(image && Number.isSafeInteger(data.originalImageSize) ? { originalImageSize: data.originalImageSize } : {}),
         color: /^#[\da-f]{6}$/i.test(data.color) ? data.color : defaultToken.color,
         size: range(data.size, 10, defaultToken.size),
         opacity: range(data.opacity, 0, defaultToken.opacity),
@@ -58,7 +59,7 @@ function createToken(config, imageUrl, animate = false) {
   token.style.setProperty('--token-color', config.color);
   if (config.shape === 'custom') {
     const image = document.createElement('img');
-    image.src = imageUrl;
+    if (imageUrl) image.src = imageUrl;
     image.alt = '';
     image.draggable = false;
     token.append(image);

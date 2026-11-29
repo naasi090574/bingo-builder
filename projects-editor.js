@@ -24,7 +24,8 @@ function captureProject() {
   return {
     settings: readEditorGameSettings(),
     avatars: [...editorAvatars],
-    appearance: { values: Object.fromEntries(new FormData(appearanceForm)), background: backgroundImage },
+    appearance: { values: Object.fromEntries(new FormData(appearanceForm)), background: backgroundImage,
+      originalImageSize: originalBackgroundSize },
     cards: library,
     tasks: taskList,
     tokens: normalizeTokenSettings(editedTokens),
@@ -45,6 +46,32 @@ function projectError(error) {
   }
 }
 
+function updateProjectMediaWeight(data) {
+  const files = new Map();
+  function collect(value, original) {
+    if (value instanceof Blob) {
+      const known = Number.isSafeInteger(original) && original > 0 ? original : undefined;
+      files.set(value, files.get(value) ?? known ?? (value.type.startsWith('audio/') ? value.size : undefined));
+    } else if (Array.isArray(value)) value.forEach(item => collect(item));
+    else if (value && typeof value === 'object' && !ArrayBuffer.isView(value)) {
+      for (const [key, item] of Object.entries(value)) {
+        collect(item, ['image', 'background'].includes(key) ? value.originalImageSize : undefined);
+      }
+    }
+  }
+  collect(data);
+  const weight = document.querySelector('#project-media-weight');
+  weight.hidden = !files.size;
+  if (!files.size) return;
+  const current = [...files.keys()].reduce((total, file) => total + file.size, 0);
+  const before = [...files.values()].reduce((total, size) => total + (size ?? 0), 0);
+  const unknown = [...files.values()].filter(size => size === undefined).length;
+  const format = bytes => bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} КБ`
+    : `${(bytes / (1024 * 1024)).toLocaleString('ru', { maximumFractionDigits: 1 })} МБ`;
+  const original = before ? ` · До оптимизации${unknown ? ' (известная часть)' : ''}: ${format(before)}` : '';
+  weight.textContent = `Медиа проекта: ${format(current)}${original}`;
+}
+
 function projectChanged() {
   if (!projectsReady) return;
   projectDirty = true;
@@ -54,7 +81,9 @@ function projectChanged() {
   draftWrite = draftWrite.then(async () => {
     autosaveQueued = false;
     try {
-      await writeProjectDraft(draftFor(captureProject()));
+      const data = captureProject();
+      updateProjectMediaWeight(data);
+      await writeProjectDraft(draftFor(data));
       autosaveFailed = false;
       if (!autosaveQueued && !projectBusy) projectStatus.textContent = 'Черновик сохранён автоматически.';
     } catch (error) {
@@ -94,6 +123,8 @@ function restoreProject(draft) {
   }
   clearBackgroundImage();
   backgroundImage = data.appearance.background;
+  originalBackgroundSize = data.appearance.originalImageSize;
+  updateProjectMediaWeight(data);
   if (backgroundImage) backgroundStatus.textContent = backgroundImage.name || 'Изображение проекта';
   library = data.cards;
   selectedCell = 0;

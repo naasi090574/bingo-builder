@@ -187,8 +187,8 @@ document.querySelector('#double-upload').addEventListener('change', event => {
     let failed = 0;
     for (const file of files) {
       try {
-        const { image } = await readCardImage(file);
-        addDoubleElement({ image, name: file.name });
+        const mediaImage = await readCardImage(file, 1024);
+        addDoubleElement({ ...mediaImage, name: file.name });
       } catch {
         failed++;
       }

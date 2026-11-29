@@ -21,18 +21,18 @@ const oralRoundNext = document.querySelector('#oral-round-next');
 const oralRoundCounter = document.querySelector('#oral-round-counter');
 const taskPreviewClose = document.querySelector('#close-task-preview');
 const interactiveTasks = {
-  choice: { label: 'Выбери правильный ответ', mount: mountChoiceRounds },
-  odd: { label: 'Найди лишнее', mount: mountOddTask },
-  sorting: { label: 'Рассортируй по группам', mount: mountSortingTask },
-  pairs: { label: 'Соедини пары', mount: mountPairsTask },
-  count: { label: 'Посчитай', mount: mountCountTask },
-  reveal: { label: 'Открой картинку', mount: mountRevealTask },
-  magic: { label: 'Волшебное превращение', mount: mountMagicTask },
-  double: { label: 'Найди дубль', mount: mountDoubleTask },
-  missing: { label: missingTaskTitle, mount: mountMissingTask },
-  memory: { label: 'Запомни порядок', mount: mountMemoryTask },
-  sequence: { label: 'Восстанови последовательность', mount: mountSequenceTask },
-  compose: { label: 'Собери слово или предложение', mount: mountComposeTask },
+  choice: { label: 'Выбери правильный ответ', mount: (...args) => mountChoiceRounds(...args) },
+  odd: { label: 'Найди лишнее', mount: (...args) => mountOddTask(...args) },
+  sorting: { label: 'Рассортируй по группам', mount: (...args) => mountSortingTask(...args) },
+  pairs: { label: 'Соедини пары', mount: (...args) => mountPairsTask(...args) },
+  count: { label: 'Посчитай', mount: (...args) => mountCountTask(...args) },
+  reveal: { label: 'Открой картинку', mount: (...args) => mountRevealTask(...args) },
+  magic: { label: 'Волшебное превращение', mount: (...args) => mountMagicTask(...args) },
+  double: { label: 'Найди дубль', mount: (...args) => mountDoubleTask(...args) },
+  missing: { label: missingTaskTitle, mount: (...args) => mountMissingTask(...args) },
+  memory: { label: 'Запомни порядок', mount: (...args) => mountMemoryTask(...args) },
+  sequence: { label: 'Восстанови последовательность', mount: (...args) => mountSequenceTask(...args) },
+  compose: { label: 'Собери слово или предложение', mount: (...args) => mountComposeTask(...args) },
 };
 const choiceCheckButton = document.querySelector('#check-choice');
 let disposeInteractiveTask;
@@ -62,7 +62,7 @@ function applyTokens(settings) {
   for (const url of tokenImageUrls) if (url) URL.revokeObjectURL(url);
   tokenImageUrls = [0, 1].map(player => {
     const { shape, image } = playerToken(tokenSettings, player);
-    return shape === 'custom' ? URL.createObjectURL(image) : null;
+    return shape === 'custom' && !publishedMedia.has(image) ? URL.createObjectURL(image) : null;
   });
   if (game) render();
 }
@@ -75,9 +75,61 @@ function applyCardLibrary(library) {
 }
 
 
+const publishedCardUrls = new WeakMap();
+const preparedPublishedTasks = new WeakMap();
+
+function publishedCardUrl(image) {
+  if (!publishedCardUrls.has(image)) {
+    publishedCardUrls.set(image, loadPublishedMedia(image).then(blob => URL.createObjectURL(blob)).catch(error => {
+      publishedCardUrls.delete(image);
+      throw error;
+    }));
+  }
+  return publishedCardUrls.get(image);
+}
+
+function preparePublishedTask(content) {
+  if (!content || typeof content !== 'object') return Promise.resolve(content);
+  if (!preparedPublishedTasks.has(content)) {
+    const ready = Promise.all([loadTaskComponent(content.type), loadPublishedMedia(content)])
+      .then(([, materialized]) => materialized).catch(error => {
+        preparedPublishedTasks.delete(content);
+        throw error;
+      });
+    preparedPublishedTasks.set(content, ready);
+  }
+  return preparedPublishedTasks.get(content);
+}
+
+function prefetchPublishedTask() {
+  if (publishedGameId !== null && game && !game.canDraw && !game.outcome) {
+    const upcoming = game.pending ? game.taskDeck.at(-1) : game.nextTask();
+    preparePublishedTask(upcoming).catch(() => {});
+  }
+}
+
+function openPendingPublishedTask(current, pending) {
+  status.textContent = 'Загружаем задание…';
+  preparePublishedTask(pending.task).then(content => {
+    if (current !== game || game.pending !== pending) return;
+    showTask(content);
+    playGameSounds('match', 'taskOpen');
+    prefetchPublishedTask();
+  }).catch(() => {
+    if (current !== game || game.pending !== pending) return;
+    const retry = document.createElement('button');
+    retry.className = 'reset';
+    retry.textContent = 'Повторить загрузку задания';
+    retry.addEventListener('click', () => openPendingPublishedTask(current, pending));
+    status.replaceChildren(retry);
+  });
+}
+
 function cardImage(card) {
   const image = document.createElement('img');
-  image.src = card.image;
+  if (publishedMedia.has(card.image)) {
+    publishedCardUrl(card.image).then(url => { image.src = url; }).catch(() => {});
+  } else image.src = card.image;
   image.alt = card.label;
   image.draggable = false;
   return image;
@@ -163,7 +215,11 @@ function renderBoard(cells, player, newMark) {
       const config = playerToken(tokenSettings, player);
       if (config.placement !== 'replace') button.append(cardContent(cell.card));
       const animate = newMark?.player === player && newMark.index === index;
-      button.append(createToken(config, tokenImageUrls[player], animate));
+      const token = createToken(config, tokenImageUrls[player], animate);
+      if (config.shape === 'custom' && publishedMedia.has(config.image)) {
+        publishedCardUrl(config.image).then(url => { token.querySelector('img').src = url; }).catch(() => {});
+      }
+      button.append(token);
       button.setAttribute('aria-label', `Закрыто фишкой: ${cell.card.label || cell.card.text}`);
     } else {
       button.dataset.cardId = cell.card.id;
@@ -371,6 +427,10 @@ function choose(button, player, index) {
     playGameSounds('miss');
   }
   if (result === 'task') {
+    if (publishedGameId !== null) {
+      openPendingPublishedTask(game, game.pending);
+      return;
+    }
     showTask(game.pending.task);
     playGameSounds('match', 'taskOpen');
   }
@@ -398,7 +458,7 @@ function restart() {
     return;
   }
   const cards = cardLibrary.cards.map(card => {
-    if (!(card.image instanceof Blob)) return card;
+    if (!(card.image instanceof Blob) || publishedMedia.has(card.image)) return card;
     const image = URL.createObjectURL(card.image);
     gameImageUrls.push(image);
     return { ...card, image };
@@ -414,6 +474,7 @@ drawButton.addEventListener('click', () => {
   if (!turnNotice.hidden || !game?.draw()) return;
   startGameSounds('draw', ...(player !== game.player ? ['turn'] : []));
   renderAfterMove(player);
+  prefetchPublishedTask();
   if (!game.canDraw) boards.querySelector('.active .cell:not(:disabled)')?.focus();
 });
 
@@ -573,15 +634,45 @@ function applyProjectGame(data) {
   applyCardLibrary(data.cards);
 }
 
+async function applyPublishedProject(data) {
+  const { appearance, avatars, sounds } = data;
+  const [background, gameAvatars] = await Promise.all([
+    appearance.values.backgroundMode === 'image' ? loadPublishedMedia(appearance.background).catch(() => null) : null,
+    Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null))),
+  ]);
+  applyProjectGame({ ...data, appearance: { ...appearance, background }, avatars: gameAvatars });
+  if (!sounds.muted && sounds.master) {
+    for (const event of ['start', 'draw']) {
+      const config = sounds.events[event];
+      if (config?.enabled && config.volume && config.source === 'custom') {
+        loadPublishedMedia(config.upload.file).catch(() => {});
+      }
+    }
+  }
+  if (game?.taskOrder === 'sequential') {
+    // Warm one task after the opening board has requested its images.
+    Promise.allSettled(game.cardsInPlay.filter(card => publishedMedia.has(card.image))
+      .map(card => publishedCardUrl(card.image))).then(() => preparePublishedTask(data.tasks[0])).catch(() => {});
+  }
+}
+
 if (publishedGameId !== null) {
   status.textContent = 'Загружаем опубликованную игру…';
   drawButton.disabled = true;
   const reset = document.querySelector('#reset');
   reset.disabled = true;
-  readPublishedProject(publishedGameId).then(applyProjectGame).catch(error => {
+  readPublishedProject(publishedGameId, initialPublishedManifest).then(applyPublishedProject).catch(error => {
     status.textContent = error.message;
   });
 } else {
+  startLocalGame();
+}
+
+async function startLocalGame() {
+  try { await Promise.all(Object.keys(interactiveTasks).map(loadTaskComponent)); } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
   if (window.parent !== window) {
     window.parent.postMessage({ type: 'bingo:settings-ready' },
       window.origin === 'null' ? '*' : window.origin);
@@ -597,7 +688,7 @@ if (publishedGameId !== null) {
   }).catch(() => {});
 
   if (savedProjectId) {
-    readProject(savedProjectId).then(project => {
+    loadLocalProjectStorage().then(() => readProject(savedProjectId)).then(project => {
       if (!project) throw new Error();
       applyProjectGame(project.data);
     }).catch(() => {

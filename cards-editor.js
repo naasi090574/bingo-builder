@@ -310,6 +310,7 @@ editForm.addEventListener('submit', event => {
           card.image = current.image;
           card.imageKey = current.imageKey;
           card.imageSample = current.imageSample;
+          card.originalImageSize = current.originalImageSize;
         }
       } catch (error) {
         editFeedback.textContent = error.message;

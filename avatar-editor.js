@@ -50,8 +50,8 @@ avatarRows.forEach(({ input, remove, status }, player) => {
     input.disabled = true;
     remove.disabled = true;
     try {
-      const { image } = await readCardImage(file);
-      update({ image, name: file.name });
+      const media = await readCardImage(file, 640);
+      update({ ...media, name: file.name });
     } catch {
       status.textContent = 'Не удалось загрузить изображение. Используйте PNG, JPEG или WebP.';
     } finally {

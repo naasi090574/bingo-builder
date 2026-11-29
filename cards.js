@@ -133,23 +133,29 @@ function imageFingerprint(source) {
   return withDecodedImage(source, image => fingerprintPixels(imageCanvas(image), image));
 }
 
-function optimizeCardImage(blob) {
-  return withDecodedImage(blob, async image => {
-    const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
-    const pixels = imageCanvas(image, scale);
-    const metadata = await fingerprintPixels(pixels, image);
-    // Keep small WebP files as-is to avoid recompressing them.
-    if (scale === 1 && blob.type === 'image/webp' && blob.size <= 100 * 1024) {
-      return { image: blob, ...metadata };
-    }
-    const encoded = await new Promise(resolve => pixels.canvas.toBlob(resolve, 'image/webp', 0.94));
-    if (!encoded && scale < 1) throw new Error('Не удалось уменьшить изображение.');
-    const optimized = encoded && (scale < 1 || encoded.size < blob.size) ? encoded : blob;
-    return { image: optimized, ...metadata };
-  });
+async function optimizeImage(image, blob, maxDimension) {
+  const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+  const pixels = imageCanvas(image, scale);
+  if (scale === 1 && blob.type === 'image/webp' && blob.size <= 100 * 1024) return { image: blob, pixels };
+  const quality = maxDimension === 512 ? .94 : .9;
+  const encoded = await new Promise(resolve => pixels.canvas.toBlob(resolve, 'image/webp', quality));
+  return { image: encoded && (scale < 1 || encoded.size < blob.size) ? encoded : blob, pixels };
 }
 
-async function readCardImage(file) {
+function hasAnimation(bytes, png) {
+  const view = new DataView(bytes.buffer);
+  for (let offset = png ? 8 : 12; offset + (png ? 12 : 8) <= bytes.length;) {
+    const typeOffset = offset + (png ? 4 : 0);
+    const type = String.fromCharCode(...bytes.subarray(typeOffset, typeOffset + 4));
+    if (type === (png ? 'acTL' : 'ANIM')) return true;
+    if (png && type === 'IDAT') break;
+    const length = view.getUint32(offset + (png ? 0 : 4), !png);
+    offset += (png ? 12 : 8) + length + (png ? 0 : length % 2);
+  }
+  return false;
+}
+
+async function readCardImage(file, maxDimension = 512, fingerprint = maxDimension === 512) {
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const prefix = (...values) => values.every((value, index) => bytes[index] === value);
   const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
@@ -159,7 +165,15 @@ async function readCardImage(file) {
   if (!png && !jpeg && !webp) throw new Error('Допустимы изображения PNG, JPG, JPEG и WEBP.');
   const blob = file.slice(0, file.size, png ? 'image/png' : jpeg ? 'image/jpeg' : 'image/webp');
   try {
-    return await optimizeCardImage(blob);
+    const animated = (png || webp) && hasAnimation(new Uint8Array(await blob.arrayBuffer()), png);
+    return await withDecodedImage(blob, async source => {
+      const { image, pixels } = animated ? { image: blob } : await optimizeImage(source, blob, maxDimension);
+      const fingerprintScale = Math.min(1, 512 / Math.max(source.naturalWidth, source.naturalHeight));
+      const metadata = fingerprint
+        ? await fingerprintPixels(maxDimension === 512 && pixels ? pixels : imageCanvas(source, fingerprintScale), source)
+        : {};
+      return { image, originalImageSize: file.size, ...metadata };
+    });
   } catch {
     throw new Error('Не удалось прочитать изображение.');
   }

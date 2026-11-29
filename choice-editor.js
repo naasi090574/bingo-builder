@@ -81,8 +81,8 @@ function taskOptionImageField(media, label, update, answerNumber, render = rende
     const file = input.files[0];
     input.value = '';
     if (file) runTaskDraftAction(async () => {
-      const { image, imageKey } = await readCardImage(file);
-      update({ image, name: file.name }, imageKey);
+      const { image, imageKey, originalImageSize } = await readCardImage(file, 1024, true);
+      update({ image, originalImageSize, name: file.name }, imageKey);
       render();
     });
   });
