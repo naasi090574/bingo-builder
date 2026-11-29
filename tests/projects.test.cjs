@@ -399,12 +399,16 @@ test('missing-picture rounds preserve fixed selections, timing and image data', 
     data.tasks = [{ ...data.tasks[0], type: 'missing', roundOrder: 'random', rounds: [
       { ...newMissingRound(), images, selection: 'fixed' },
       { ...newMissingRound(), images, selection: 'random', count: 2, timing: 'automatic', seconds: 3,
-        holes: false, shuffle: true },
+        holes: false, shuffle: true, mode: 'appear', instruction: 'Что добавилось?' },
     ] }];
     const [task] = (await importProjectFile(await exportProjectFile(data))).tasks;
     assert.equal(task.rounds[0].images[1].disappear, true);
     assert.equal(await task.rounds[0].images[1].image.text(), 'кит.png');
     assert.deepEqual([task.rounds[1].count, task.rounds[1].seconds, task.rounds[1].holes], [2, 3, false]);
+    assert.equal(missingRoundMode(task, task.rounds[0]), 'disappear');
+    assert.equal(missingRoundMode({ ...task, missingMode: 'mixed' }, task.rounds[0]), 'mixed');
+    assert.equal(missingRoundMode({ ...task, missingMode: 'mixed' }, task.rounds[1]), 'appear');
+    assert.equal(task.rounds[1].instruction, 'Что добавилось?');
     data.tasks[0].rounds[0].count = 2;
     await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
   })()`, context);

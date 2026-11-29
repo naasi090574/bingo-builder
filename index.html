@@ -323,7 +323,7 @@
           </div>
         </details>
         <details class="appearance-group">
-          <summary>Что исчезло?</summary>
+          <summary>Что исчезло? Что появилось?</summary>
           <div class="appearance-fields">
             <label class="range-setting"><span>Размер изображений</span><output for="missingImageSize"></output>
               <input id="missingImageSize" name="missingImageSize" type="range" min="25" max="100" data-unit="%">
@@ -480,7 +480,7 @@
         <button id="add-reveal-task" class="secondary" type="button">Добавить «Открой картинку»</button>
         <button id="add-magic-task" class="secondary" type="button">Добавить «Волшебное превращение»</button>
         <button id="add-double-task" class="secondary" type="button">Добавить «Найди дубль»</button>
-        <button id="add-missing-task" class="secondary" type="button">Добавить «Что исчезло?»</button>
+        <button id="add-missing-task" class="secondary" type="button">Добавить «Что исчезло? Что появилось?»</button>
         <button id="add-memory-task" class="secondary" type="button">Добавить «Запомни порядок»</button>
         <button id="add-compose-task" class="secondary" type="button">Добавить «Собери слово или предложение»</button>
         <p id="task-library-status" role="status"></p>
@@ -602,15 +602,31 @@
         </div>
       </section>
       <section id="missing-round-settings" hidden>
-        <label>Какие картинки исчезают
+        <label>Режим задания
+          <select id="missing-task-mode">
+            <option value="disappear">Что исчезло?</option>
+            <option value="appear">Что появилось?</option>
+            <option value="mixed">Смешанный режим — случайный режим для каждого раунда</option>
+          </select>
+        </label>
+        <label>Режим раунда
+          <select id="missing-mode">
+            <option value="">Использовать режим задания</option>
+            <option value="disappear">Что исчезло?</option>
+            <option value="appear">Что появилось?</option>
+            <option value="mixed">Смешанный режим — выбрать случайно</option>
+          </select>
+        </label>
+        <label>Инструкция раунда (необязательно)<textarea id="missing-instruction" rows="2"></textarea></label>
+        <label><span id="missing-selection-label">Какие картинки исчезают</span>
           <select id="missing-selection"><option value="random">Случайные</option><option value="fixed">Заданные в редакторе</option></select>
         </label>
-        <label>Количество исчезающих картинок<input id="missing-count" type="number" min="1" step="1"></label>
+        <label><span id="missing-count-label">Количество исчезающих картинок</span><input id="missing-count" type="number" min="1" step="1"></label>
         <label>Режим запоминания
           <select id="missing-timing"><option value="manual">По кнопке «Я запомнил!»</option><option value="automatic">Автоматический</option></select>
         </label>
         <label id="missing-seconds-field">Время запоминания, сек<input id="missing-seconds" type="number" min="1" max="600" step="1"></label>
-        <label class="choice-checkbox"><input id="missing-holes" type="checkbox">Оставлять пустые ячейки</label>
+        <label class="choice-checkbox" id="missing-holes-field"><input id="missing-holes" type="checkbox">Оставлять пустые ячейки</label>
         <label class="choice-checkbox"><input id="missing-shuffle" type="checkbox">Перемешивать картинки перед раундом</label>
       </section>
       <div id="task-images-home">

@@ -127,7 +127,7 @@
   --custom-highlight-color: color-mix(in srgb, var(--task-custom-selected-color) var(--task-custom-selected-opacity), transparent);
   --custom-highlight-width: var(--task-custom-selected-thickness);
 }
-#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong) {
+#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong) {
   --custom-highlight-color: color-mix(in srgb, var(--task-custom-right-color) var(--task-custom-right-opacity), transparent);
   --custom-highlight-width: var(--task-custom-right-thickness);
 }
@@ -136,22 +136,22 @@
   --custom-highlight-width: var(--task-custom-wrong-thickness);
 }
 #task[data-highlightselected="circle"] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong),
-#task[data-highlightright="circle"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong),
+#task[data-highlightright="circle"] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong),
 #task[data-highlightwrong="circle"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong {
   --custom-highlight-radius: 50%;
 }
 #task[data-highlightselected="square"] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong),
-#task[data-highlightright="square"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong),
+#task[data-highlightright="square"] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong),
 #task[data-highlightwrong="square"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong {
   --custom-highlight-radius: 0;
 }
 #task[data-highlightselected="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong):has(img),
-#task[data-highlightright="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong):has(img),
+#task[data-highlightright="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong):has(img),
 #task[data-highlightwrong="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong:has(img) {
   --custom-highlight-image: drop-shadow(0 0 var(--custom-highlight-width) var(--custom-highlight-color));
 }
 #task[data-custom-selected] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong),
-#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong),
+#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong),
 #task[data-custom-wrong] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong {
   --choice-highlight: transparent;
   --sorting-result: transparent;
@@ -162,17 +162,17 @@
   box-shadow: var(--custom-card-frame, none);
 }
 #task[data-custom-selected] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong):not(.double-element),
-#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong):not(.double-element),
+#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong):not(.double-element, .missing-slot),
 #task[data-custom-wrong] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong:not(.double-element) {
   position: relative;
 }
 #task[data-custom-selected] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong):not(:focus-visible),
-#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong):not(:focus-visible),
+#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong):not(:focus-visible),
 #task[data-custom-wrong] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong:not(:focus-visible) {
   outline: none;
 }
 #task[data-custom-selected] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong)::before,
-#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong)::before,
+#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong)::before,
 #task[data-custom-wrong] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong::before {
   content: "";
   position: absolute;
@@ -182,11 +182,11 @@
   box-shadow: inset 0 0 0 min(var(--custom-highlight-width), 1.5dvh) var(--custom-highlight-color);
 }
 #task[data-custom-selected] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong) > img,
-#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong) > img,
+#task[data-custom-right] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong) > img,
 #task[data-custom-wrong] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong > img {
   filter: var(--custom-highlight-image, none);
 }
 
 #task[data-highlightselected="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element):is([aria-pressed="true"], .is-selected):not(.is-right, .is-wrong):has(img)::before,
-#task[data-highlightright="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-right:not(.is-wrong):has(img)::before,
+#task[data-highlightright="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element, .missing-slot).is-right:not(.is-wrong):has(img)::before,
 #task[data-highlightwrong="glow"] :is(.choice-option, .pair-item, .sorting-item, .double-element).is-wrong:has(img)::before { box-shadow: none; }

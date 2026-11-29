@@ -207,6 +207,7 @@ function validateProjectData(data) {
     double: task => validDoubleTask(task) &&
       list(task.elements, element => textEntry(element) && text(element.id)),
     missing: task => ['sequential', 'random'].includes(task.roundOrder) &&
+      (task.missingMode === undefined || Object.hasOwn(missingModes, task.missingMode)) &&
       list(task.rounds, round => validMissingRound(round) && list(round.images, imageEntry)) && task.rounds.length > 0,
     memory: task => text(task.recall) && ['sequential', 'random'].includes(task.chainOrder)
       && Number.isFinite(task.imageSize) && task.imageSize >= 25 && task.imageSize <= 100

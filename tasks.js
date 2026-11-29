@@ -96,12 +96,25 @@ function oralTaskRounds(task) {
   return task.rounds ?? [{ text: task.text, images: task.images ?? [], audio: task.audio }];
 }
 
+const missingModes = {
+  disappear: 'Что исчезло?',
+  appear: 'Что появилось?',
+  mixed: 'Смешанный режим',
+};
+const missingTaskTitle = 'Что исчезло? Что появилось?';
+
+function missingRoundMode(task, round) {
+  return round.mode ?? task.missingMode ?? 'disappear';
+}
+
 function newMissingRound() {
   return { images: [], count: 1, selection: 'random', timing: 'manual', seconds: 5, holes: true, shuffle: false };
 }
 
 function validMissingRound(round) {
   return Boolean(round && Array.isArray(round.images) && round.images.length >= 2 &&
+    (round.mode === undefined || Object.hasOwn(missingModes, round.mode)) &&
+    (round.instruction === undefined || typeof round.instruction === 'string') &&
     Number.isInteger(round.count) && round.count >= 1 && round.count < round.images.length &&
     ['random', 'fixed'].includes(round.selection) && ['manual', 'automatic'].includes(round.timing) &&
     Number.isInteger(round.seconds) && round.seconds >= 1 && round.seconds <= 600 &&

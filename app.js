@@ -29,7 +29,7 @@ const interactiveTasks = {
   reveal: { label: 'Открой картинку', mount: mountRevealTask },
   magic: { label: 'Волшебное превращение', mount: mountMagicTask },
   double: { label: 'Найди дубль', mount: mountDoubleTask },
-  missing: { label: 'Что исчезло?', mount: mountMissingTask },
+  missing: { label: missingTaskTitle, mount: mountMissingTask },
   memory: { label: 'Запомни порядок', mount: mountMemoryTask },
   sequence: { label: 'Восстанови последовательность', mount: mountSequenceTask },
   compose: { label: 'Собери слово или предложение', mount: mountComposeTask },

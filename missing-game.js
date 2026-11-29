@@ -1,7 +1,7 @@
 'use strict';
 
-function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
-  const rounds = task.roundOrder === 'random' ? shuffle(task.rounds, Math.random) : task.rounds;
+function mountMissingTask(task, container, checkButton, mediaUrl, setReady, onAnswer, prompt) {
+  const rounds = task.previewRound == null && task.roundOrder === 'random' ? shuffle(task.rounds, Math.random) : task.rounds;
   const counter = document.createElement('p');
   counter.className = 'missing-counter';
   counter.setAttribute('role', 'status');
@@ -26,7 +26,7 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
   container.append(counter, grid, controls);
   checkButton.hidden = true;
 
-  let index = 0;
+  let index = task.previewRound ?? 0;
   let phase;
   let timer;
   let attempt = 0;
@@ -41,17 +41,21 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
     const restored = value === 'restored';
     setReady(restored && final);
     slots.forEach(slot => {
+      const pending = slot.classList.contains('will-appear') && value === 'memorize';
       const missing = value === 'recall' && slot.classList.contains('will-disappear');
       slot.disabled = !missing || !round.holes;
-      slot.setAttribute('aria-hidden', String(value === 'blank' || (missing && !round.holes)));
+      slot.setAttribute('aria-hidden', String(value === 'blank' || pending || (missing && !round.holes)));
+      slot.classList.toggle('is-right', restored && slot.classList.contains('will-appear'));
       slot.setAttribute('aria-label', slot.disabled ? slot.firstElementChild.alt : 'Вернуть исчезнувшие картинки');
     });
     const automatic = value === 'memorize' && round.timing === 'automatic';
     action.disabled = value === 'blank' || automatic || (restored && final);
     action.textContent = { memorize: 'Я запомнил!', blank: 'Запоминаем…', recall: 'Проверить себя', restored: 'Далее' }[value];
     action.hidden = restored && final;
-    waiting.textContent = automatic ? `Время запоминания: ${round.seconds} сек.` : '';
-    waiting.classList.toggle('is-hidden', !automatic);
+    const showQuestion = grid.dataset.mode === 'appear' || task.missingMode !== undefined || round.mode !== undefined;
+    const question = showQuestion && value === 'recall' ? missingModes[grid.dataset.mode] : '';
+    waiting.textContent = automatic ? `Время запоминания: ${round.seconds} сек.` : question;
+    waiting.classList.toggle('is-hidden', !waiting.textContent);
   }
 
   function conceal() {
@@ -89,10 +93,17 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
     const round = rounds[index];
     const indices = round.images.map((_, position) => position);
     const positions = round.shuffle ? shuffle(indices, Math.random) : indices;
-    const disappearing = new Set(round.selection === 'random' ? shuffle(indices, Math.random).slice(0, round.count)
+    const mode = missingRoundMode(task, round);
+    const appear = mode === 'appear' || (mode === 'mixed' && Math.random() < .5);
+    grid.dataset.mode = appear ? 'appear' : 'disappear';
+    const legacyDefault = 'Назови картинки и запомни их. Что исчезло?';
+    const instruction = appear && task.text === legacyDefault ? 'Назови картинки и запомни их.' : task.text;
+    prompt.textContent = round.instruction?.trim() ? round.instruction : instruction;
+    prompt.hidden = !prompt.textContent.trim();
+    const changing = new Set(round.selection === 'random' ? shuffle(indices, Math.random).slice(0, round.count)
       : indices.filter(position => round.images[position].disappear));
     counter.textContent = `Раунд ${index + 1} из ${rounds.length}`;
-    grid.classList.toggle('show-holes', round.holes);
+    grid.classList.toggle('show-holes', !appear && round.holes);
     grid.style.setProperty('--missing-total', positions.length);
     const autoColumns = { 3: 3, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 3 };
     grid.style.setProperty('--missing-auto-columns', autoColumns[positions.length] ?? Math.ceil(Math.sqrt(positions.length * 1.6)));
@@ -103,7 +114,7 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady) {
       slot.type = 'button';
       slot.className = 'missing-slot';
       slot.style.setProperty('--missing-index', displayIndex);
-      slot.classList.toggle('will-disappear', disappearing.has(position));
+      slot.classList.toggle(appear ? 'will-appear' : 'will-disappear', changing.has(position));
       slot.addEventListener('click', restore);
       const image = document.createElement('img');
       if (!imageUrls.has(media.image)) imageUrls.set(media.image, mediaUrl(media.image));
