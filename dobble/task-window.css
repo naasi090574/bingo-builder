@@ -1,0 +1,65 @@
+#task.dobble-task {
+  --task-frame: var(--dobble-border-width, 2px);
+  --text: #f6f8ff;
+  --mint: #aee8cd;
+  --label-task-font: var(--dobble-font);
+  --label-task-size: min(var(--dobble-text-size, 24px), 10dvh);
+  --label-task-color: var(--dobble-text-color);
+  box-sizing: border-box;
+  width: var(--dobble-width, 88%);
+  max-width: calc(100% - 12px);
+  max-height: var(--dobble-height, 94dvh);
+  padding: 0;
+  overflow: hidden;
+  border: var(--task-frame) solid var(--dobble-border, #7755ac);
+  border-radius: var(--dobble-radius, 16px);
+  background: var(--dobble-fill, white) center/cover no-repeat;
+  color: var(--dobble-text-color, #241b39);
+  font-family: var(--dobble-font, system-ui);
+}
+#task.dobble-task::backdrop { background: rgb(16 8 34 / var(--dobble-dim, 60%)); }
+#task.dobble-task .task-sheet {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .55rem;
+  max-height: calc(var(--dobble-height, 94dvh) - 2 * var(--task-frame));
+  overflow: auto;
+  padding: clamp(6px, 2dvh, 1.25rem);
+}
+#task.dobble-task .task-body { width: 100%; min-height: 0; overflow: auto; display: grid; gap: .55rem; }
+#task.dobble-task .task-text, #task.dobble-task .task-symbol-name {
+  margin: 0;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--dobble-font);
+  font-size: var(--label-task-size);
+  letter-spacing: var(--dobble-spacing, 0px);
+  color: var(--label-task-color);
+}
+#task.dobble-task .task-text:empty { display:none; }
+#task.dobble-task .task-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr));
+  gap: .35rem;
+  place-items: center;
+}
+#task.dobble-task .task-images img {
+  width: var(--dobble-image, 85%);
+  height: calc(38dvh * var(--dobble-image-scale, .85));
+  max-height: 45dvh;
+  object-fit: contain;
+}
+#task.dobble-task .task-symbol-name { grid-column: 1/-1; }
+#task.dobble-task .task-action {
+  flex-shrink: 0;
+  color: var(--dobble-button-text, white);
+  background: var(--dobble-button, #5331a5);
+  border-radius: var(--dobble-button-radius, 8px);
+}
+#task.dobble-task audio { max-width: 100%; min-height: 2.4rem; }
+#task.dobble-task .task-body:has(.choice-layout.is-drag) { display: flex; flex-direction: column; }
+
+#task.dobble-task #task-choice img { scale: var(--dobble-image-scale, 1); }

@@ -669,7 +669,7 @@ if (publishedGameId !== null) {
 }
 
 async function startLocalGame() {
-  try { await Promise.all(Object.keys(interactiveTasks).map(loadTaskComponent)); } catch (error) {
+  try { await Promise.all(Object.keys(interactiveTasks).map(type => loadTaskComponent(type))); } catch (error) {
     status.textContent = error.message;
     return;
   }

@@ -167,13 +167,14 @@ export class DobbleGame {
     this.state = 'playing';
     this.deadline = mode === 'timed' ? now() + this.duration : Infinity;
     this.holds = new Set();
+    this.pauses = new Set();
   }
 
   get player() { return this.mode === 'competition' ? (this.roundNumber - 1) % 2 : 0; }
   get pair() { return [this.current.main, this.current.extras[this.opponent]]; }
   get match() { return commonSymbols(...this.pair)[0]; }
-  get remaining() { return Math.max(0, this.deadline - this.now()); }
-  get canAdvance() { return this.state === 'answered' && !this.holds.size; }
+  get remaining() { return Math.max(0, this.deadline - (this.pausedAt ?? this.now())); }
+  get canAdvance() { return this.state === 'answered' && !this.holds.size && !this.pauses.size; }
   get result() {
     if (this.state !== 'finished') return null;
     const [first, second] = this.scores;
@@ -184,6 +185,17 @@ export class DobbleGame {
     const hold = Symbol();
     this.holds.add(hold);
     return () => this.holds.delete(hold);
+  }
+
+  pause() {
+    const pause = Symbol();
+    if (!this.pauses.size) this.pausedAt = this.now();
+    this.pauses.add(pause);
+    return () => {
+      if (!this.pauses.delete(pause) || this.pauses.size) return;
+      this.deadline += this.now() - this.pausedAt;
+      this.pausedAt = undefined;
+    };
   }
 
   tick() {
@@ -198,7 +210,7 @@ export class DobbleGame {
   }
 
   select(side, id) {
-    if (this.tick() !== 'playing' || this.answer === 'oral' || !this.pair[side]?.includes(id)) return { kind: 'ignored' };
+    if (this.pauses.size || this.tick() !== 'playing' || this.answer === 'oral' || !this.pair[side]?.includes(id)) return { kind: 'ignored' };
     if (this.answer === 'both' && (!this.selection || this.selection.side === side)) {
       if (this.selection?.side === side && this.selection.id === id) {
         this.selection = null;
@@ -216,7 +228,7 @@ export class DobbleGame {
   }
 
   confirmOral() {
-    if (this.tick() !== 'playing' || this.answer !== 'oral') return { kind: 'ignored' };
+    if (this.pauses.size || this.tick() !== 'playing' || this.answer !== 'oral') return { kind: 'ignored' };
     return this.#correct();
   }
 
@@ -227,7 +239,7 @@ export class DobbleGame {
   }
 
   pass() {
-    if (this.mode !== 'competition' || this.tick() !== 'playing') return false;
+    if (this.pauses.size || this.mode !== 'competition' || this.tick() !== 'playing') return false;
     this.selection = null;
     this.state = 'answered';
     return true;

@@ -173,3 +173,7 @@ body:has(#task-editor[open] #individual-task-appearance[open]) .preview-stage {
 #double-draft, #double-items, #double-manual, #double-rounds, #double-draft fieldset { display: grid; gap: .55rem; min-width: 0; }
 #double-draft fieldset { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: .55rem; }
 #double-draft .image-picker { position: relative; }
+
+html[data-task-author="dobble"] body > :not(#task-editor) { visibility: hidden; }
+html[data-task-author="dobble"] #task-editor #individual-task-appearance { display: none; }
+html[data-task-author="dobble"] #task-editor { max-height: 94vh; }

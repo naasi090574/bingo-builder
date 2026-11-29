@@ -159,7 +159,7 @@ function renderChoiceDraft() {
     correct.type = 'checkbox';
     correct.checked = option.correct;
     correct.addEventListener('change', () => { option.correct = correct.checked; });
-    correctLabel.append(correct, odd ? 'Лишний элемент' : 'Правильный ответ');
+    correctLabel.append(correct, odd ? (dobbleTaskAuthor ? 'Подходящий элемент' : 'Лишний элемент') : 'Правильный ответ');
 
     const actions = document.createElement('div');
     actions.className = 'library-actions';
@@ -196,7 +196,7 @@ function validateChoiceDraft() {
     choiceRoundIndex = index;
     renderChoiceDraft();
     const message = missingContent ? 'Добавьте текст или картинку для каждого варианта.'
-      : (odd ? 'Отметьте хотя бы один лишний элемент.' : 'Отметьте хотя бы один правильный вариант.');
+      : (odd ? (dobbleTaskAuthor ? 'Отметьте хотя бы один подходящий элемент.' : 'Отметьте хотя бы один лишний элемент.') : 'Отметьте хотя бы один правильный вариант.');
     taskEditorStatus.textContent = rounds.length > 1 || odd ? `Раунд ${index + 1}. ${message}` : message;
     return false;
   }

@@ -25,11 +25,11 @@ function loadGameResource(resources, name, element, before) {
   return resources.get(name);
 }
 
-function loadTaskStyle(component) {
+function loadTaskStyle(component, base) {
   if (loadedTaskStyles.has(component)) return loadedTaskStyles.get(component);
   const css = document.createElement('link');
   css.rel = 'stylesheet';
-  css.href = component + '-game.css';
+  css.href = base + component + '-game.css';
   css.dataset.taskComponent = component;
   const position = taskComponentOrder.indexOf(component);
   const nextStyle = [...document.querySelectorAll('[data-task-component]')].find(link =>
@@ -37,14 +37,14 @@ function loadTaskStyle(component) {
   return loadGameResource(loadedTaskStyles, component, css, nextStyle ?? document.querySelector('#component-styles'));
 }
 
-function loadTaskComponent(type) {
+function loadTaskComponent(type, base = '') {
   if (!Object.hasOwn(taskComponentFiles, type)) return Promise.resolve();
   const component = taskComponentFiles[type];
   const script = document.createElement('script');
-  script.src = component + '-game.js';
-  const dependencies = type === 'memory' ? [loadTaskComponent('sequence')] : [];
+  script.src = base + component + '-game.js';
+  const dependencies = type === 'memory' ? [loadTaskComponent('sequence', base)] : [];
   return Promise.all([
-    ...dependencies, loadTaskStyle('choice'), loadTaskStyle(component),
+    ...dependencies, loadTaskStyle('choice', base), loadTaskStyle(component, base),
     loadGameResource(loadedTaskScripts, component, script),
   ]);
 }

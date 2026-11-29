@@ -73,7 +73,7 @@ function updateProjectMediaWeight(data) {
 }
 
 function projectChanged() {
-  if (!projectsReady) return;
+  if (dobbleTaskAuthor || !projectsReady) return;
   projectDirty = true;
   if (autosaveQueued) return;
   autosaveQueued = true;
@@ -352,7 +352,7 @@ window.addEventListener('beforeunload', event => {
   }
 });
 
-const projectsLoaded = Promise.all([cardQueue, taskQueue, tokenRead, soundRead, readProjectDraft()])
+const projectsLoaded = dobbleTaskAuthor ? Promise.resolve() : Promise.all([cardQueue, taskQueue, tokenRead, soundRead, readProjectDraft()])
   .then(async ([, , , , draft]) => {
     if (draft) {
       // Card and task edits commit to their stores before marking the draft dirty.

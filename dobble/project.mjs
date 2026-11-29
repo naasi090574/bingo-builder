@@ -1,3 +1,17 @@
+export const taskWindowDefaults = {
+  color: '#ffffff', opacity: 100, width: 88, height: 94, dim: 60, border: '#7755ac', borderWidth: 2, radius: 16,
+  font: 'system', textSize: 24, textColor: '#241b39', spacing: 0, buttonColor: '#5331a5',
+  buttonText: '#ffffff', buttonRadius: 8, imageSize: 85,
+};
+
+export const taskSettingsDefaults = { mode: 'off', frequency: 'each', every: 3, chance: 50, order: 'sequential' };
+
+export function taskMediaIds(value) {
+  if (!value || typeof value !== 'object' || ArrayBuffer.isView(value) || value instanceof Blob) return [];
+  if (typeof value.$dobbleMedia === 'string') return [value.$dobbleMedia];
+  return Object.values(value).flatMap(taskMediaIds);
+}
+
 export const defaultCopy = {
   find: 'Найдите общий символ.', correct: 'Верно!', wrong: 'Попробуйте ещё раз.',
   turn: 'Ходит {name}', next: 'Далее', finish: 'Завершить', confirm: 'Подтвердить ответ',
@@ -34,7 +48,7 @@ export const initialSounds = { click: 'tap', correct: 'bell', wrong: 'low', win:
 
 export function createProject() {
   return { version: 1, settings: { ...defaults }, text: { ...defaultCopy },
-    symbols: [], files: {}, sounds: Object.fromEntries(Object.entries(initialSounds)
+    symbols: [], files: {}, tasks: [], taskSettings: { ...taskSettingsDefaults }, taskWindow: { ...taskWindowDefaults }, sounds: Object.fromEntries(Object.entries(initialSounds)
       .map(([event, choice]) => [event, { choice, volume: 100 }])), media: {}, shuffle: 0 };
 }
 
@@ -47,6 +61,7 @@ export function activeFileIds(project) {
     ...Object.values(project.files),
     ...project.symbols.map(symbol => symbol.file),
     ...Object.values(project.sounds).map(sound => sound.file),
+    ...taskMediaIds(project.tasks),
   ].filter(Boolean));
 }
 

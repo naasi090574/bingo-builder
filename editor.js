@@ -1,5 +1,8 @@
 'use strict';
 
+const dobbleTaskAuthor = window.parent !== window && new URLSearchParams(location.search).has('dobble-task-author');
+if (dobbleTaskAuthor) document.documentElement.dataset.taskAuthor = 'dobble';
+
 const sections = {
   settings: {
     description: 'Изменения сразу применяются в предпросмотре и начинают новую партию.',
@@ -38,6 +41,7 @@ const tasksSection = document.querySelector('#task-library');
 const launch = document.querySelector('.launch');
 const stage = document.querySelector('.preview-stage');
 const frame = stage.querySelector('iframe');
+if (!dobbleTaskAuthor) frame.src = frame.dataset.gameSrc;
 let previewTimer;
 
 function showSection() {

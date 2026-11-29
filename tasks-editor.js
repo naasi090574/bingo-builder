@@ -663,6 +663,10 @@ taskEditor.addEventListener('close', () => {
   if (!taskEditor.open) {
     clearTaskThumbs();
     clearTaskOptionThumbs();
+    if (dobbleTaskAuthor) {
+      window.parent.postMessage({ type: 'dobble:author-closed' }, location.origin);
+      return;
+    }
     const saved = taskList.find(task => task.id === taskDraft.id);
     if (saved && ['reveal', 'count'].includes(saved.type)) sendRoundTaskPreview(saved, false);
     else if (saved) previewTaskAppearance(saved);
@@ -750,6 +754,11 @@ taskForm.addEventListener('submit', event => {
   if (taskDraft.type === 'count' && !validateCountDraft()) return;
   if (taskDraft.type === 'double' && !validateDoubleDraft()) return;
   const task = taskDraft;
+  if (dobbleTaskAuthor) {
+    window.parent.postMessage({ type: 'dobble:author-result', task }, location.origin);
+    taskEditor.close();
+    return;
+  }
   runTaskDraftAction(async () => {
     try {
       await saveTaskList(tasks => {
@@ -764,3 +773,15 @@ taskForm.addEventListener('submit', event => {
     taskEditor.close();
   });
 });
+
+if (dobbleTaskAuthor) {
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== parent ||
+        event.data?.type !== 'dobble:author-open') return;
+    const { task, taskType } = event.data;
+    if (taskType === 'oral' || Object.hasOwn(interactiveTaskTitles, taskType)) openTaskEditor(task, taskType);
+  });
+  window.addEventListener('load', () => {
+    parent.postMessage({ type: 'dobble:author-ready' }, location.origin);
+  });
+}

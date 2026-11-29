@@ -1,6 +1,6 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
 import { arrangeSlots, fitRotated } from './layout.mjs';
-import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols } from './project.mjs';
+import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults } from './project.mjs';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -285,6 +285,73 @@ function refreshCards() {
   }
 }
 
+let taskRuntime;
+let taskWindow;
+let taskPolicy;
+let taskOwner;
+
+function hasTasks() {
+  return Boolean(project?.taskSettings?.mode && project.taskSettings.mode !== 'off' &&
+    project.tasks?.some(task => task.enabled));
+}
+
+async function getTaskRuntime() {
+  taskRuntime ??= Promise.all([import('./task-policy.mjs'), import('./task-window.mjs')]).catch(error => {
+    taskRuntime = undefined;
+    throw error;
+  });
+  return taskRuntime;
+}
+
+async function getTaskWindow() {
+  const [, runtime] = await getTaskRuntime();
+  taskWindow ??= runtime.createTaskWindow({
+    asset: id => gameAssets.get(id, sourceFiles), media: () => sourceFiles,
+    appearance: () => ({ ...project?.taskWindow, backdrop: project?.files.taskBackdrop }), uiFont: () => fontFamily('ui'),
+    onAnswer: correct => sound(correct ? 'correct' : 'wrong'),
+  });
+  return taskWindow;
+}
+
+function warmTask() {
+  if (!hasTasks()) return;
+  const entries = project.tasks.filter(task => task.enabled && task.kind === 'independent' && task.content);
+  if (!entries.length) return;
+  const upcoming = entries[(game.roundNumber - 1) % entries.length];
+  getTaskWindow().then(window => window.warm(upcoming)).catch(() => {});
+}
+
+async function openTaskFor(trigger, symbol, explicit) {
+  if (!game || game.tick() === 'finished' || taskOwner) return;
+  if (!explicit && (!hasTasks() || project.taskSettings.mode !== trigger)) return;
+  const current = game;
+  const resume = current.pause();
+  taskOwner = current;
+  clearTimeout(autoTimer);
+  let message;
+  try {
+    const [runtime] = await getTaskRuntime();
+    if (game !== current) return;
+    taskPolicy ??= runtime.createTaskPolicy();
+    const chosen = explicit ?? taskPolicy.choose({ ...taskSettingsDefaults, ...project.taskSettings }, project.tasks, trigger, symbol);
+    if (!chosen) {
+      if (trigger === 'teacher') message = 'Нет подходящего задания. Для речевого задания сначала найдите символ.';
+      return;
+    }
+    const window = await getTaskWindow();
+    if (game === current) await window.open(chosen, symbol, Boolean(explicit));
+  } catch {
+    message = 'Не удалось загрузить задание.';
+  } finally {
+    resume();
+    if (taskOwner === current) taskOwner = undefined;
+    if (game === current) {
+      scheduleAdvance();
+      if (message) feedback.textContent = message;
+    }
+  }
+}
+
 function renderStatus() {
   const finished = game.state === 'finished';
   const active = game.state === 'playing';
@@ -298,6 +365,9 @@ function renderStatus() {
   $('#timer').hidden = game.mode !== 'timed' || options.hideTimer;
   $('#confirm').hidden = !active || game.answer !== 'oral';
   $('#pass').hidden = !active || !competition || options.hidePass;
+  const teacher = $('#teacher-task');
+  teacher.hidden = finished || !hasTasks() || project.taskSettings.mode !== 'teacher';
+  teacher.disabled = Boolean(taskOwner);
   next.hidden = game.state !== 'answered';
   next.disabled = !game.canAdvance;
   next.textContent = roundNumber === total && opponent + 1 === game.current.extras.length ? copy('finish') : copy('next');
@@ -347,6 +417,7 @@ function handle(result) {
     }
   } else if (result.kind === 'correct') {
     matched.set(game.opponent, result.id);
+    openTaskFor('match', symbols.get(result.id));
     feedback.textContent = copy('correct');
     sound('correct');
     renderStatus();
@@ -403,7 +474,7 @@ function enterRound() {
   matched = new Map();
   renderTable();
   renderStatus();
-  idleId = defer(prefetch);
+  idleId = defer(() => { prefetch(); warmTask(); });
 }
 
 function updateTimer() {
@@ -479,6 +550,10 @@ $('#pass').addEventListener('click', () => {
     scheduleAdvance();
   }
 });
+$('#teacher-task').addEventListener('click', () => {
+  const id = [...matched.values()].at(-1);
+  openTaskFor('teacher', symbols.get(id));
+});
 $('#restart').addEventListener('click', () => project ? applyProject(project, true) : start());
 $('#mute').addEventListener('click', () => {
   sessionMuted = !sessionMuted;
@@ -517,7 +592,11 @@ function applyProject(snapshot, replay = false) {
   const cover = gameAssets.get(snapshot.files.cover, sourceFiles);
   $('#project-cover').hidden = !cover;
   if (cover && $('#project-cover').getAttribute('src') !== cover) $('#project-cover').src = cover;
+  taskWindow?.refreshStyle();
   if (replay || key !== projectContentKey) {
+    taskWindow?.close();
+    taskOwner = undefined;
+    taskPolicy = undefined;
     clearTimeout(autoTimer);
     cancelAnimationFrame(frameId);
     projectContentKey = key;
@@ -543,6 +622,14 @@ if (editorPreview) {
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== parent) return;
     if (event.data?.type === 'dobble:ping') return announce();
+    if (event.data?.type === 'dobble:preview-task' && game) {
+      const entry = event.data.task;
+      const symbol = entry.kind === 'speech'
+        ? [...symbols.values()].find(item => entry.scope !== 'selected' || entry.symbolIds.includes(item.id))
+        : null;
+      openTaskFor('preview', symbol, entry);
+      return;
+    }
     if (event.data?.type !== 'dobble:preview') return;
     const snapshot = event.data.project;
     const ids = activeFileIds(snapshot);

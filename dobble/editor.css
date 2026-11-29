@@ -49,3 +49,11 @@ iframe { border:0; display:block; width:100%; aspect-ratio:16/9; border-radius:8
 .panel fieldset { display:grid; gap:.45rem; min-width:0; margin:0; padding:.65rem; border:1px solid var(--line); border-radius:8px; }
 .panel legend { font-weight:700; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+.dobble-task-list { display:grid; gap:.6rem; margin:0; padding:0; list-style:none; }
+.dobble-task-list > li { display:grid; gap:.45rem; border:1px solid var(--line); border-radius:8px; padding:.6rem; }
+.dobble-task-list label:has(input[type="checkbox"]) { display:flex; align-items:center; gap:.35rem; }
+.dobble-author { width:min(100% - 1rem,50rem); max-width:none; height:94dvh; padding:.4rem; border:1px solid var(--line); border-radius:10px; }
+.dobble-author[open] { display:grid; grid-template-rows:auto minmax(0,1fr); }
+.dobble-author > button { justify-self:end; }
+.dobble-author iframe { aspect-ratio:auto; height:100%; }

@@ -1,6 +1,7 @@
 import { minimumSymbols, symbolKinds } from './engine.mjs';
 import { createProject, defaults, defaultCopy, activeFileIds, compactProject, readProject, saveProject,
   soundEvents, soundChoices, initialSounds, usableSymbols } from './project.mjs';
+import { initTasksEditor } from './tasks-editor.mjs';
 import { sections } from './editor-fields.mjs';
 import { optimizeImage, createMediaUrls, createSoundPlayer } from './media.mjs';
 
@@ -18,6 +19,7 @@ const labels = {
   tie: 'Ничья', complete: 'Конец игры', skipped: 'Ход пропущен',
 };
 const project = createProject();
+let taskEditor;
 const controls = new Map();
 const sentFiles = new Set();
 let previewUpdate;
@@ -223,12 +225,16 @@ function symbolRow(symbol) {
   row.append(button('Удалить', () => {
     project.symbols = project.symbols.filter(item => item !== symbol);
     row.remove();
+    taskEditor?.render();
     changed();
   }, 'Удалить символ'));
   return row;
 }
 
-function renderSymbols() { list.replaceChildren(...project.symbols.map(symbolRow)); }
+function renderSymbols() {
+  list.replaceChildren(...project.symbols.map(symbolRow));
+  taskEditor?.render();
+}
 
 const material = panel('Игровой материал', true);
 const upload = element('label', { textContent: 'Добавить изображения' });
@@ -324,6 +330,15 @@ for (const [event, labelText] of Object.entries(soundEvents)) {
   controls.set('sound:' + event, { refresh });
 }
 
+taskEditor = initTasksEditor({
+  project, panel, make: element, button, options, fileInput, addFile, changed, report,
+  preview(task) {
+    if (!previewReady) return;
+    updatePreview();
+    requestAnimationFrame(() => frame.contentWindow.postMessage({ type: 'dobble:preview-task', task }, location.origin));
+  },
+});
+
 $('#save').addEventListener('click', async () => {
   try { await saveProject('draft', project); report('Настройки сохранены в этом браузере.'); }
   catch { report('Не удалось сохранить игру. Проверьте свободное место в браузере.', true); }
@@ -358,4 +373,5 @@ try {
 } catch { report('Не удалось восстановить сохранённые настройки.', true); }
 for (const { refresh } of controls.values()) refresh();
 renderSymbols();
+taskEditor.restore();
 changed();
