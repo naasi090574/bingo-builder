@@ -140,7 +140,7 @@ function restoreProject(draft) {
 }
 
 function makeProject(data, id = `project-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`) {
-  return { id, modified: Date.now(), data };
+  return { id, gameType: bingoProjectType, modified: Date.now(), data };
 }
 
 async function openProjectDraft(draft, imported) {

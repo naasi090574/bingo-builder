@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Бинго — редактор игры</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="cards-editor.css">
+  <link rel="stylesheet" href="tasks-editor.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="sounds-editor.css">
+  <link rel="stylesheet" href="projects-editor.css">
+  <script defer src="content.js"></script>
+  <script defer src="cards.js"></script>
+  <script defer src="tokens.js"></script>
+  <script defer src="sounds.js"></script>
+  <script defer src="tasks.js"></script>
+  <script defer src="task-appearance.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="appearance.js"></script>
+  <script defer src="project-validation.js"></script>
+  <script defer src="projects.js"></script>
+  <script defer src="publication-config.js"></script>
+  <script defer src="publication-client.js"></script>
+  <script defer src="editor.js"></script>
+  <script defer src="appearance-editor.js"></script>
+  <script defer src="avatar-editor.js"></script>
+  <script defer src="cards-editor.js"></script>
+  <script defer src="tasks-editor.js"></script>
+  <script defer src="choice-editor.js"></script>
+  <script defer src="sorting-editor.js"></script>
+  <script defer src="pairs-editor.js"></script>
+  <script defer src="sequence-editor.js"></script>
+  <script defer src="memory-editor.js"></script>
+  <script defer src="magic-editor.js"></script>
+  <script defer src="reveal-editor.js"></script>
+  <script defer src="count-editor.js"></script>
+  <script defer src="double-editor.js"></script>
+  <script defer src="tokens-editor.js"></script>
+  <script defer src="sounds-editor.js"></script>
+  <script defer src="projects-editor.js"></script>
+  <script defer src="publication-editor.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand platform-home-link" href="./" aria-label="На главную платформы">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span><strong>Бинго</strong><span class="brand-label">← Все конструкторы</span></span>
+      </a>
+      <a class="launch" href="game.html" target="_blank" rel="noopener" aria-describedby="preview-note"><span class="play" aria-hidden="true"></span>Предпросмотр игры</a>
+    </div>
+  </header>
+
+  <div id="project-toolbar" class="project-toolbar" aria-label="Управление проектом">
+    <button id="new-project" class="secondary" type="button">Новый проект</button>
+    <button id="save-project" class="secondary" type="button">Сохранить проект</button>
+    <button id="open-project" class="secondary" type="button">Открыть проект</button>
+    <button id="save-project-as" class="secondary" type="button">Сохранить как</button>
+    <p id="project-status" role="status"></p>
+    <p id="project-media-weight" class="task-field-help" hidden></p>
+  </div>
+
+  <main class="workspace">
+    <nav class="sidebar" aria-label="Разделы редактора">
+      <h2 class="sidebar-heading">Разделы</h2>
+      <ul>
+        <li><a href="#settings" aria-current="location"><span aria-hidden="true">⚙</span>Настройки игры</a></li>
+        <li><a href="#appearance"><span aria-hidden="true">◐</span>Оформление игры</a></li>
+        <li><a href="#cards"><span aria-hidden="true">▤</span>Игровые карточки</a></li>
+        <li><a href="#tasks"><span aria-hidden="true">?</span>Задания и вопросы</a></li>
+        <li><a href="#tokens"><span aria-hidden="true">●</span>Игровые фишки</a></li>
+        <li><a href="#sound"><span aria-hidden="true">♫</span>Звуковое сопровождение</a></li>
+        <li><a href="#projects"><span aria-hidden="true">▣</span>Мои игры</a></li>
+        <li><a href="#genially"><span aria-hidden="true">⌘</span>Встраивание в Genially</a></li>
+      </ul>
+    </nav>
+
+    <section class="editor" aria-labelledby="editor-title">
+      <h1 id="editor-title" aria-live="polite">Настройки игры</h1>
+      <p id="section-description" class="description">Изменения сразу применяются в предпросмотре и начинают новую партию.</p>
+      <form id="game-settings" class="settings-form">
+        <label>Название проекта
+          <input name="title" maxlength="60" value="Бинго">
+        </label>
+        <label>Название на игровом поле
+          <input name="boardTitle" maxlength="60" value="Бинго">
+        </label>
+        <label class="game-title-switch">
+          <input name="showBoardTitle" type="checkbox" checked> Показывать название на игровом поле
+        </label>
+        <label>Имя первого игрока
+          <input name="player1" maxlength="32" value="Игрок 1">
+        </label>
+        <div class="avatar-editor-row" data-player-avatar="0">
+          <img alt="" hidden>
+          <div class="library-actions">
+            <label class="secondary image-picker"><span>Загрузить героя</span>
+              <input type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" aria-label="Изображение героя первого игрока">
+            </label>
+            <button type="button" class="library-button" hidden>Удалить</button>
+          </div>
+          <p role="status"></p>
+        </div>
+        <label>Имя второго игрока
+          <input name="player2" maxlength="32" value="Игрок 2">
+        </label>
+        <div class="avatar-editor-row" data-player-avatar="1">
+          <img alt="" hidden>
+          <div class="library-actions">
+            <label class="secondary image-picker"><span>Загрузить героя</span>
+              <input type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" aria-label="Изображение героя второго игрока">
+            </label>
+            <button type="button" class="library-button" hidden>Удалить</button>
+          </div>
+          <p role="status"></p>
+        </div>
+        <label class="avatar-size-setting">
+          <span>Размер аватарок</span>
+          <output id="avatar-size-quick-value" for="avatar-size-quick">56 пкс</output>
+          <input id="avatar-size-quick" type="range" min="20" max="180" value="56">
+        </label>
+        <label>Размер игрового поля
+          <select name="size">
+            <option value="2">2 × 2</option>
+            <option value="3">3 × 3</option>
+            <option value="4" selected>4 × 4</option>
+            <option value="5">5 × 5</option>
+          </select>
+        </label>
+        <label>Порядок заданий
+          <select name="order">
+            <option value="random">Случайный</option>
+            <option value="sequential">Последовательный</option>
+          </select>
+        </label>
+        <label>Условие победы
+          <select name="victory">
+            <option value="horizontal">Горизонталь</option>
+            <option value="vertical">Вертикаль</option>
+            <option value="diagonal">Диагональ</option>
+            <option value="line" selected>Линия в любом направлении</option>
+            <option value="full">Всё поле</option>
+          </select>
+        </label>
+        <label>Если выпавшей картинки нет на поле
+          <select name="missedDraw">
+            <option value="retry">Вытягивать до совпадения</option>
+            <option value="pass">Передать ход другому игроку</option>
+          </select>
+        </label>
+      </form>
+      <form id="appearance-settings" class="settings-form appearance-form" hidden>
+        <details class="appearance-group" open>
+          <summary>Фон игры</summary>
+          <div class="appearance-fields">
+            <label>Вид фона
+              <select name="backgroundMode">
+                <option value="default">Исходный</option>
+                <option value="color">Однотонный</option>
+                <option value="image">Изображение</option>
+                <option value="transparent">Прозрачный</option>
+              </select>
+            </label>
+            <label class="color-setting">Цвет фона<input type="color" name="backgroundColor"></label>
+            <div id="background-image-controls" hidden>
+              <label class="secondary image-picker">
+                Выбрать изображение
+                <input id="background-image" type="file" accept="image/*" aria-describedby="background-status">
+              </label>
+              <button id="remove-background" class="secondary" type="button" disabled>Удалить изображение</button>
+              <p id="background-status" role="status"></p>
+            </div>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Игровые поля</summary>
+          <div class="appearance-fields">
+            <label class="color-setting">Цвет поля<input type="color" name="boardColor"></label>
+            <label class="range-setting"><span>Непрозрачность поля</span><output for="boardOpacity"></output>
+              <input id="boardOpacity" name="boardOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Затемнение поля в ожидании хода</span><output for="boardDim"></output>
+              <input id="boardDim" name="boardDim" type="range" min="0" max="80" step="5" data-unit="%">
+            </label>
+            <label class="color-setting">Цвет рамки<input type="color" name="boardBorder"></label>
+            <label class="range-setting"><span>Толщина рамки</span><output for="boardBorderWidth"></output>
+              <input id="boardBorderWidth" name="boardBorderWidth" type="range" min="0" max="10" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Непрозрачность рамки</span><output for="boardBorderOpacity"></output>
+              <input id="boardBorderOpacity" name="boardBorderOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер поля</span><output for="boardSize"></output>
+              <input id="boardSize" name="boardSize" type="range" min="65" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Скругление поля</span><output for="boardRadius"></output>
+              <input id="boardRadius" name="boardRadius" type="range" min="0" max="40" data-unit=" пкс">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Игровые ячейки</summary>
+          <div class="appearance-fields">
+            <label class="color-setting">Цвет ячейки<input type="color" name="cellColor"></label>
+            <label class="range-setting"><span>Непрозрачность ячейки</span><output for="cellOpacity"></output>
+              <input id="cellOpacity" name="cellOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="color-setting">Цвет рамки<input type="color" name="cellBorder"></label>
+            <label class="range-setting"><span>Толщина рамки</span><output for="cellBorderWidth"></output>
+              <input id="cellBorderWidth" name="cellBorderWidth" type="range" min="0" max="10" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Непрозрачность рамки</span><output for="cellBorderOpacity"></output>
+              <input id="cellBorderOpacity" name="cellBorderOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер изображения</span><output for="imageSize"></output>
+              <input id="imageSize" name="imageSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Скругление ячейки</span><output for="cellRadius"></output>
+              <input id="cellRadius" name="cellRadius" type="range" min="0" max="40" data-unit=" пкс">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group" id="typography-settings">
+          <summary>Надписи</summary>
+        </details>
+        <details class="appearance-group" id="turn-settings">
+          <summary>Индикаторы хода</summary>
+        </details>
+        <details class="appearance-group">
+          <summary>Аватарки игроков</summary>
+          <div class="appearance-fields">
+            <label class="color-setting">Цвет рамки<input name="avatarBorder" type="color"></label>
+            <label class="color-setting">Цвет фона<input name="avatarBackground" type="color"></label>
+            <label class="range-setting"><span>Размер аватарок</span><output for="avatarSize"></output>
+              <input id="avatarSize" name="avatarSize" type="range" min="20" max="180" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Толщина рамки</span><output for="avatarBorderWidth"></output>
+              <input id="avatarBorderWidth" name="avatarBorderWidth" type="range" min="0" max="8" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Непрозрачность фона</span><output for="avatarOpacity"></output>
+              <input id="avatarOpacity" name="avatarOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Масштаб изображения</span><output for="avatarZoom"></output>
+              <input id="avatarZoom" name="avatarZoom" type="range" min="50" max="160" data-unit="%">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Выпавшая карточка</summary>
+          <div class="appearance-fields">
+            <label class="range-setting"><span>Вертикальное смещение панели</span><output for="drawPanelOffsetY"></output>
+              <input id="drawPanelOffsetY" name="drawPanelOffsetY" type="range" min="-80" max="80" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Горизонтальное смещение панели</span><output for="drawPanelOffsetX"></output>
+              <input id="drawPanelOffsetX" name="drawPanelOffsetX" type="range" min="-24" max="24" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Высота панели</span><output for="drawPanelHeight"></output>
+              <input id="drawPanelHeight" name="drawPanelHeight" type="range" min="60" max="115" data-unit="%">
+            </label>
+            <button id="reset-draw-panel-layout" class="secondary" type="button">Сбросить положение и высоту</button>
+            <label class="color-setting">Цвет фона блока<input type="color" name="drawPanelColor"></label>
+            <label class="range-setting"><span>Непрозрачность блока</span><output for="drawPanelOpacity"></output>
+              <input id="drawPanelOpacity" name="drawPanelOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Скругление блока</span><output for="drawPanelRadius"></output>
+              <input id="drawPanelRadius" name="drawPanelRadius" type="range" min="0" max="40" data-unit=" пкс">
+            </label>
+            <label class="color-setting">Цвет фона области картинки<input type="color" name="drawSlotColor"></label>
+            <label class="range-setting"><span>Непрозрачность фона области</span><output for="drawSlotOpacity"></output>
+              <input id="drawSlotOpacity" name="drawSlotOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="color-setting">Цвет рамки области<input type="color" name="drawSlotBorder"></label>
+            <label class="range-setting"><span>Толщина рамки области</span><output for="drawSlotWidth"></output>
+              <input id="drawSlotWidth" name="drawSlotWidth" type="range" min="0" max="10" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Непрозрачность рамки области</span><output for="drawSlotBorderOpacity"></output>
+              <input id="drawSlotBorderOpacity" name="drawSlotBorderOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Скругление области картинки</span><output for="drawSlotRadius"></output>
+              <input id="drawSlotRadius" name="drawSlotRadius" type="range" min="0" max="40" data-unit=" пкс">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Кнопки</summary>
+          <div class="appearance-fields">
+            <label class="color-setting">Цвет фона кнопок<input type="color" name="buttonColor"></label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Активный игрок</summary>
+          <div class="appearance-fields">
+            <label class="color-setting">Цвет рамки<input type="color" name="activeColor"></label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Открой картинку</summary>
+          <div class="appearance-fields">
+            <label class="color-setting">Цвет закрытой карточки<input type="color" name="revealCoverColor"></label>
+            <label class="color-setting">Цвет вопросительного знака<input type="color" name="revealMarkColor"></label>
+            <label class="range-setting"><span>Размер закрывающей картинки</span><output for="revealCoverSize"></output>
+              <input id="revealCoverSize" name="revealCoverSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер изображения-отгадки</span><output for="revealAnswerSize"></output>
+              <input id="revealAnswerSize" name="revealAnswerSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Собери слово или предложение</summary>
+          <div class="appearance-fields">
+            <label class="range-setting"><span>Размер изображения-образца</span><output for="composeSampleSize"></output>
+              <input id="composeSampleSize" name="composeSampleSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер шрифта элементов</span><output for="composeFontSize"></output>
+              <input id="composeFontSize" name="composeFontSize" type="range" min="50" max="150" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер карточек с элементами</span><output for="composeCardSize"></output>
+              <input id="composeCardSize" name="composeCardSize" type="range" min="50" max="125" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер пустых ячеек</span><output for="composeSlotSize"></output>
+              <input id="composeSlotSize" name="composeSlotSize" type="range" min="50" max="125" data-unit="%">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Что исчезло? Что появилось?</summary>
+          <div class="appearance-fields">
+            <label class="range-setting"><span>Размер изображений</span><output for="missingImageSize"></output>
+              <input id="missingImageSize" name="missingImageSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+            <label>Количество столбцов
+              <select name="missingColumns">
+                <option value="0">Автоматически</option>
+                <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+                <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+              </select>
+            </label>
+            <label>Место исчезнувшей картинки
+              <select name="missingSlotStyle">
+                <option value="transparent">Прозрачное пустое место</option>
+                <option value="outline">Контур без заливки</option>
+                <option value="fill">Полупрозрачная ячейка</option>
+                <option value="question">Знак вопроса</option>
+              </select>
+            </label>
+            <label class="color-setting">Цвет контура<input name="missingOutlineColor" type="color"></label>
+            <label class="range-setting"><span>Толщина контура</span><output for="missingOutlineWidth"></output>
+              <input id="missingOutlineWidth" name="missingOutlineWidth" type="range" min="0" max="10" data-unit=" пкс">
+            </label>
+            <label class="color-setting">Цвет ячейки или знака вопроса<input name="missingSlotColor" type="color"></label>
+            <label class="range-setting"><span>Непрозрачность оформления</span><output for="missingSlotOpacity"></output>
+              <input id="missingSlotOpacity" name="missingSlotOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Найди дубль</summary>
+          <div class="appearance-fields">
+            <label>Форма карточек<select name="doubleShape">
+              <option value="circle">Круг</option><option value="square">Квадрат</option>
+              <option value="rectangle">Прямоугольник</option>
+            </select></label>
+            <label class="color-setting">Цвет карточек<input name="doubleBackground" type="color"></label>
+            <label class="color-setting">Цвет рамки<input name="doubleBorder" type="color"></label>
+            <label class="range-setting"><span>Размер карточек</span><output for="doubleCardSize"></output>
+              <input id="doubleCardSize" name="doubleCardSize" type="range" min="25" max="115" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер изображений</span><output for="doubleImageSize"></output>
+              <input id="doubleImageSize" name="doubleImageSize" type="range" min="25" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Размер шрифта</span><output for="doubleFontSize"></output>
+              <input id="doubleFontSize" name="doubleFontSize" type="range" min="8" max="44" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Расстояние между карточками</span><output for="doubleGap"></output>
+              <input id="doubleGap" name="doubleGap" type="range" min="0" max="100" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Непрозрачность карточек</span><output for="doubleOpacity"></output>
+              <input id="doubleOpacity" name="doubleOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="range-setting"><span>Толщина рамок</span><output for="doubleBorderWidth"></output>
+              <input id="doubleBorderWidth" name="doubleBorderWidth" type="range" min="0" max="12" data-unit=" пкс">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group" id="task-appearance">
+          <summary>Окно задания</summary>
+          <div class="appearance-fields">
+            <label class="color-setting">Цвет фона окна<input type="color" name="taskBackground"></label>
+            <label class="range-setting"><span>Непрозрачность окна</span><output for="taskOpacity"></output>
+              <input id="taskOpacity" name="taskOpacity" type="range" min="0" max="100" data-unit="%">
+            </label>
+            <label class="color-setting">Цвет рамки<input type="color" name="taskBorder"></label>
+            <label class="range-setting"><span>Толщина рамки</span><output for="taskBorderWidth"></output>
+              <input id="taskBorderWidth" name="taskBorderWidth" type="range" min="0" max="16" data-unit=" пкс">
+            </label>
+            <label class="range-setting"><span>Скругление рамки</span><output for="taskRadius"></output>
+              <input id="taskRadius" name="taskRadius" type="range" min="0" max="48" data-unit=" пкс">
+            </label>
+            <label class="color-setting">Фон кнопки подтверждения<input type="color" name="taskButtonBackground"></label>
+            <label class="range-setting"><span>Затемнение игрового поля</span><output for="taskBackdrop"></output>
+              <input id="taskBackdrop" name="taskBackdrop" type="range" min="0" max="100" data-unit="%">
+            </label>
+          </div>
+        </details>
+        <details class="appearance-group" id="choice-appearance">
+          <summary>Выбор правильного ответа</summary>
+        </details>
+        <details class="appearance-group" id="sorting-appearance">
+          <summary>Сортировка по группам</summary>
+          <details class="appearance-group appearance-subgroup">
+            <summary>Расположение изображений</summary>
+            <div class="appearance-fields">
+              <label class="range-setting"><span>Размер исходных изображений</span><output for="sortingPoolImageSize"></output>
+                <input id="sortingPoolImageSize" name="sortingPoolImageSize" type="range" min="25" max="100" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Размер изображений в группах</span><output for="sortingGroupImageSize"></output>
+                <input id="sortingGroupImageSize" name="sortingGroupImageSize" type="range" min="25" max="100" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Высота областей сортировки</span><output for="sortingGroupHeight"></output>
+                <input id="sortingGroupHeight" name="sortingGroupHeight" type="range" min="35" max="75" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Непрозрачность рамки групп</span><output for="sortingGroupBorderOpacity"></output>
+                <input id="sortingGroupBorderOpacity" name="sortingGroupBorderOpacity" type="range" min="0" max="100" data-unit="%">
+              </label>
+              <label>Столбцы исходных изображений
+                <select name="sortingPoolColumns"><option value="0">Автоматически</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+              </label>
+              <label>Столбцы внутри групп
+                <select name="sortingGroupColumns"><option value="0">Автоматически</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+              </label>
+            </div>
+          </details>
+        </details>
+        <button class="secondary" type="reset">Сбросить оформление</button>
+      </form>
+      <section id="card-library" class="card-library" aria-label="Библиотека карточек" hidden>
+        <div class="library-actions">
+          <label class="secondary image-picker">Загрузить картинки
+            <input id="upload-cards" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple>
+          </label>
+          <button id="add-text-card" class="secondary" type="button">Добавить текст</button>
+        </div>
+        <p id="library-feedback" role="status"></p>
+        <div class="library-heading">
+          <h2>Уникальные карточки <span id="card-count"></span></h2>
+          <button id="clear-cards" class="library-button" type="button">Удалить все</button>
+        </div>
+        <p id="card-shortage" role="status" hidden></p>
+        <ol id="card-items" class="card-items"></ol>
+
+        <details class="appearance-group" open>
+          <summary>Заполнение полей</summary>
+          <div class="appearance-fields settings-form card-placement">
+            <label>Режим
+              <select id="card-mode">
+                <option value="auto">Случайное распределение</option>
+                <option value="manual">Ручное заполнение</option>
+              </select>
+            </label>
+            <div id="manual-cards" hidden>
+              <p>Незаполненные клетки будут выбраны случайно. Выберите клетку, затем карточку.</p>
+              <label>Поле игрока <select id="card-player"></select></label>
+              <div id="manual-grid" class="manual-grid" role="group" aria-label="Клетки поля"></div>
+              <label>Карточка для клетки <span id="manual-cell-number"></span>
+                <select id="manual-card"></select>
+              </label>
+            </div>
+            <button id="shuffle-cards" class="secondary" type="button">Перемешать картинки</button>
+          </div>
+        </details>
+      </section>
+      <section id="task-library" class="task-library" aria-label="Библиотека заданий" hidden>
+        <button id="add-task" class="secondary" type="button">Добавить устное задание</button>
+        <button id="add-choice-task" class="secondary" type="button">Добавить выбор ответа</button>
+        <button id="add-sorting-task" class="secondary" type="button">Добавить сортировку</button>
+        <button id="add-pairs-task" class="secondary" type="button">Добавить «Соедини пары»</button>
+        <button id="add-sequence-task" class="secondary" type="button">Добавить «Восстанови последовательность»</button>
+        <button id="add-odd-task" class="secondary" type="button">Добавить «Найди лишнее»</button>
+        <button id="add-count-task" class="secondary" type="button">Добавить «Посчитай»</button>
+        <button id="add-reveal-task" class="secondary" type="button">Добавить «Открой картинку»</button>
+        <button id="add-magic-task" class="secondary" type="button">Добавить «Волшебное превращение»</button>
+        <button id="add-double-task" class="secondary" type="button">Добавить «Найди дубль»</button>
+        <button id="add-missing-task" class="secondary" type="button">Добавить «Что исчезло? Что появилось?»</button>
+        <button id="add-memory-task" class="secondary" type="button">Добавить «Запомни порядок»</button>
+        <button id="add-compose-task" class="secondary" type="button">Добавить «Собери слово или предложение»</button>
+        <p id="task-library-status" role="status"></p>
+        <h2 id="task-list-heading" class="task-list-heading">Созданные задания: 0</h2>
+        <ol id="task-items" class="task-items" aria-labelledby="task-list-heading" tabindex="0"></ol>
+      </section>
+      <section id="token-settings" class="token-settings" aria-label="Настройки игровых фишек" hidden>
+        <label class="token-checkbox"><input id="shared-tokens" type="checkbox" checked> Одинаковые фишки для обоих игроков</label>
+        <div id="token-players"></div>
+        <p id="token-status" role="status" hidden></p>
+      </section>
+      <section id="sound-settings" aria-label="Настройки звукового сопровождения" hidden>
+        <div class="appearance-fields">
+          <label class="sound-toggle"><input type="checkbox" id="mute-sound"> Отключить все звуки игры</label>
+          <label class="sound-range"><span>Общая громкость</span><output for="master-sound"></output>
+            <input id="master-sound" type="range" min="0" max="100">
+          </label>
+        </div>
+        <div id="sound-events"></div>
+        <button id="reset-sounds" class="secondary" type="button">Восстановить звуки по умолчанию</button>
+        <p id="sound-status" role="status"></p>
+      </section>
+      <section id="project-library" hidden aria-label="Мои игры">
+        <div class="project-file-actions library-actions">
+          <label class="secondary image-picker">Импорт файла проекта
+            <input id="import-project" type="file" accept=".json,application/json">
+          </label>
+          <button id="export-draft" class="secondary" type="button">Скачать текущий проект</button>
+        </div>
+        <div class="project-filter settings-form">
+          <label>Поиск по названию<input id="project-search" type="search"></label>
+          <label>Сортировка<select id="project-sort">
+            <option value="modified">Сначала недавно изменённые</option>
+            <option value="title">По названию</option>
+          </select></label>
+        </div>
+        <div id="saved-projects" class="saved-projects"></div>
+        <p id="project-empty" role="status"></p>
+      </section>
+      <section id="publication-section" aria-label="Встраивание в Genially" hidden>
+        <form id="publication-login" class="settings-form">
+          <label>Почта владельца<input name="email" type="email" autocomplete="username" required></label>
+          <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="secondary" type="submit">Войти для публикации</button>
+        </form>
+        <div id="publication-actions" class="settings-form" hidden>
+          <label>Сохранённый проект<select id="publication-project"></select></label>
+          <div class="library-actions">
+            <button id="publication-upload" class="secondary" type="button">Опубликовать</button>
+            <button id="publication-remove" class="library-button" type="button" hidden>Снять с публикации</button>
+            <button id="publication-signout" class="library-button" type="button">Выйти</button>
+          </div>
+          <div id="publication-output" class="settings-form" hidden>
+            <label>Постоянная ссылка<input id="publication-link" readonly></label>
+            <div class="library-actions">
+              <button class="library-button" type="button" data-copy-publication="publication-link">Копировать ссылку</button>
+              <a id="publication-open" class="library-button" target="_blank" rel="noopener">Открыть игру</a>
+            </div>
+            <label>Код для Genially<textarea id="publication-embed" rows="4" readonly></textarea></label>
+            <button class="library-button" type="button" data-copy-publication="publication-embed">Копировать iframe</button>
+          </div>
+        </div>
+        <p id="publication-status" role="status"></p>
+      </section>
+      <div class="availability" hidden>
+        <span class="info" aria-hidden="true">i</span>
+        <p id="section-status">Раздел пока недоступен для редактирования.</p>
+      </div>
+    </section>
+
+    <section class="preview" aria-labelledby="preview-title">
+      <div class="preview-header">
+        <h2 id="preview-title">Предпросмотр</h2>
+        <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
+      </div>
+      <div class="preview-stage">
+        <iframe src="game.html#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+      </div>
+    </section>
+  </main>
+  <dialog id="task-editor" class="card-editor" aria-labelledby="task-editor-title">
+    <form id="edit-task" class="settings-form">
+      <h2 id="task-editor-title">Устное задание</h2>
+      <section id="oral-round-settings" hidden>
+        <label>Порядок раундов
+          <select id="oral-round-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+        </label>
+        <label>Раунд <select id="oral-round-select"></select></label>
+        <div id="oral-round-actions" class="library-actions"></div>
+      </section>
+      <label><span id="task-question-label">Текст задания</span> <textarea name="text" rows="5"></textarea></label>
+      <label id="choice-show-instruction-field" class="choice-checkbox" hidden>
+        <input id="choice-show-instruction" type="checkbox">Показывать общую инструкцию
+      </label>
+      <section id="double-draft" hidden>
+        <label>Способ выбора ответа<select id="double-answer-mode">
+          <option value="single">Нажатие на один элемент</option>
+          <option value="pair">Нажатие на оба элемента</option>
+        </select></label>
+        <label>Режим отображения<select id="double-display">
+          <option value="images">Только изображения</option><option value="text">Только текст</option>
+          <option value="both">Изображения с текстом</option><option value="mixed">Слева изображения, справа слова</option>
+        </select></label>
+        <label>Элементов на карточке<input id="double-size" type="number" min="3" max="10" step="1"></label>
+        <label>Порядок раундов<select id="double-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select></label>
+        <label>Формирование раундов<select id="double-mode"><option value="automatic">Автоматическое</option><option value="manual">Вручную</option></select></label>
+        <label id="double-count-field">Количество раундов<input id="double-count" type="number" min="1" step="1"></label>
+        <h3>Коллекция элементов</h3>
+        <p id="double-collection-status" role="status"></p>
+        <label class="secondary image-picker">Загрузить изображения в коллекцию
+          <input id="double-upload" type="file" multiple accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+        </label>
+        <button id="double-add-item" class="library-button" type="button">Добавить элемент</button>
+        <div id="double-items"></div>
+        <div id="double-manual" hidden>
+          <h3>Ручные раунды</h3>
+          <button id="double-add-round" class="library-button" type="button">Добавить раунд</button>
+          <div id="double-rounds"></div>
+        </div>
+      </section>
+      <section id="missing-round-settings" hidden>
+        <label>Режим задания
+          <select id="missing-task-mode">
+            <option value="disappear">Что исчезло?</option>
+            <option value="appear">Что появилось?</option>
+            <option value="mixed">Смешанный режим — случайный режим для каждого раунда</option>
+          </select>
+        </label>
+        <label>Режим раунда
+          <select id="missing-mode">
+            <option value="">Использовать режим задания</option>
+            <option value="disappear">Что исчезло?</option>
+            <option value="appear">Что появилось?</option>
+            <option value="mixed">Смешанный режим — выбрать случайно</option>
+          </select>
+        </label>
+        <label>Инструкция на этапе запоминания<textarea id="missing-instruction" rows="2" placeholder="Общая инструкция задания"></textarea></label>
+        <label>Вопрос при исчезновении картинок<textarea id="missing-disappearQuestion" rows="2" placeholder="Что исчезло?"></textarea></label>
+        <label>Вопрос при появлении картинок<textarea id="missing-appearQuestion" rows="2" placeholder="Что появилось?"></textarea></label>
+        <label><span id="missing-selection-label">Какие картинки исчезают</span>
+          <select id="missing-selection"><option value="random">Случайные</option><option value="fixed">Заданные в редакторе</option></select>
+        </label>
+        <label><span id="missing-count-label">Количество исчезающих картинок</span><input id="missing-count" type="number" min="1" step="1"></label>
+        <label>Режим запоминания
+          <select id="missing-timing"><option value="manual">По кнопке «Я запомнил!»</option><option value="automatic">Автоматический</option></select>
+        </label>
+        <label id="missing-seconds-field">Время запоминания, сек<input id="missing-seconds" type="number" min="1" max="600" step="1"></label>
+        <label class="choice-checkbox" id="missing-holes-field"><input id="missing-holes" type="checkbox">Оставлять пустые ячейки</label>
+        <label class="choice-checkbox"><input id="missing-shuffle" type="checkbox">Перемешивать картинки перед раундом</label>
+      </section>
+      <div id="task-images-home">
+        <div id="task-question-illustrations">
+          <label class="secondary image-picker"><span id="task-images-label">Добавить картинки</span>
+            <input id="task-images-input" type="file" multiple accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+          </label>
+          <p id="task-images-help" class="task-field-help" hidden>Используйте, если для выполнения задания ребёнку необходимо рассмотреть дополнительное изображение</p>
+          <ul id="task-draft-images" class="task-draft-images"></ul>
+        </div>
+      </div>
+      <div id="task-audio-home">
+        <div class="task-audio-controls">
+          <label class="secondary image-picker"><span id="task-audio-label">Добавить или заменить аудио</span>
+            <input id="task-audio-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.opus">
+          </label>
+          <span id="task-audio-name"></span>
+          <button id="remove-task-audio" class="library-button" type="button" hidden>Удалить аудио</button>
+        </div>
+      </div>
+      <div id="choice-draft" hidden>
+        <label id="choice-method-field">Способ выполнения
+          <select id="choice-method">
+            <option value="click">Нажатие на варианты</option>
+            <option value="drag">Перетаскивание вариантов</option>
+          </select>
+        </label>
+        <label>Проверка
+          <select id="choice-check-mode">
+            <option value="instant">Мгновенно</option>
+            <option value="batch">Кнопкой «Проверить»</option>
+          </select>
+        </label>
+        <label class="choice-checkbox"><input id="choice-shuffle" type="checkbox">Перемешивать варианты</label>
+        <div id="choice-drop-draft" hidden></div>
+        <div id="odd-round-controls" hidden>
+          <div id="choice-round-settings" hidden>
+            <label>Порядок раундов
+              <select id="choice-round-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+            </label>
+          </div>
+          <label>Раунд <select id="odd-round"></select></label>
+          <div class="library-actions">
+            <button id="odd-add-round" class="library-button" type="button">Добавить раунд</button>
+            <button id="odd-duplicate-round" class="library-button" type="button">Дублировать раунд</button>
+            <button id="odd-remove-round" class="library-button" type="button">Удалить раунд</button>
+            <button id="odd-earlier-round" class="library-button" type="button" aria-label="Поднять раунд">↑</button>
+            <button id="odd-later-round" class="library-button" type="button" aria-label="Опустить раунд">↓</button>
+          </div>
+          <div id="choice-round-question-settings" hidden>
+            <label>Вопрос раунда<textarea id="choice-round-question" rows="3"></textarea></label>
+            <label class="choice-checkbox"><input id="choice-show-question" type="checkbox">Показывать текст вопроса</label>
+            <div id="choice-round-audio"></div>
+          </div>
+          <div id="choice-round-illustrations" hidden></div>
+        </div>
+        <h3 class="choice-options-heading">Варианты ответа</h3>
+        <div id="choice-draft-options"></div>
+        <button id="choice-add-option" class="secondary" type="button">Добавить вариант</button>
+        <label id="odd-follow-up-field" hidden>Дополнительное задание после правильного ответа
+          <textarea id="odd-follow-up" rows="3"></textarea>
+        </label>
+      </div>
+      <div id="sorting-draft" hidden>
+        <label>Способ выполнения
+          <select id="sorting-method"><option value="drag">Перетаскивание</option><option value="click">Нажатие на элемент и группу</option></select>
+        </label>
+        <label>Проверка
+          <select id="sorting-check"><option value="instant">Мгновенно</option><option value="batch">Кнопкой «Проверить»</option></select>
+        </label>
+        <label class="choice-checkbox"><input id="sorting-shuffle" type="checkbox">Перемешивать элементы</label>
+        <h3 class="choice-options-heading">Группы</h3>
+        <div id="sorting-groups-draft"></div>
+        <button id="sorting-add-group" class="secondary" type="button">Добавить группу</button>
+        <h3 class="choice-options-heading">Элементы</h3>
+        <div id="sorting-items-draft"></div>
+        <button id="sorting-add-item" class="secondary" type="button">Добавить элемент</button>
+      </div>
+      <div id="pairs-draft" hidden>
+        <label>Способ соединения
+          <select id="pairs-method"><option value="click">Последовательное нажатие</option><option value="line">Проведение линии</option></select>
+        </label>
+        <label>Проверка
+          <select id="pairs-check"><option value="instant">Мгновенно</option><option value="batch">Кнопкой «Проверить»</option></select>
+        </label>
+        <label class="choice-checkbox"><input id="pairs-shuffle" type="checkbox">Перемешивать элементы</label>
+        <div id="pairs-items-draft"></div>
+        <button id="pairs-add-item" class="secondary" type="button">Добавить пару</button>
+      </div>
+      <div id="sequence-draft" hidden>
+        <label>Способ выполнения
+          <select id="sequence-method"><option value="drag">Перетаскивание в ячейки</option><option value="click">Нажатие по порядку</option></select>
+        </label>
+        <label>Проверка
+          <select id="sequence-check"><option value="instant">Мгновенно</option><option value="batch">Кнопкой «Проверить»</option></select>
+        </label>
+        <section id="compose-round-settings" hidden>
+          <label>Порядок раундов
+            <select id="compose-round-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+          </label>
+          <label>Раунд <select id="compose-round-select"></select></label>
+          <div id="compose-round-actions" class="library-actions"></div>
+          <label>Инструкция раунда (необязательно)<textarea id="compose-round-instruction" rows="3"></textarea></label>
+          <div id="compose-round-sample"></div>
+        </section>
+        <label id="compose-shuffle-field" class="choice-checkbox" hidden><input id="compose-shuffle" type="checkbox">Перемешивать элементы</label>
+        <p id="sequence-order-help" class="task-field-help">Расположите элементы в правильном порядке. В игре они будут перемешаны.</p>
+        <div id="sequence-items-draft"></div>
+        <button id="sequence-add-item" class="secondary" type="button">Добавить элемент</button>
+        <label id="compose-follow-up-field" hidden>Дополнительная инструкция после правильного ответа
+          <textarea id="compose-follow-up" rows="3"></textarea>
+        </label>
+      </div>
+      <section id="count-draft" hidden>
+        <button id="count-live-preview" class="library-button" type="button">Показать предпросмотр задания</button>
+        <label>Порядок раундов
+          <select id="count-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+        </label>
+        <label class="choice-checkbox"><input id="count-show-number" type="checkbox">Показывать количество предметов цифрой</label>
+        <label>Размер изображений
+          <input id="count-image-size" type="range" min="25" max="100" step="5">
+          <output id="count-image-size-value" for="count-image-size"></output>
+        </label>
+        <div id="count-rounds"></div>
+        <button id="count-add-round" class="secondary" type="button">Добавить раунд</button>
+      </section>
+      <section id="reveal-draft" hidden>
+        <button id="reveal-live-preview" class="library-button" type="button">Показать предпросмотр задания</button>
+        <label>Порядок раундов
+          <select id="reveal-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+        </label>
+        <div id="reveal-rounds"></div>
+        <button id="reveal-add-round" class="secondary" type="button">Добавить раунд</button>
+      </section>
+      <section id="magic-draft" hidden>
+        <label>Инструкция после превращения<textarea id="magic-after" rows="3"></textarea></label>
+        <label>Порядок раундов
+          <select id="magic-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+        </label>
+        <div id="magic-rounds"></div>
+        <button id="magic-add-round" class="secondary" type="button">Добавить раунд</button>
+      </section>
+      <section id="memory-draft" hidden>
+        <label>Инструкция для восстановления<textarea id="memory-recall" rows="3"></textarea></label>
+        <label>Порядок цепочек
+          <select id="memory-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select>
+        </label>
+        <label>Размер изображений <output id="memory-size-value" for="memory-size"></output>
+          <input id="memory-size" type="range" min="25" max="100" step="5">
+        </label>
+        <div id="memory-chains"></div>
+        <button id="memory-add-chain" class="secondary" type="button">Добавить цепочку</button>
+      </section>
+      <details id="individual-task-appearance" class="appearance-group">
+        <summary>Индивидуальное оформление</summary>
+      </details>
+      <p id="task-editor-status" role="status"></p>
+      <div class="library-actions">
+        <button class="secondary" type="submit">Сохранить задание</button>
+        <button id="cancel-task-edit" class="library-button" type="button">Отмена</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="card-editor" class="card-editor" aria-labelledby="card-editor-title">
+    <form id="edit-card" class="settings-form">
+      <h2 id="card-editor-title">Карточка</h2>
+      <label>Название<input name="label" maxlength="100" required></label>
+      <label>Тип
+        <select name="type">
+          <option value="image">Только изображение</option>
+          <option value="caption">Изображение с подписью</option>
+          <option value="text">Только текст</option>
+        </select>
+      </label>
+      <label id="card-text-field">Текст карточки<textarea name="text" rows="3" maxlength="200"></textarea></label>
+      <label id="card-image-field">Загрузить или заменить изображение
+        <input name="image" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+      </label>
+      <p id="card-editor-feedback" role="status"></p>
+      <div class="library-actions">
+        <button class="secondary" type="submit">Сохранить карточку</button>
+        <button id="cancel-card-edit" class="library-button" type="button">Отмена</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -461,3 +461,17 @@ test('double tasks deal one common ID and preserve manual mixed rounds', async (
     await assert.rejects(importProjectFile(await exportProjectFile(data)), /повреждён/);
   })()`, context);
 });
+
+test('Bingo recognizes legacy records and skips games from other constructors', () => {
+  vm.runInContext(`(() => {
+    const legacy = { id: 'legacy', data: { settings: { size: '2' } } };
+    const bingo = { id: 'bingo', gameType: 'bingo', data: { settings: { size: '5' } } };
+    const other = { id: 'future', gameType: 'dobble', data: {} };
+    assert.equal(normalizeStoredProject(legacy), legacy);
+    assert.equal(legacy.data.settings.size, 2);
+    assert.equal(normalizeStoredProject(bingo), bingo);
+    assert.equal(bingo.data.settings.size, 5);
+    assert.equal(normalizeStoredProject(other), undefined);
+    assert.deepEqual(other.data, {});
+  })()`, context);
+});

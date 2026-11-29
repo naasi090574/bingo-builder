@@ -2,6 +2,7 @@
 
 const projectFormat = 'bingo-builder';
 const projectVersion = 1;
+const bingoProjectType = 'bingo';
 
 function projectTransaction(stores, mode, work) {
   return openCardDatabase().then(database => new Promise((resolve, reject) => {
@@ -19,7 +20,8 @@ function projectTransaction(stores, mode, work) {
 }
 
 function normalizeStoredProject(project) {
-  if (project) project.data.settings = readGameSettings(new URLSearchParams(project.data.settings));
+  if (!project || (project.gameType ?? bingoProjectType) !== bingoProjectType) return undefined;
+  project.data.settings = readGameSettings(new URLSearchParams(project.data.settings));
   return project;
 }
 
@@ -29,7 +31,7 @@ function readProject(id) {
 
 function readProjects() {
   return projectTransaction(['projects'], 'readonly', tx => tx.objectStore('projects').getAll())
-    .then(projects => projects.map(normalizeStoredProject));
+    .then(projects => projects.map(normalizeStoredProject).filter(Boolean));
 }
 
 function writeProject(project) {
