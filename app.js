@@ -281,6 +281,10 @@ function applyIndividualTaskAppearance({ typography, design, useGeneralAppearanc
     }
     task.toggleAttribute(`data-custom-${group}`, Boolean(design?.[group]));
   }
+  const promptTypography = typography?.task;
+  const explicitWeight = ['normal', 'bold'].includes(promptTypography?.Weight);
+  applyLabelEffects(task.style, '--individual-task-', field => promptTypography?.[field],
+    explicitWeight ? promptTypography.Font : undefined);
   for (const key of individualTaskTypographyKeys) {
     for (const field of ['Font', 'Size', 'Color', 'Spacing']) {
       const property = `--individual-${key}-${field.toLowerCase()}`;

@@ -88,28 +88,31 @@ const appearanceScales = {
   taskBackdrop: ['--task-backdrop', 0, 100, '%'],
 };
 
+function applyLabelEffects(style, prefix, settings, font) {
+  const read = field => settings(field) ?? gameLabelEffects[field].initial;
+  const range = field => {
+    const { min, max, initial } = gameLabelEffects[field];
+    const value = Number(read(field));
+    return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : Number(initial);
+  };
+  const length = field => `${range(field) / 16}rem`;
+  const color = field => /^#[\da-f]{6}$/i.test(read(field)) ? read(field) : gameLabelEffects[field].initial;
+  const decorative = ['gogono', 'itim', 'ruthless', 'solKol'].includes(font);
+  const weight = read('Weight');
+  if (decorative || weight === 'normal' || weight === 'bold') {
+    style.setProperty(prefix + 'weight', decorative || weight === 'normal' ? '400' : '700');
+  } else style.removeProperty(prefix + 'weight');
+  style.setProperty(prefix + 'spacing', length('Spacing'));
+  style.setProperty(prefix + 'stroke-width', read('Stroke') === 'on' ? length('StrokeWidth') : '0');
+  style.setProperty(prefix + 'stroke-color', color('StrokeColor'));
+  style.setProperty(prefix + 'shadow', read('Shadow') === 'on'
+    ? `${length('ShadowX')} ${length('ShadowY')} ${length('ShadowBlur')} color-mix(in srgb, ${color('ShadowColor')} ${range('ShadowOpacity')}%, transparent)`
+    : 'none');
+}
+
 function applyGameLabelEffects(style, values) {
   for (const key of gameLabelKeys) {
-    const prefix = `--label-${key}-`;
-    const read = field => values[key + field] ?? gameLabelEffects[field].initial;
-    const range = field => {
-      const { min, max, initial } = gameLabelEffects[field];
-      const value = Number(read(field));
-      return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : Number(initial);
-    };
-    const length = field => `${range(field) / 16}rem`;
-    const color = field => /^#[\da-f]{6}$/i.test(read(field)) ? read(field) : gameLabelEffects[field].initial;
-    const decorative = ['gogono', 'itim', 'ruthless', 'solKol'].includes(values[key + 'Font']);
-    const weight = read('Weight');
-    if (decorative || weight === 'normal' || weight === 'bold') {
-      style.setProperty(prefix + 'weight', decorative || weight === 'normal' ? '400' : '700');
-    } else style.removeProperty(prefix + 'weight');
-    style.setProperty(prefix + 'spacing', length('Spacing'));
-    style.setProperty(prefix + 'stroke-width', read('Stroke') === 'on' ? length('StrokeWidth') : '0');
-    style.setProperty(prefix + 'stroke-color', color('StrokeColor'));
-    style.setProperty(prefix + 'shadow', read('Shadow') === 'on'
-      ? `${length('ShadowX')} ${length('ShadowY')} ${length('ShadowBlur')} color-mix(in srgb, ${color('ShadowColor')} ${range('ShadowOpacity')}%, transparent)`
-      : 'none');
+    applyLabelEffects(style, `--label-${key}-`, field => values[key + field], values[key + 'Font']);
   }
 }
 

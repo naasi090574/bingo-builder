@@ -2,6 +2,15 @@
 
 function mountMissingTask(task, container, checkButton, mediaUrl, setReady, onAnswer, prompt) {
   const rounds = task.previewRound == null && task.roundOrder === 'random' ? shuffle(task.rounds, Math.random) : task.rounds;
+  const promptFrame = document.createElement('div');
+  promptFrame.className = 'missing-prompt';
+  const reserve = document.createElement('p');
+  reserve.className = 'task-text missing-prompt-reserve';
+  reserve.setAttribute('aria-hidden', 'true');
+  prompt.before(promptFrame);
+  promptFrame.append(prompt, reserve);
+  prompt.hidden = false;
+  prompt.setAttribute('aria-live', 'polite');
   const counter = document.createElement('p');
   counter.className = 'missing-counter';
   counter.setAttribute('role', 'status');
@@ -15,7 +24,16 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady, onAn
   controls.classList.toggle('is-preview', previewingTask);
   const action = document.createElement('button');
   action.type = 'button';
-  action.className = 'task-action';
+  action.className = 'task-action missing-action';
+  const actionTexts = { memorize: 'Я запомнил!', blank: 'Запоминаем…', recall: 'Проверить себя', restored: 'Далее' };
+  const actionLabel = document.createElement('span');
+  action.append(actionLabel, ...Object.values(actionTexts).map(text => {
+    const measure = document.createElement('span');
+    measure.className = 'missing-action-reserve';
+    measure.setAttribute('aria-hidden', 'true');
+    measure.textContent = text;
+    return measure;
+  }));
   const repeat = document.createElement('button');
   repeat.type = 'button';
   repeat.className = 'task-action';
@@ -32,10 +50,15 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady, onAn
   let attempt = 0;
   let pictures = [];
   let slots = [];
+  let instruction;
+  let question;
 
   function setPhase(value) {
     phase = value;
     grid.dataset.phase = value;
+    const memorizing = value === 'memorize';
+    prompt.textContent = memorizing ? instruction : question;
+    reserve.textContent = memorizing ? question : instruction;
     const round = rounds[index];
     const final = index === rounds.length - 1;
     const restored = value === 'restored';
@@ -50,11 +73,9 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady, onAn
     });
     const automatic = value === 'memorize' && round.timing === 'automatic';
     action.disabled = value === 'blank' || automatic || (restored && final);
-    action.textContent = { memorize: 'Я запомнил!', blank: 'Запоминаем…', recall: 'Проверить себя', restored: 'Далее' }[value];
+    actionLabel.textContent = actionTexts[value];
     action.hidden = restored && final;
-    const showQuestion = grid.dataset.mode === 'appear' || task.missingMode !== undefined || round.mode !== undefined;
-    const question = showQuestion && value === 'recall' ? missingModes[grid.dataset.mode] : '';
-    waiting.textContent = automatic ? `Время запоминания: ${round.seconds} сек.` : question;
+    waiting.textContent = automatic ? `Время запоминания: ${round.seconds} сек.` : '';
     waiting.classList.toggle('is-hidden', !waiting.textContent);
   }
 
@@ -97,9 +118,11 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady, onAn
     const appear = mode === 'appear' || (mode === 'mixed' && Math.random() < .5);
     grid.dataset.mode = appear ? 'appear' : 'disappear';
     const legacyDefault = 'Назови картинки и запомни их. Что исчезло?';
-    const instruction = appear && task.text === legacyDefault ? 'Назови картинки и запомни их.' : task.text;
-    prompt.textContent = round.instruction?.trim() ? round.instruction : instruction;
-    prompt.hidden = !prompt.textContent.trim();
+    instruction = round.instruction?.trim()
+      ? round.instruction
+      : task.text === legacyDefault ? 'Назови картинки и запомни их.' : task.text;
+    const customQuestion = appear ? round.appearQuestion : round.disappearQuestion;
+    question = customQuestion?.trim() ? customQuestion : missingModes[grid.dataset.mode];
     const changing = new Set(round.selection === 'random' ? shuffle(indices, Math.random).slice(0, round.count)
       : indices.filter(position => round.images[position].disappear));
     counter.textContent = `Раунд ${index + 1} из ${rounds.length}`;
@@ -143,5 +166,7 @@ function mountMissingTask(task, container, checkButton, mediaUrl, setReady, onAn
   return () => {
     attempt++;
     clearTimeout(timer);
+    prompt.removeAttribute('aria-live');
+    promptFrame.replaceWith(prompt);
   };
 }

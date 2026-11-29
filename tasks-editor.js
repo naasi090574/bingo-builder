@@ -77,8 +77,15 @@ const individualTypographyFields = individualTaskTypographyKeys.map(key => {
     <label class="range-setting"><span>Межбуквенный интервал</span><output></output>
       <input name="${key}Spacing" type="range" min="-2" max="10" step=".5" data-unit=" пкс">
     </label>`;
+  if (key === 'task') fields.insertAdjacentHTML('beforeend', `<div data-missing-text-effects hidden>${
+    gameLabelEffectFields(key, 'individual-', ['Weight'], ['Shadow'])
+  }</div>`);
+  const effects = fields.querySelector('[data-missing-text-effects]');
   const controls = [...fields.querySelectorAll('input, select')];
   function updateOutputs() {
+    if (effects) {
+      effects.querySelector('[data-label-effect]').hidden = effects.querySelector('[name="taskShadow"]').value !== 'on';
+    }
     for (const range of fields.querySelectorAll('input[type="range"]')) {
       range.parentElement.querySelector('output').value = range.value + range.dataset.unit;
     }
@@ -88,14 +95,17 @@ const individualTypographyFields = individualTaskTypographyKeys.map(key => {
     updateOutputs();
     const typography = { ...taskDraft.typography };
     if (checkbox.checked) delete typography[key];
-    else typography[key] = Object.fromEntries(controls.map(control =>
-      [control.name.slice(key.length), control.value]));
+    else typography[key] = {
+      ...typography[key],
+      ...Object.fromEntries(controls.filter(control => !control.closest('[data-missing-text-effects][hidden]')).map(control =>
+        [control.name.slice(key.length), control.value])),
+    };
     taskDraft.typography = Object.keys(typography).length ? typography : undefined;
     updateTaskAppearancePreview();
   }
   group.insertBefore(inherit, fields);
   group.addEventListener('input', update);
-  return { key, group, checkbox, fields, controls, updateOutputs };
+  return { key, group, checkbox, fields, controls, effects, updateOutputs };
 });
 
 const visualTaskFields = Object.entries(taskAppearanceGroups).map(([key, [title, definitions]]) => {
@@ -179,14 +189,16 @@ function renderIndividualTaskAppearance(reset = true) {
   taskAppearanceOptions.hidden = !individual;
   resetTaskAppearance.hidden = !individual;
   const type = taskDraft.type;
-  for (const { key, group, checkbox, fields, controls, updateOutputs } of individualTypographyFields) {
+  for (const { key, group, checkbox, fields, controls, effects, updateOutputs } of individualTypographyFields) {
     if (reset) group.open = false;
     group.hidden = key === 'taskAnswer' && !['choice', 'odd', 'sorting', 'pairs', 'sequence', 'compose', 'memory', 'double'].includes(type);
+    if (effects) effects.hidden = type !== 'missing';
     const saved = taskDraft.typography?.[key];
     checkbox.checked = !saved;
     fields.hidden = checkbox.checked;
     for (const control of controls) {
-      control.value = saved?.[control.name.slice(key.length)] ?? appearanceForm.elements[control.name]?.value ?? '0';
+      const field = control.name.slice(key.length);
+      control.value = saved?.[field] ?? appearanceForm.elements[control.name]?.value ?? gameLabelEffects[field]?.initial ?? '0';
     }
     updateOutputs();
   }
@@ -364,7 +376,7 @@ const oralRoundActions = document.querySelector('#oral-round-actions');
 let oralRoundIndex = 0;
 
 const missingRoundSettings = document.querySelector('#missing-round-settings');
-const missingRoundFields = Object.fromEntries(['mode', 'instruction', 'selection', 'count', 'timing', 'seconds', 'holes', 'shuffle']
+const missingRoundFields = Object.fromEntries(['mode', 'instruction', 'disappearQuestion', 'appearQuestion', 'selection', 'count', 'timing', 'seconds', 'holes', 'shuffle']
   .map(name => [name, document.querySelector(`#missing-${name}`)]));
 const missingSecondsField = document.querySelector('#missing-seconds-field');
 
@@ -395,7 +407,7 @@ function renderMissingRoundFields(round) {
 }
 
 for (const [name, field] of Object.entries(missingRoundFields)) {
-  field.addEventListener(name === 'instruction' ? 'input' : 'change', () => {
+  field.addEventListener(field.tagName === 'TEXTAREA' ? 'input' : 'change', () => {
     const round = currentTaskDraftMedia();
     round[name] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value;
     if (name === 'mode' && !round.mode) delete round.mode;

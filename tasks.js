@@ -114,7 +114,8 @@ function newMissingRound() {
 function validMissingRound(round) {
   return Boolean(round && Array.isArray(round.images) && round.images.length >= 2 &&
     (round.mode === undefined || Object.hasOwn(missingModes, round.mode)) &&
-    (round.instruction === undefined || typeof round.instruction === 'string') &&
+    ['instruction', 'disappearQuestion', 'appearQuestion'].every(field =>
+      round[field] === undefined || typeof round[field] === 'string') &&
     Number.isInteger(round.count) && round.count >= 1 && round.count < round.images.length &&
     ['random', 'fixed'].includes(round.selection) && ['manual', 'automatic'].includes(round.timing) &&
     Number.isInteger(round.seconds) && round.seconds >= 1 && round.seconds <= 600 &&

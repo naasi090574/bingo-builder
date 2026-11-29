@@ -11,6 +11,20 @@
   align-items: stretch;
   min-height: 0;
 }
+.missing-prompt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+}
+.missing-prompt > .task-text {
+  grid-area: 1 / 1;
+  max-height: 28dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  font-weight: var(--individual-task-weight, 750);
+  text-shadow: var(--individual-task-shadow, none);
+}
+.missing-prompt-reserve { visibility: hidden; pointer-events: none; }
 .missing-counter { margin: 0; text-align: center; }
 .missing-grid {
   flex: 1 1 auto;
@@ -88,15 +102,27 @@ body[data-missing-slot-style="question"] .missing-grid.show-holes[data-phase="re
   pointer-events: none;
 }
 .missing-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: .5rem;
 }
-.missing-controls > span { width: 100%; min-height: 1lh; text-align: center; font-size: .8rem; }
+#task .missing-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-self: end;
+  width: min(100%, 11em);
+}
+.missing-action > span { grid-area: 1 / 1; align-self: center; }
+.missing-action-reserve { visibility: hidden; }
+.missing-controls > button:nth-child(2) { justify-self: start; }
+.missing-controls > span { grid-column: 1 / -1; width: 100%; min-height: 1lh; text-align: center; font-size: .8rem; }
 .missing-controls > span.is-hidden { visibility: hidden; }
-#task.has-missing :is(#complete, .missing-controls > button:first-child)[hidden],
+#task.has-missing .missing-action[hidden] {
+  display: grid !important;
+  visibility: hidden;
+}
+#task.has-missing #complete[hidden],
 #task.has-missing:has(.missing-controls.is-preview) #close-task-preview[hidden] {
   display: block !important;
   visibility: hidden;

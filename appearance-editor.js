@@ -168,20 +168,21 @@ function typographyFields(key, idPrefix = '') {
     <label class="color-setting">Цвет текста<input type="color" name="${labelColorKey(key, style)}"></label>`;
 }
 
-function gameLabelEffectFields(key) {
+function gameLabelEffectFields(key, idPrefix = '', simpleEffects = ['Spacing', 'Weight'], detailedEffects = ['Stroke', 'Shadow']) {
   function field(name) {
     const { label, choices, min, max, step, unit } = gameLabelEffects[name];
-    const id = key + name;
+    const nameKey = key + name;
+    const id = idPrefix + nameKey;
     if (choices) {
       const options = Object.entries(choices).map(([value, text]) => `<option value="${value}">${text}</option>`).join('');
-      return `<label>${label}<select name="${id}">${options}</select></label>`;
+      return `<label>${label}<select name="${nameKey}">${options}</select></label>`;
     }
-    if (min === undefined) return `<label class="color-setting">${label}<input type="color" name="${id}"></label>`;
+    if (min === undefined) return `<label class="color-setting">${label}<input type="color" name="${nameKey}"></label>`;
     return `<label class="range-setting"><span>${label}</span><output for="${id}"></output>
-      <input type="range" id="${id}" name="${id}" min="${min}" max="${max}" step="${step ?? 1}" data-unit="${unit ?? ' пкс'}">
+      <input type="range" id="${id}" name="${nameKey}" min="${min}" max="${max}" step="${step ?? 1}" data-unit="${unit ?? ' пкс'}">
     </label>`;
   }
-  return field('Spacing') + field('Weight') + ['Stroke', 'Shadow'].map(effect =>
+  return simpleEffects.map(field).join('') + detailedEffects.map(effect =>
     field(effect) + `<div class="label-effect-fields" data-label-effect="${key + effect}" hidden>${
       Object.keys(gameLabelEffects).filter(name => name !== effect && name.startsWith(effect)).map(field).join('')
     }</div>`).join('');
