@@ -3,6 +3,7 @@ import { createProject, defaults, defaultCopy, activeFileIds, compactProject, re
   soundEvents, soundChoices, initialSounds, usableSymbols } from './project.mjs';
 import { initTasksEditor } from './tasks-editor.mjs';
 import { sections } from './editor-fields.mjs';
+import { updateFieldAdjustment } from './layout.mjs';
 import { icon, acceptsFile } from './editor-ui.mjs';
 import { optimizeImage, createMediaUrls, createSoundPlayer } from './media.mjs';
 
@@ -445,10 +446,96 @@ $('#test').addEventListener('click', () => {
   });
 });
 $('#shuffle').addEventListener('click', () => { project.shuffle++; updatePreview(); });
+let selectedLayout;
+const placement = $('#placement');
+const layoutField = $('#layout-field');
+const layoutScale = $('#layout-scale');
+const layoutAngle = $('#layout-angle');
+
+function syncPlacement() {
+  placement.value = project.placement;
+  $('#manual-layout-controls').hidden = project.placement !== 'manual';
+  $('#layout-values').hidden = true;
+  $('#layout-selection').textContent = 'Выберите символ в предпросмотре.';
+  $('#layout-warning').textContent = '';
+  selectedLayout = undefined;
+}
+
+function setPlacement(value) {
+  project.placement = value;
+  syncPlacement();
+  updatePreview();
+}
+placement.addEventListener('change', () => setPlacement(placement.value));
+$('#auto-layout').addEventListener('click', () => setPlacement('auto'));
+layoutField.addEventListener('change', () => {
+  frame.contentWindow.postMessage({ type: 'dobble:layout-field', field: Number(layoutField.value) }, location.origin);
+});
+function saveAdjustment(field, id, value) {
+  const before = project.manualLayout[field]?.find(entry => entry.id === id);
+  project.manualLayout = updateFieldAdjustment(project.manualLayout, field, id, value ? { ...before, ...value } : null);
+  updatePreview();
+}
+for (const [input, key, output, unit] of [
+  [layoutScale, 'scale', $('#layout-scale-value'), '%'], [layoutAngle, 'angle', $('#layout-angle-value'), '°'],
+]) input.addEventListener('input', () => {
+  if (!selectedLayout) return;
+  output.value = input.value + unit;
+  saveAdjustment(selectedLayout.field, selectedLayout.id, { [key]: input.valueAsNumber });
+});
+$('#reset-symbol-layout').addEventListener('click', () => {
+  if (selectedLayout) saveAdjustment(selectedLayout.field, selectedLayout.id, null);
+});
+$('#reset-field-layout').addEventListener('click', () => {
+  const { [layoutField.value]: removed, ...others } = project.manualLayout;
+  project.manualLayout = others;
+  updatePreview();
+});
+
+function receiveLayout(event) {
+  if (project.placement !== 'manual') return;
+  const { type, field, id } = event;
+  if (type === 'dobble:layout-fields') {
+    layoutField.replaceChildren(...event.fields.map((_, index) => new Option(
+      index === 0 ? 'Основное поле' : 'Дополнительное поле ' + index, index
+    )));
+    return;
+  }
+  if (type === 'dobble:layout-blocked') {
+    $('#layout-warning').textContent = 'Здесь символы слишком сильно накладываются.';
+    return;
+  }
+  if (type === 'dobble:layout-move' && Number.isInteger(field) && field >= 0 && field <= 12 && typeof id === 'string' &&
+      [event.value?.x, event.value?.y].every(Number.isFinite)) {
+    const clamp = value => Math.min(1, Math.max(0, value));
+    saveAdjustment(field, id, { x: clamp(event.value.x), y: clamp(event.value.y) });
+    return;
+  }
+  if (type !== 'dobble:layout-selection') return;
+  layoutField.value = field;
+  selectedLayout = id ? { field, id } : undefined;
+  $('#layout-values').hidden = !selectedLayout;
+  const position = Number.isFinite(event.x) && Number.isFinite(event.y)
+    ? `  ·  X ${Math.round(event.x * 100)}%  ·  Y ${Math.round(event.y * 100)}%` : '';
+  const angle = Number.isFinite(event.angle) ? `  ·  Поворот ${Math.round(event.angle)}°` : '';
+  $('#layout-selection').textContent = id ? event.label + position + angle : 'Выберите символ в предпросмотре.';
+  $('#layout-warning').textContent = event.warning ? 'Некоторые символы расположены слишком близко.' : '';
+  if (!id) return;
+  const saved = project.manualLayout[field]?.find(entry => entry.id === id);
+  layoutScale.value = saved?.scale ?? 100;
+  layoutAngle.value = saved?.angle ?? 0;
+  $('#layout-scale-value').value = layoutScale.value + '%';
+  $('#layout-angle-value').value = layoutAngle.value + '°';
+}
+
 const ping = () => frame.contentWindow.postMessage({ type: 'dobble:ping' }, location.origin);
 frame.addEventListener('load', ping);
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'dobble:ready') return;
+  if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
+  if (event.data?.type !== 'dobble:ready') {
+    receiveLayout(event.data ?? {});
+    return;
+  }
   previewReady = true;
   sentFiles.clear();
   updatePreview();
@@ -464,4 +551,6 @@ try {
 for (const { refresh } of controls.values()) refresh();
 renderSymbols();
 taskEditor.restore();
+if (project.placement === 'manual') $('#symbol-layout').open = true;
+syncPlacement();
 changed();

@@ -104,3 +104,12 @@ html[data-player="preview"] .arena { margin: 0; border-radius: 0; }
 .symbol[data-wrong] { box-shadow: inset 0 0 0 2px #c74759; animation: shake .24s ease-in-out; }
 @keyframes shake { 30% { translate: -2px; } 70% { translate: 2px; } }
 @media (prefers-reduced-motion: reduce) { .symbol[data-wrong] { animation: none; } }
+
+[data-layout-editing] .symbol { cursor: grab; touch-action: none; }
+[data-layout-editing] .symbol:active { cursor: grabbing; }
+[data-layout-editing] .symbol[data-layout-selected] {
+  z-index: 1;
+  outline: 2px solid #793bd3;
+  background: #eee2ff9e;
+}
+[data-layout-editing] .card[data-layout-field] { outline: 2px solid #793bd3; }

@@ -1,5 +1,5 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
-import { arrangeSlots, fitRotated } from './layout.mjs';
+import { arrangeSlots, fitRotated, fitManual, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
 import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults } from './project.mjs';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
@@ -43,7 +43,10 @@ const demo = [
 const decoded = new Map();
 const measurement = document.createElement('canvas').getContext('2d');
 const textWidths = new Map();
-const resizeCards = new ResizeObserver(entries => entries.forEach(entry => renderLayout(entry.target)));
+const resizeCards = new ResizeObserver(entries => {
+  entries.forEach(entry => renderLayout(entry.target));
+  if (entries.some(entry => Number(entry.target.dataset.field) === layoutSelection?.field)) showLayoutSelection();
+});
 const cardDetails = new WeakMap();
 let game;
 let symbols;
@@ -55,6 +58,115 @@ let idleId;
 let matched;
 let shownRound;
 let cards;
+let layoutSelection;
+let drag;
+
+const isManual = () => project?.placement === 'manual';
+const isEditingLayout = () => editorPreview && isManual();
+
+function layoutMessage(type, payload) {
+  if (editorPreview) parent.postMessage({ type: 'dobble:' + type, ...payload }, location.origin);
+}
+
+function fieldWarning(entry) {
+  return entry?.nodes.some((node, index, nodes) => node.geometry && nodes.slice(index + 1)
+    .some(other => other.geometry && overlapRatio(node.geometry, other.geometry) > .2)) ?? false;
+}
+
+function showLayoutSelection() {
+  if (!isEditingLayout() || !cards) return;
+  for (const entry of cards) {
+    entry.card.toggleAttribute('data-layout-field', entry.field === layoutSelection?.field);
+    for (const node of entry.nodes) node.button.toggleAttribute('data-layout-selected',
+      entry.field === layoutSelection?.field && node.id === layoutSelection.id);
+  }
+  const entry = cards[layoutSelection?.field];
+  const node = entry?.nodes.find(item => item.id === layoutSelection?.id);
+  const bounds = entry?.area.getBoundingClientRect();
+  layoutMessage('layout-selection', {
+    field: entry?.field ?? 0, id: node?.id ?? null, label: node?.button.getAttribute('aria-label'),
+    x: node ? node.geometry?.x / bounds.width : undefined,
+    y: node ? node.geometry?.y / bounds.height : undefined,
+    angle: node?.angle, warning: fieldWarning(entry),
+  });
+}
+
+function selectLayout(field, id = null) {
+  layoutSelection = { field, id };
+  showLayoutSelection();
+}
+
+function attachLayoutDrag(button, area, field, id) {
+  button.addEventListener('pointerdown', event => {
+    if (!isEditingLayout() || event.button !== 0) return;
+    const node = cardDetails.get(area).find(item => item.id === id);
+    if (!node?.geometry) return;
+    selectLayout(field, id);
+    const bounds = area.getBoundingClientRect();
+    drag = { pointer: event.pointerId, field, id, button, area,
+      offsetX: event.clientX - bounds.left - node.geometry.x,
+      offsetY: event.clientY - bounds.top - node.geometry.y };
+    button.setPointerCapture(event.pointerId);
+  });
+
+  button.addEventListener('pointermove', event => {
+    if (drag?.button !== button || drag.pointer !== event.pointerId || !isEditingLayout()) return;
+    const bounds = area.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const value = {
+      x: (event.clientX - bounds.left - drag.offsetX) / bounds.width,
+      y: (event.clientY - bounds.top - drag.offsetY) / bounds.height,
+    };
+    moveLayoutSymbol(field, id, value);
+  });
+
+  const finish = event => {
+    if (drag?.button !== button || drag.pointer !== event.pointerId) return;
+    if (drag.value) layoutMessage('layout-move', { field, id, value: drag.value });
+    drag = undefined;
+  };
+  button.addEventListener('pointerup', finish);
+  button.addEventListener('pointercancel', finish);
+  button.addEventListener('lostpointercapture', finish);
+  button.addEventListener('keydown', event => {
+    if (!isEditingLayout()) return;
+    const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (!direction) return;
+    const node = cardDetails.get(area).find(item => item.id === id);
+    if (!node?.geometry || !area.clientWidth || !area.clientHeight) return;
+    event.preventDefault();
+    selectLayout(field, id);
+    const step = event.shiftKey ? .05 : .015;
+    moveLayoutSymbol(field, id, {
+      x: node.geometry.x / area.clientWidth + direction[0] * step,
+      y: node.geometry.y / area.clientHeight + direction[1] * step,
+    });
+  });
+}
+
+function moveLayoutSymbol(field, id, value) {
+  const entry = cards[field];
+  const node = entry.nodes.find(item => item.id === id);
+  const otherNodes = entry.nodes.filter(other => other !== node && other.geometry);
+  const collision = () => Math.max(0, ...otherNodes.map(other => overlapRatio(node.geometry, other.geometry)));
+  const before = collision();
+  const previous = project.manualLayout ?? {};
+  const saved = previous[field]?.find(item => item.id === id);
+  project.manualLayout = updateFieldAdjustment(previous, field, id, { ...saved, ...value });
+  renderLayout(entry.area);
+  if (collision() > Math.max(.35, before + .001)) {
+    project.manualLayout = previous;
+    renderLayout(entry.area);
+    layoutMessage('layout-blocked', {});
+    return;
+  }
+  const bounds = entry.area.getBoundingClientRect();
+  const position = { x: node.geometry.x / bounds.width, y: node.geometry.y / bounds.height };
+  project.manualLayout = updateFieldAdjustment(previous, field, id, { ...saved, ...position });
+  if (drag) drag.value = position;
+  else layoutMessage('layout-move', { field, id, value: position });
+  showLayoutSelection();
+}
 
 function fileUrl(file, urls) {
   const url = URL.createObjectURL(file);
@@ -156,13 +268,20 @@ function textAspect(symbol) {
 function renderLayout(area) {
   const nodes = cardDetails.get(area);
   const { width, height } = area.getBoundingClientRect();
+  const field = Number(area.dataset.field);
+  const adjustments = new Map((isManual() ? project.manualLayout?.[field] ?? [] : []).map(item => [item.id, item]));
   const slots = arrangeSlots(nodes.length, width, height, options.symbolGap ?? 4);
   slots.forEach((slot, i) => {
     const { button, symbol, rotation, variance } = nodes[i];
-    const angle = options.rotate ? rotation * (options.angle ?? 27) : 0;
+    const baseAngle = options.rotate ? rotation * (options.angle ?? 27) : 0;
+    const adjustment = adjustments.get(nodes[i].id);
+    const angle = baseAngle + (adjustment?.angle ?? 0);
     const scale = options.scale * (options.randomSize ? variance : 1);
     const aspect = symbol.src ? (symbol.text ? 1.15 : 1) : Math.max(.65, textAspect(symbol) * 1.12);
-    const fit = fitRotated(slot.width, slot.height, aspect, angle, scale);
+    const baseline = { ...slot, ...fitRotated(slot.width, slot.height, aspect, baseAngle, scale) };
+    const fit = isManual() ? fitManual(baseline, { width, height }, angle, { scale: 100, ...adjustment }) : baseline;
+    nodes[i].geometry = fit;
+    nodes[i].angle = angle;
     const spacing = options.symbolSpacing ?? 0;
     const letters = Math.max(1, symbol.text?.length ?? 1);
     const safeSpacing = Math.min(spacing, fit.width * .4 / Math.max(1, letters));
@@ -170,7 +289,7 @@ function renderLayout(area) {
       (fit.width - Math.max(0, safeSpacing * letters)) / (textAspect(symbol) * 1.06));
     button.style.setProperty('--angle', angle + 'deg');
     Object.assign(button.style, {
-      left: slot.x + 'px', top: slot.y + 'px', width: fit.width + 'px', height: fit.height + 'px',
+      left: fit.x + 'px', top: fit.y + 'px', width: fit.width + 'px', height: fit.height + 'px',
       fontSize: fontSize + 'px', letterSpacing: safeSpacing + 'px',
     });
   });
@@ -186,9 +305,15 @@ function makeCard(ids, side, opponent = -1) {
 
   const area = document.createElement('div');
   area.className = 'symbols';
+  const field = side ? opponent + 1 : 0;
+  area.dataset.field = field;
+  card.addEventListener('click', event => {
+    if (isEditingLayout() && !event.target.closest('.symbol')) selectLayout(field);
+  });
   card.append(area);
   slot.append(card);
-  const ordered = options.shuffle ? shuffle(ids) : [...ids].sort();
+  const random = isManual() ? layoutRandom(JSON.stringify([ids, field, project.shuffle])) : Math.random;
+  const ordered = options.shuffle ? shuffle(ids, random) : [...ids].sort();
   const nodes = ordered.map(id => {
     const symbol = symbols.get(id);
     const button = document.createElement('button');
@@ -211,15 +336,20 @@ function makeCard(ids, side, opponent = -1) {
       button.append(text);
     }
     button.addEventListener('click', () => {
+      if (isEditingLayout()) {
+        selectLayout(field, id);
+        return;
+      }
       sound('click');
       handle(game.select(side, id));
     });
+    if (editorPreview) attachLayoutDrag(button, area, field, id);
     area.append(button);
-    return { id, symbol, button, rotation: Math.random() * 2 - 1, variance: .65 + Math.random() * .35 };
+    return { id, symbol, button, rotation: random() * 2 - 1, variance: .65 + random() * .35 };
   });
   cardDetails.set(area, nodes);
   resizeCards.observe(area);
-  return { card, slot, area, nodes };
+  return { card, slot, area, nodes, field };
 }
 
 function renderTable() {
@@ -233,6 +363,10 @@ function renderTable() {
   table.toggleAttribute('data-multiple', extras.length > 1);
   table.replaceChildren(cards[0].slot, opponents);
   refreshCards();
+  if (isEditingLayout()) {
+    layoutMessage('layout-fields', { fields: cards.map(entry => entry.card.getAttribute('aria-label')) });
+    selectLayout(Math.min(layoutSelection?.field ?? 0, cards.length - 1));
+  }
 }
 
 function refreshCards() {
@@ -354,7 +488,8 @@ async function openTaskFor(trigger, symbol, explicit) {
 
 function renderStatus() {
   const finished = game.state === 'finished';
-  const active = game.state === 'playing';
+  const editing = isEditingLayout();
+  const active = game.state === 'playing' && !editing;
   const competition = game.mode === 'competition';
   const { player, roundNumber, total, opponent, scores } = game;
   $('#round').textContent = copy('round', { round: roundNumber, total }) +
@@ -366,16 +501,17 @@ function renderStatus() {
   $('#confirm').hidden = !active || game.answer !== 'oral';
   $('#pass').hidden = !active || !competition || options.hidePass;
   const teacher = $('#teacher-task');
-  teacher.hidden = finished || !hasTasks() || project.taskSettings.mode !== 'teacher';
+  teacher.hidden = editing || finished || !hasTasks() || project.taskSettings.mode !== 'teacher';
   teacher.disabled = Boolean(taskOwner);
-  next.hidden = game.state !== 'answered';
+  next.hidden = editing || game.state !== 'answered';
   next.disabled = !game.canAdvance;
   next.textContent = roundNumber === total && opponent + 1 === game.current.extras.length ? copy('finish') : copy('next');
-  $('#restart').hidden = !finished;
+  $('#restart').hidden = editing || !finished;
   $('#confirm').textContent = copy('confirm');
   $('#pass').textContent = copy('pass');
   $('#restart').textContent = copy('restart');
   $('#mute').hidden = !project || options.hideSound;
+  arena.toggleAttribute('data-layout-editing', editing);
   $('#mute').textContent = copy(sessionMuted ? 'unmute' : 'mute');
   $('#mute').setAttribute('aria-pressed', String(sessionMuted));
   feedback.hidden = options.hideFeedback && !finished;
@@ -386,13 +522,15 @@ function renderStatus() {
     entry.card.toggleAttribute('data-active', current && !finished);
     entry.card.toggleAttribute('data-completed', side === 1 && matched.has(index - 1));
     for (const { id, button } of entry.nodes) {
-      button.disabled = !active || game.answer === 'oral' || (side === 1 && !current);
+      button.disabled = !editing && (!active || game.answer === 'oral' || (side === 1 && !current));
       button.setAttribute('aria-pressed', String((!side || current) && game.selection?.side === side && game.selection.id === id));
       const highlighted = side === 0 ? correct === id : matched.get(index - 1) === id;
       button.toggleAttribute('data-match', highlighted);
     }
   }
-  if (finished) {
+  if (editing) {
+    feedback.textContent = 'Выберите символ для настройки.';
+  } else if (finished) {
     const winner = game.result.winner;
     feedback.textContent = competition
       ? (winner === null ? copy('tie') : copy('win', { name: options.players[winner] }))
@@ -449,7 +587,7 @@ function advance() {
 function scheduleAdvance() {
   clearTimeout(autoTimer);
   renderStatus();
-  if (options.auto && game.canAdvance) autoTimer = setTimeout(advance, options.delay ?? 650);
+  if (!isEditingLayout() && options.auto && game.canAdvance) autoTimer = setTimeout(advance, options.delay ?? 650);
 }
 
 function prefetch() {
@@ -573,7 +711,7 @@ function applyProject(snapshot, replay = false) {
     return;
   }
   if (insufficient) material = [...material, ...demo.filter(item => item.kind === 'letter')];
-  const key = JSON.stringify([mode, size, rounds, opponents, seconds, answer, players, material]);
+  const key = JSON.stringify([mode, size, rounds, opponents, seconds, answer, players, material, snapshot.placement === 'manual']);
   const rearrange = project && project.shuffle !== snapshot.shuffle;
   const previousMuted = project?.settings.muted;
   project = snapshot;
@@ -601,15 +739,18 @@ function applyProject(snapshot, replay = false) {
     cancelAnimationFrame(frameId);
     projectContentKey = key;
     const clock = editorPreview ? () => 0 : undefined;
-    game = new DobbleGame(material, { ...options, now: clock });
+    const random = isManual() ? layoutRandom(JSON.stringify(material.map(item => item.id))) : Math.random;
+    game = new DobbleGame(material, { ...options, now: clock, random });
     symbols = new Map(material.map(item => [item.id, item]));
     arena.hidden = false;
     enterRound();
     if (mode === 'timed') updateTimer();
   } else {
-    if (rearrange) for (const { nodes } of cards) nodes.splice(0, nodes.length, ...shuffle(nodes));
+    if (rearrange && isManual()) renderTable();
+    else if (rearrange) for (const { nodes } of cards) nodes.splice(0, nodes.length, ...shuffle(nodes));
     refreshCards();
     renderStatus();
+    showLayoutSelection();
   }
 }
 
@@ -622,6 +763,10 @@ if (editorPreview) {
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== parent) return;
     if (event.data?.type === 'dobble:ping') return announce();
+    if (event.data?.type === 'dobble:layout-field' && isEditingLayout() && cards?.[event.data.field]) {
+      selectLayout(event.data.field);
+      return;
+    }
     if (event.data?.type === 'dobble:preview-task' && game) {
       const entry = event.data.task;
       const symbol = entry.kind === 'speech'

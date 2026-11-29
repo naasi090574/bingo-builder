@@ -48,7 +48,7 @@ export const initialSounds = { click: 'tap', correct: 'bell', wrong: 'low', win:
 
 export function createProject() {
   return { version: 1, settings: { ...defaults }, text: { ...defaultCopy },
-    symbols: [], files: {}, tasks: [], taskSettings: { ...taskSettingsDefaults }, taskWindow: { ...taskWindowDefaults }, sounds: Object.fromEntries(Object.entries(initialSounds)
+    symbols: [], files: {}, placement: 'auto', manualLayout: {}, tasks: [], taskSettings: { ...taskSettingsDefaults }, taskWindow: { ...taskWindowDefaults }, sounds: Object.fromEntries(Object.entries(initialSounds)
       .map(([event, choice]) => [event, { choice, volume: 100 }])), media: {}, shuffle: 0 };
 }
 

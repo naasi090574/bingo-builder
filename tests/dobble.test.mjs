@@ -149,3 +149,24 @@ test('rotated bounds fit disjoint slots across all card sizes', () => {
     }
   }
 });
+
+test('manual layout clamps rotated shapes and stores separate overrides for a shared symbol', async () => {
+  const { fitManual, updateFieldAdjustment, overlapRatio, layoutRandom } = await import('../dobble/layout.mjs');
+  for (let size = 2; size <= 15; size++) {
+    const area = { width: 290, height: 170 };
+    const slot = arrangeSlots(size, area.width, area.height, 4)[0];
+    const base = { ...slot, ...fitRotated(slot.width, slot.height, 2.2, 23, .9) };
+    for (const angle of [-180, -35, 0, 45, 90, 175]) {
+      const result = fitManual(base, area, angle, { x: 1.3, y: -.4, scale: 200 });
+      assert.ok(result.x + result.halfWidth <= area.width + 1e-8);
+      assert.ok(result.y - result.halfHeight >= -1e-8);
+      assert.ok(Math.abs(result.width / result.height - 2.2) < 1e-8);
+      assert.ok(Math.abs(overlapRatio(result, result) - 1) < 1e-8);
+    }
+  }
+  const left = updateFieldAdjustment({}, 0, 'same', { x: .3, angle: 45 });
+  const both = updateFieldAdjustment(left, 1, 'same', { scale: 125 });
+  assert.deepEqual(both, { 0: [{ id: 'same', x: .3, angle: 45 }], 1: [{ id: 'same', scale: 125 }] });
+  assert.deepEqual(updateFieldAdjustment(both, 0, 'same', null), { 1: both[1] });
+  assert.equal(layoutRandom('same seed')(), layoutRandom('same seed')());
+});

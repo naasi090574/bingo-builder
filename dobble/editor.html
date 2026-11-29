@@ -27,6 +27,28 @@
         <button type="button" id="shuffle" class="with-icon" data-icon="shuffle">Перемешать символы</button>
       </div>
       <div class="preview-stage"><iframe src="./?preview=1" title="Предпросмотр Доббля"></iframe></div>
+      <details id="symbol-layout" class="symbol-layout">
+        <summary>Расположение символов</summary>
+        <div class="layout-controls">
+          <label>Режим размещения
+            <select id="placement"><option value="auto">Автоматическое размещение</option><option value="manual">Ручная настройка</option></select>
+          </label>
+          <div id="manual-layout-controls" hidden>
+            <label>Поле <select id="layout-field"></select></label>
+            <p id="layout-selection" role="status">Выберите символ в предпросмотре.</p>
+            <div id="layout-values" hidden>
+              <label>Размер от автоматического<input id="layout-scale" type="range" min="25" max="200" value="100"><output id="layout-scale-value"></output></label>
+              <label>Поправка угла<input id="layout-angle" type="range" min="-180" max="180" value="0"><output id="layout-angle-value"></output></label>
+              <button type="button" id="reset-symbol-layout">Сбросить символ</button>
+            </div>
+            <p id="layout-warning" role="status"></p>
+            <div class="actions">
+              <button type="button" id="reset-field-layout">Сбросить ручную настройку поля</button>
+              <button type="button" id="auto-layout">Вернуть авторасстановку</button>
+            </div>
+          </div>
+        </div>
+      </details>
       <div class="preview-meta"><p id="capacity" role="status"></p><p id="weight"></p></div>
       <p id="status" role="status"></p>
     </aside>
