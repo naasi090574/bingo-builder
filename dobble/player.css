@@ -1,0 +1,82 @@
+:root { color-scheme: light; color: #241b39; background: #f7f5fb; font: 100%/1.45 system-ui,sans-serif; --primary: #5331a5; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.shell { width: min(100% - 24px, 70rem); margin-inline: auto; }
+.heading { display: flex; align-items: baseline; gap: 1.5rem; padding-block: .8rem; }
+.heading a { color: var(--primary); }
+h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.3rem); }
+.setup { border: 1px solid #e0d7ec; border-radius: 14px; background: #fff; margin-bottom: 1rem; }
+.setup summary { padding: .85rem 1rem; cursor: pointer; font-weight: 700; }
+form { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .8rem; padding: 0 1rem 1rem; }
+fieldset { display: grid; align-content: start; gap: .5rem; min-width: 0; margin: 0; border: 1px solid #e0d7ec; border-radius: 9px; }
+legend { font-weight: 700; }
+label { display: grid; gap: .2rem; }
+label.check { display: flex; align-items: center; }
+input,select,textarea,button { font: inherit; }
+input:not([type=checkbox]),select,textarea { min-width: 0; width: 100%; }
+input,select,textarea { accent-color: var(--primary); }
+select,textarea,input[type=number],input:not([type]) { border: 1px solid #bcb0ce; padding: .3rem .45rem; border-radius: 5px; color: inherit; background: #fff; }
+output { color: #534763; font-size: .92rem; }
+button { cursor: pointer; color: inherit; background: #fff; border: 1px solid #cabedb; border-radius: 7px; padding: .35em .65em; }
+button:disabled { cursor: default; }
+button.primary { color: #fff; background: var(--primary); border-color: var(--primary); }
+:focus-visible { outline: 2px solid #6640aa; outline-offset: 2px; }
+.start-row { grid-column: 1/-1; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+#error, output[data-error] { color: #a32236; }
+.arena {
+  aspect-ratio: 16/9;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  gap: .4em;
+  padding: .65em;
+  margin-bottom: 1rem;
+  container-type: inline-size;
+  background: #eee8f8;
+  border-radius: 14px;
+  font-size: clamp(.68rem, 2vw, 1rem);
+}
+html[data-transparent] { background: transparent; }
+.arena[data-transparent] { background: transparent; }
+.game-bar, .controls { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .35em .8em; }
+.game-bar { font-weight: 650; }
+.controls p { margin: 0; text-align: center; overflow-wrap: anywhere; }
+.table { min-height: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6em; }
+.table[data-multiple] { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.opponents { display: grid; min-height: 0; gap: .28em; grid-template-columns: repeat(var(--columns,1),minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); }
+.card-slot { display: grid; place-items: center; min-width: 0; min-height: 0; container-type: size; padding: 3px; }
+.card {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: min(100cqw - 6px, (100cqh - 6px) * var(--ratio,1));
+  aspect-ratio: var(--ratio,1);
+  border: 1px solid #bbadcc;
+  border-radius: 8%;
+  background: #fff center/cover no-repeat;
+}
+.card[data-shape="circle"] { border-radius: 50%; }
+.card[data-shape="rectangle"] { --ratio: 1.36; }
+.card[data-active] { border-color: #7951bb; box-shadow: 0 0 0 2px #7951bb; }
+.card[data-completed] { border-color: #347c5a; }
+.symbols { position: absolute; inset: var(--card-padding, 8%); }
+.card[data-shape="circle"] .symbols { inset: calc(14.65% + var(--card-padding, 8%)); }
+.symbol {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: .3em;
+  background: #fffc;
+  line-height: 1;
+  transform: translate(-50%,-50%) rotate(var(--angle));
+}
+.symbol > span { white-space: nowrap; font-weight: 700; }
+.symbol > img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.symbol[data-mixed] { grid-template-rows: minmax(0, 1fr) 28%; }
+.symbol[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #6640aa; }
+.symbol[data-match] { box-shadow: inset 0 0 0 2px #178447; background: #dbfae7; }
+.symbol[data-wrong] { box-shadow: inset 0 0 0 2px #c74759; animation: shake .24s ease-in-out; }
+@keyframes shake { 30% { translate: -2px; } 70% { translate: 2px; } }
+@media (prefers-reduced-motion: reduce) { .symbol[data-wrong] { animation: none; } }

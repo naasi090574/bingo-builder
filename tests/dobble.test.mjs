@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DobbleGame, classicMinimum, classicSizes, commonSymbols, createRoundGenerator,
+  generateClassicDeck, minimumSymbols, validateSymbols,
+} from '../dobble/engine.mjs';
+import { arrangeSlots, fitRotated } from '../dobble/layout.mjs';
+
+const materials = count => Array.from({ length: count }, (_, index) =>
+  ({ id: `symbol-${index}`, kind: 'word', text: String(index) }));
+function seeded(seed = 5) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+}
+
+test('interactive cards work with minimum material for every size from 2 through 15', () => {
+  for (let size = 2; size <= 15; size++) {
+    const minimum = minimumSymbols(size);
+    const generator = createRoundGenerator(materials(minimum), { size, opponents: 7, random: seeded(size) });
+    for (let i = 0; i < 20; i++) {
+      const { main, extras } = generator.next();
+      assert.equal(extras.length, 7);
+      for (const card of [main, ...extras]) {
+        assert.equal(card.length, size);
+        assert.equal(new Set(card).size, size);
+      }
+      extras.forEach(card => assert.equal(commonSymbols(main, card).length, 1));
+    }
+    assert.throws(() => createRoundGenerator(materials(minimum - 1), { size }), new RegExp(`минимум ${minimum}`));
+  }
+});
+
+test('the sampler diversifies cards and uses available material evenly', () => {
+  const symbols = materials(32);
+  const generator = createRoundGenerator(symbols, { size: 5, random: seeded() });
+  const rounds = Array.from({ length: 80 }, () => generator.next());
+  const dealt = rounds.flatMap(round => [round.main, ...round.extras]);
+  assert.ok(new Set(dealt.map(card => JSON.stringify([...card].sort()))).size >= 150);
+  const counts = symbols.map(symbol => dealt.filter(card => card.includes(symbol.id)).length);
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 4);
+});
+
+test('symbols have explicit identity across formats', () => {
+  const formats = ['image', 'letter', 'syllable', 'word', 'digit', 'mixed'];
+  const symbols = formats.map((kind, i) => ({ kind, id: String(i), src: 'picture.png', text: 'А' }));
+  assert.deepEqual(validateSymbols(symbols), ['0', '1', '2', '3', '4', '5']);
+  assert.throws(() => validateSymbols([...symbols, symbols[0]]), /уникальный идентификатор/);
+  assert.throws(() => validateSymbols([{ id: 'broken', kind: 'mixed', text: 'А' }]), /Некорректный символ/);
+});
+
+test('every supported classical deck has exactly one common symbol between any two cards', () => {
+  for (const size of classicSizes) {
+    const minimum = classicMinimum(size);
+    const deck = generateClassicDeck(materials(minimum), size, seeded());
+    assert.equal(deck.length, minimum);
+    deck.forEach((card, index) => {
+      assert.equal(new Set(card).size, size);
+      deck.slice(index + 1).forEach(other => assert.equal(commonSymbols(card, other).length, 1));
+    });
+  }
+  assert.throws(() => generateClassicDeck(materials(20), 5), /минимум 21/);
+  assert.throws(() => generateClassicDeck(materials(120), 7), /недоступна/);
+});
+
+test('classic mode supports retries and manual completion', () => {
+  const game = new DobbleGame(materials(10), { size: 3, rounds: 1, random: seeded() });
+  const wrong = game.pair[0].find(id => id !== game.match);
+  assert.equal(game.select(0, wrong).kind, 'wrong');
+  assert.deepEqual(game.scores, [0, 0]);
+  assert.equal(game.advance(), false);
+  assert.equal(game.select(1, game.match).kind, 'correct');
+  assert.equal(game.select(0, game.match).kind, 'ignored');
+  assert.equal(game.advance(), true);
+  assert.equal(game.state, 'finished');
+  assert.deepEqual(game.result.scores, [1, 0]);
+});
+
+test('two-click answers require both sides; oral answers require confirmation', () => {
+  const both = new DobbleGame(materials(10), { answer: 'both' });
+  assert.equal(both.select(0, both.match).kind, 'selected');
+  assert.equal(both.select(1, both.pair[1].find(id => id !== both.match)).kind, 'wrong');
+  assert.equal(both.select(1, both.match).kind, 'selected');
+  assert.equal(both.select(0, both.match).kind, 'correct');
+  assert.equal(both.confirmOral().kind, 'ignored');
+  const oral = new DobbleGame(materials(10), { answer: 'oral' });
+  assert.equal(oral.select(0, oral.match).kind, 'ignored');
+  assert.equal(oral.confirmOral().kind, 'correct');
+  assert.deepEqual(oral.scores, [1, 0]);
+});
+
+test('one against all keeps the main card, prepares the next round and respects holds', () => {
+  const game = new DobbleGame(materials(25), { size: 5, mode: 'all', opponents: 3, rounds: 2 });
+  const main = game.current.main;
+  const prepared = game.prepareNext();
+  assert.notEqual(prepared, game.current);
+  game.select(0, game.match);
+  const release = game.holdTransition();
+  assert.equal(game.advance(), false);
+  release();
+  game.advance();
+  assert.equal(game.opponent, 1);
+  assert.equal(game.current.main, main);
+  for (let step = 0; step < 2; step++) {
+    game.select(1, game.match);
+    game.advance();
+  }
+  assert.equal(game.roundNumber, 2);
+  assert.equal(game.current, prepared);
+  assert.deepEqual(game.scores, [3, 0]);
+});
+
+test('timed mode ends at its deadline and ignores late answers', () => {
+  let elapsed = 0;
+  const game = new DobbleGame(materials(10), { mode: 'timed', seconds: 2, now: () => elapsed });
+  elapsed = 1500;
+  assert.equal(game.remaining, 500);
+  game.select(0, game.match);
+  game.advance();
+  elapsed = 2000;
+  assert.equal(game.select(0, game.match).kind, 'ignored');
+  assert.equal(game.state, 'finished');
+  assert.deepEqual(game.result.scores, [1, 0]);
+});
+
+test('competition alternates players and reports a winner or tie', () => {
+  for (const skip of [false, true]) {
+    const game = new DobbleGame(materials(10), { mode: 'competition', rounds: 2, players: ['Аня', 'Петя'] });
+    assert.equal(game.player, 0);
+    game.select(0, game.match);
+    game.advance();
+    assert.equal(game.player, 1);
+    if (skip) game.pass();
+    else game.select(1, game.match);
+    game.advance();
+    assert.deepEqual(game.result, { winner: skip ? 0 : null, scores: skip ? [1, 0] : [1, 1] });
+  }
+});
+
+test('rotated bounds fit disjoint slots across all card sizes', () => {
+  for (let size = 2; size <= 15; size++) {
+    const slots = arrangeSlots(size, 230, 157, 4);
+    for (const slot of slots) {
+      const fit = fitRotated(slot.width, slot.height, 3, 26);
+      const angle = 26 * Math.PI / 180;
+      assert.ok(fit.width * Math.cos(angle) + fit.height * Math.sin(angle) <= slot.width + 1e-8);
+      assert.ok(fit.width * Math.sin(angle) + fit.height * Math.cos(angle) <= slot.height + 1e-8);
+    }
+  }
+});

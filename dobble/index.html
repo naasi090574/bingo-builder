@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Доббль — тестовый проигрыватель</title>
+  <link rel="stylesheet" href="player.css">
+  <script type="module" src="player.mjs"></script>
+</head>
+<body>
+  <header class="shell heading">
+    <a href="../">Все конструкторы</a>
+    <h1>Доббль</h1>
+  </header>
+
+  <main class="shell">
+    <details class="setup" open>
+      <summary>Настройки тестовой игры</summary>
+      <form id="settings">
+        <fieldset>
+          <legend>Игра</legend>
+          <label>Режим
+            <select name="mode">
+              <option value="classic">Классический</option><option value="all">Одна против всех</option>
+              <option value="timed">На время</option><option value="competition">Соревнование</option>
+            </select>
+          </label>
+          <label>Символов на карточке<input name="size" type="number" min="2" max="15" step="1" value="5" required></label>
+          <label>Раундов<input name="rounds" type="number" min="1" max="1000" value="8" required></label>
+          <label data-mode="all" hidden>Дополнительных карточек<input name="opponents" type="number" min="1" max="12" value="3" required></label>
+          <label data-mode="timed" hidden>Время, секунд<input name="seconds" type="number" min="1" max="3600" value="45" required></label>
+          <label data-mode="competition" hidden>Имя первого игрока<input name="first" maxlength="40" value="Игрок 1"></label>
+          <label data-mode="competition" hidden>Имя второго игрока<input name="second" maxlength="40" value="Игрок 2"></label>
+          <label>Ответ
+            <select name="answer">
+              <option value="single">Нажать на один символ</option><option value="both">Нажать на оба символа</option>
+              <option value="oral">Устный ответ</option>
+            </select>
+          </label>
+          <label>Переход<select name="transition"><option value="manual">Вручную</option><option value="auto">Автоматически</option></select></label>
+        </fieldset>
+        <fieldset>
+          <legend>Материал</legend>
+          <label>Демонстрационный набор
+            <select name="material">
+              <option value="all">Смешанный набор</option><option value="image">Картинки</option><option value="letter">Буквы</option>
+              <option value="syllable">Слоги</option><option value="word">Слова</option><option value="digit">Цифры</option><option value="mixed">Картинки с текстом</option><option value="custom">Только свои материалы</option>
+            </select>
+          </label>
+          <label>Добавить изображения<input name="images" type="file" accept="image/*" multiple></label>
+          <label>Добавить слова, слоги, буквы или числа<textarea name="text" rows="2" placeholder="По одному символу на строку"></textarea></label>
+          <output id="minimum"></output>
+          <button type="button" id="classic-deck">Проверить классическую колоду</button>
+          <output id="deck-result" role="status"></output>
+        </fieldset>
+        <fieldset>
+          <legend>Вид игры</legend>
+          <label>Форма карточки<select name="shape"><option value="circle">Круг</option><option value="square">Квадрат</option><option value="rectangle">Прямоугольник</option></select></label>
+          <label>Подложка карточек<input name="background" type="file" accept="image/*"></label>
+          <label>Масштаб символов <output id="scale-value">90%</output><input name="scale" type="range" min="25" max="100" value="90"></label>
+          <label>Внутренний отступ <output id="padding-value">8%</output><input name="padding" type="range" min="0" max="22" value="8"></label>
+          <label class="check"><input name="randomSize" type="checkbox">Случайный размер</label>
+          <label class="check"><input name="rotate" type="checkbox">Случайный поворот</label>
+          <label class="check"><input name="shuffle" type="checkbox" checked>Перемешивать расположение</label>
+          <label class="check"><input name="transparent" type="checkbox">Прозрачный фон игровой области</label>
+          <label class="check"><input name="hideRounds" type="checkbox">Скрывать счётчик раундов</label>
+          <label class="check"><input name="hideScore" type="checkbox">Скрывать счёт</label>
+          <label class="check"><input name="hideTimer" type="checkbox">Скрывать таймер</label>
+        </fieldset>
+        <div class="start-row">
+          <button type="submit" class="primary">Начать игру</button>
+          <output id="error" role="alert"></output>
+        </div>
+      </form>
+    </details>
+
+    <section id="arena" class="arena" aria-label="Игровая область" hidden>
+      <header class="game-bar">
+        <span id="round"></span><span id="score"></span><span id="timer"></span>
+      </header>
+      <div id="table" class="table"></div>
+      <footer class="controls">
+        <p id="feedback" role="status"></p>
+        <button type="button" id="confirm" class="primary" hidden>Подтвердить ответ</button>
+        <button type="button" id="pass" hidden>Пропустить ход</button>
+        <button type="button" id="next" class="primary" hidden>Далее</button>
+        <button type="button" id="restart" hidden>Играть снова</button>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>
