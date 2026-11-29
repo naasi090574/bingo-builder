@@ -43,3 +43,12 @@ test('all Dobble editor controls have independent defaults in their expected dom
     if (type === 'checkbox') assert.equal(typeof defaults[key], 'boolean', key);
   }
 });
+
+test('editor file drop respects image, audio, and font accept rules', async () => {
+  const { acceptsFile } = await import('../dobble/editor-ui.mjs');
+  assert.equal(acceptsFile({ name: 'Картинка.PNG', type: '' }, 'image/*'), true);
+  assert.equal(acceptsFile({ name: 'картинка', type: 'image/webp' }, 'image/*'), true);
+  assert.equal(acceptsFile({ name: 'песня.ogg', type: 'application/ogg' }, 'audio/*,.mp3,.ogg,.wav'), true);
+  assert.equal(acceptsFile({ name: 'Шрифт.WOFF2', type: 'font/woff2' }, '.woff,.woff2,.ttf,.otf'), true);
+  assert.equal(acceptsFile({ name: 'документ.pdf', type: 'application/pdf' }, 'image/*'), false);
+});

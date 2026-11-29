@@ -3,12 +3,28 @@ import { createProject, defaults, defaultCopy, activeFileIds, compactProject, re
   soundEvents, soundChoices, initialSounds, usableSymbols } from './project.mjs';
 import { initTasksEditor } from './tasks-editor.mjs';
 import { sections } from './editor-fields.mjs';
+import { icon, acceptsFile } from './editor-ui.mjs';
 import { optimizeImage, createMediaUrls, createSoundPlayer } from './media.mjs';
 
 const $ = selector => document.querySelector(selector);
 const settings = $('#settings');
 const frame = $('iframe');
 const status = $('#status');
+const sectionNav = $('.section-nav');
+const sectionIcons = {
+  'Игровой материал': 'material', 'О проекте': 'project', 'Правила игры': 'rules', 'Дизайн карточек': 'cards',
+  'Оформление игры': 'palette', 'Шрифт символов': 'type', 'Шрифт интерфейса': 'type',
+  'Игровые надписи и кнопки': 'text', 'Звук': 'audio', 'Задания': 'tasks',
+};
+for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon));
+const masthead = $('.masthead');
+const trackStickySizes = new ResizeObserver(() => {
+  const style = document.documentElement.style;
+  style.setProperty('--header-height', masthead.offsetHeight + 'px');
+  style.setProperty('--nav-height', sectionNav.offsetHeight + 'px');
+});
+trackStickySizes.observe(masthead);
+trackStickySizes.observe(sectionNav);
 const mediaUrls = createMediaUrls();
 const sounds = createSoundPlayer();
 const kindLabels = { image: 'Изображение', letter: 'Буква', syllable: 'Слог', word: 'Слово', digit: 'Число', mixed: 'Картинка с текстом' };
@@ -32,6 +48,11 @@ function element(tag, props = {}) {
 function button(title, action, label = title) {
   const control = element('button', { type: 'button', textContent: title });
   control.setAttribute('aria-label', label);
+  if (title.startsWith('Сбросить')) {
+    control.replaceChildren(icon('reset'));
+    control.title = label;
+    control.classList.add('reset-button');
+  }
   control.addEventListener('click', action);
   return control;
 }
@@ -43,9 +64,27 @@ function options(values) {
 }
 
 function panel(title, open = false) {
-  const block = element('details', { open });
+  const block = element('details', { open, id: 'section-' + sectionIcons[title] + '-' + settings.children.length });
   const content = element('div', { className: 'panel' });
-  block.append(element('summary', { textContent: title }), content);
+  const heading = element('summary', { className: 'section-heading' });
+  heading.append(icon(sectionIcons[title]), element('span', { textContent: title }), icon('chevron'));
+  const link = element('a', { href: '#' + block.id });
+  link.append(icon(sectionIcons[title]), element('span', { textContent: title }));
+  function markActive() {
+    sectionNav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    link.setAttribute('aria-current', 'location');
+  }
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    block.open = true;
+    markActive();
+    heading.focus({ preventScroll: true });
+    block.scrollIntoView({ block: 'start' });
+  });
+  heading.addEventListener('click', markActive);
+  sectionNav.append(link);
+  if (!sectionNav.querySelector('[aria-current]')) markActive();
+  block.append(heading, content);
   settings.append(block);
   return content;
 }
@@ -98,18 +137,46 @@ async function addFile(file, limit) {
   return id;
 }
 
-function fileInput(accept, action, multiple = false) {
+function filePicker(label, accept, action, multiple = false, compact = false) {
+  const area = element('label', { className: compact ? 'drop-zone compact-drop' : 'drop-zone' });
   const input = element('input', { type: 'file', accept, multiple });
-  input.addEventListener('change', async () => {
+  input.setAttribute('aria-label', label);
+  const description = element('span', { className: 'drop-copy' });
+  description.append(element('strong', { textContent: label }));
+  if (!compact) description.append(element('small', { textContent: multiple ? 'Перетащите файлы или выберите их' : 'Перетащите файл или выберите его' }));
+  area.append(icon('upload'), description, input);
+
+  async function upload(files) {
+    if (!files.length || input.disabled) return;
+    const valid = files.filter(file => acceptsFile(file, accept));
+    if (!valid.length) { report('Этот формат файла не поддерживается.', true); return; }
+    input.disabled = true;
+    area.setAttribute('aria-busy', 'true');
+    try {
+      await action(multiple ? valid : valid.slice(0, 1));
+      if (valid.length !== files.length) report('Файлы неподдерживаемых форматов пропущены.', true);
+    } catch (error) { report(error.message || 'Не удалось открыть файл.', true); }
+    finally { input.disabled = false; area.removeAttribute('aria-busy'); }
+  }
+  input.addEventListener('change', () => {
     const files = [...input.files];
     input.value = '';
-    if (!files.length) return;
-    input.disabled = true;
-    try { await action(files); }
-    catch (error) { report(error.message || 'Не удалось открыть файл.', true); }
-    finally { input.disabled = false; }
+    upload(files);
   });
-  return input;
+  area.addEventListener('dragover', event => {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    area.classList.toggle('is-dragging', !input.disabled);
+    event.dataTransfer.dropEffect = input.disabled ? 'none' : 'copy';
+  });
+  area.addEventListener('dragleave', () => area.classList.remove('is-dragging'));
+  area.addEventListener('drop', event => {
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    area.classList.remove('is-dragging');
+    upload([...event.dataTransfer.files]);
+  });
+  return area;
 }
 
 function refreshVisibility() {
@@ -132,7 +199,7 @@ function refreshVisibility() {
 function field(container, [key, label, type, spec]) {
   const row = element('div', { className: type === 'checkbox' ? 'field check' : 'field' });
   const caption = element('label');
-  const name = element('span', { textContent: label });
+  const name = element('span', { textContent: label, className: 'field-label' });
   if (type === 'image' || type === 'font') {
     const info = element('div', { className: 'file-info' });
     const refresh = () => {
@@ -143,7 +210,7 @@ function field(container, [key, label, type, spec]) {
       else info.append('Шрифт загружен');
       info.append(button('Удалить', () => { delete project.files[key]; refresh(); changed(); }, 'Удалить ' + label));
     };
-    const input = fileInput(type === 'image' ? 'image/*' : '.woff,.woff2,.ttf,.otf', async ([file]) => {
+    const picker = filePicker(label, type === 'image' ? 'image/*' : '.woff,.woff2,.ttf,.otf', async ([file]) => {
       if (type === 'font') {
         const font = new FontFace('DobbleValidation', await file.arrayBuffer());
         await font.load();
@@ -152,10 +219,35 @@ function field(container, [key, label, type, spec]) {
       refresh();
       changed();
     });
-    input.setAttribute('aria-label', label);
-    caption.append(name, input);
-    row.append(caption, info);
-    row.style.gridTemplateColumns = '1fr';
+    row.classList.add('file-field');
+    row.append(picker, info);
+    controls.set(key, { row, refresh });
+  } else if (key === 'shape') {
+    const group = element('fieldset', { className: 'shape-field' });
+    group.append(element('legend', { textContent: label }));
+    const choices = element('div', { className: 'shape-choices' });
+    const radios = Object.entries(spec).map(([value, title]) => {
+      const option = element('label', { className: 'shape-choice' });
+      const radio = element('input', { type: 'radio', name: 'card-shape', value });
+      const sample = element('span', { className: 'shape-sample' });
+      sample.dataset.shape = value;
+      sample.setAttribute('aria-hidden', 'true');
+      radio.addEventListener('change', () => {
+        project.settings.shape = radio.value;
+        changed();
+      });
+      option.append(radio, sample, element('span', { textContent: title }));
+      choices.append(option);
+      return radio;
+    });
+    group.append(choices);
+    const refresh = () => { for (const radio of radios) radio.checked = radio.value === project.settings.shape; };
+    row.classList.add('shape-row');
+    row.append(group, button('Сбросить', () => {
+      project.settings.shape = defaults.shape;
+      refresh();
+      changed();
+    }, 'Сбросить: ' + label));
     controls.set(key, { row, refresh });
   } else {
     const input = type === 'select' ? options(spec) : type === 'textarea' ? element('textarea', { rows: 2 }) : element('input', { type });
@@ -176,11 +268,12 @@ function field(container, [key, label, type, spec]) {
     input.setAttribute('aria-label', label);
     caption.append(name, input);
     if (type === 'range') caption.append(readout);
-    row.append(caption, button('Сбросить', () => {
+    const reset = button('Сбросить', () => {
       project.settings[key] = defaults[key];
       refresh();
       changed();
-    }, 'Сбросить: ' + label));
+    }, 'Сбросить: ' + label);
+    row.append(caption, reset);
     controls.set(key, { row, refresh });
   }
   container.append(row);
@@ -190,6 +283,7 @@ const list = element('ul', { className: 'symbol-list' });
 function symbolRow(symbol) {
   const row = element('li');
   const rebuild = () => row.replaceWith(symbolRow(symbol));
+  row.className = symbol.file ? 'material-card has-picture' : 'material-card';
   const kind = options(Object.fromEntries(symbolKinds.filter(type => symbol.file ? ['image', 'mixed'].includes(type) : !['image', 'mixed'].includes(type))
     .map(type => [type, kindLabels[type]])));
   kind.value = symbol.kind;
@@ -213,15 +307,11 @@ function symbolRow(symbol) {
   });
   caption.append(input);
   row.append(caption);
-  if (symbol.file) {
-    const replace = element('label', { textContent: 'Заменить изображение' });
-    replace.append(fileInput('image/*', async ([file]) => {
-      symbol.file = await addFile(file, 1024);
-      rebuild();
-      changed();
-    }));
-    row.append(replace);
-  }
+  if (symbol.file) row.append(filePicker('Заменить изображение', 'image/*', async ([file]) => {
+    symbol.file = await addFile(file, 1024);
+    rebuild();
+    changed();
+  }, false, true));
   row.append(button('Удалить', () => {
     project.symbols = project.symbols.filter(item => item !== symbol);
     row.remove();
@@ -237,8 +327,7 @@ function renderSymbols() {
 }
 
 const material = panel('Игровой материал', true);
-const upload = element('label', { textContent: 'Добавить изображения' });
-upload.append(fileInput('image/*', async files => {
+const upload = filePicker('Добавить изображения', 'image/*', async files => {
   let failures = 0;
   for (const file of files) try {
     const id = await addFile(file, 1024);
@@ -249,7 +338,7 @@ upload.append(fileInput('image/*', async files => {
   renderSymbols();
   changed();
   if (failures) report(`Не удалось открыть изображений: ${failures}.`, true);
-}, true));
+}, true);
 const type = options({ letter: 'Буквы', syllable: 'Слоги', word: 'Слова', digit: 'Числа' });
 const textInput = element('textarea', { placeholder: 'По одному символу на строку', rows: 3 });
 const textLabel = element('label', { textContent: 'Текстовые символы' });
@@ -278,7 +367,9 @@ for (const [key, fallback] of Object.entries(defaultCopy)) {
   const refresh = () => { input.value = project.text[key] ?? fallback; };
   label.append(input);
   if (fallback.includes('{')) label.append(element('small', { textContent: fallback.match(/\{\w+\}/g).join(' ') }));
-  copies.append(label, button('Сбросить: ' + labels[key], () => { project.text[key] = fallback; refresh(); changed(); }));
+  const row = element('div', { className: 'field' });
+  row.append(label, button('Сбросить: ' + labels[key], () => { project.text[key] = fallback; refresh(); changed(); }));
+  copies.append(row);
   input.addEventListener('input', () => { project.text[key] = input.value; changed(); });
   controls.set('copy:' + key, { refresh });
 }
@@ -294,7 +385,11 @@ for (const [event, labelText] of Object.entries(soundEvents)) {
   const readout = element('output');
   const volume = element('label', { textContent: 'Громкость события' });
   volume.append(gain, readout);
-  const file = element('label', { textContent: 'Загрузить или заменить аудио' });
+  const file = filePicker('Загрузить или заменить аудио', 'audio/*,.mp3,.ogg,.wav', async ([uploaded]) => {
+    project.sounds[event].file = await addFile(uploaded);
+    refresh();
+    changed();
+  });
   const refresh = () => {
     const entry = project.sounds[event];
     select.value = entry.choice;
@@ -303,11 +398,6 @@ for (const [event, labelText] of Object.entries(soundEvents)) {
     file.hidden = entry.choice !== 'custom';
     remove.hidden = !entry.file;
   };
-  file.append(fileInput('audio/*,.mp3,.ogg,.wav', async ([uploaded]) => {
-    project.sounds[event].file = await addFile(uploaded);
-    refresh();
-    changed();
-  }));
   const remove = button('Удалить файл', () => {
     delete project.sounds[event].file;
     refresh();
@@ -331,7 +421,7 @@ for (const [event, labelText] of Object.entries(soundEvents)) {
 }
 
 taskEditor = initTasksEditor({
-  project, panel, make: element, button, options, fileInput, addFile, changed, report,
+  project, panel, make: element, button, options, filePicker, addFile, changed, report,
   preview(task) {
     if (!previewReady) return;
     updatePreview();

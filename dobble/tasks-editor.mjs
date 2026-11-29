@@ -6,7 +6,7 @@ const speechPrompts = [
   'Раздели слово на слоги.', 'Определи место звука в слове.', 'Посчитай от одного до пяти.',
 ];
 
-export function initTasksEditor({ project, panel, make, button, options, fileInput, addFile, changed, preview, report }) {
+export function initTasksEditor({ project, panel, make, button, options, filePicker, addFile, changed, preview, report }) {
   const content = panel('Задания');
   const schedule = make('fieldset');
   schedule.append(make('legend', { textContent: 'Появление заданий' }));
@@ -78,12 +78,11 @@ export function initTasksEditor({ project, panel, make, button, options, fileInp
     ['buttonText', 'Цвет текста кнопок задания'], ['buttonRadius', 'Скругление кнопок задания', [0, 32, 1, ' пкс']],
     ['imageSize', 'Размер изображений задания', [25, 100, 1, '%']],
   ]) control(designFields, style, taskWindowDefaults, key, label, spec);
-  const backdrop = make('label', { textContent: 'Подложка окна задания' });
-  backdrop.append(fileInput('image/*', async ([file]) => {
+  const backdrop = filePicker('Подложка окна задания', 'image/*', async ([file]) => {
     project.files.taskBackdrop = await addFile(file, 1600);
     refreshBackdrop();
     changed();
-  }));
+  });
   const removeBackdrop = button('Удалить подложку окна', () => {
     delete project.files.taskBackdrop;
     refreshBackdrop();

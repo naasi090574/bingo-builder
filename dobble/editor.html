@@ -8,21 +8,26 @@
   <script type="module" src="editor.mjs"></script>
 </head>
 <body>
-  <header class="masthead"><div class="shell header">
-    <a href="../">← Все конструкторы</a>
-    <h1>Редактор Доббля</h1>
-    <div class="actions">
-      <button type="button" id="save">Сохранить локально</button>
-      <button type="button" id="test" class="primary">Тестировать игру</button>
+  <header class="masthead">
+    <div class="shell header">
+      <a class="home-link with-icon" href="../" data-icon="home">Все конструкторы</a>
+      <div class="editor-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><h1>Редактор Доббля</h1></div>
+      <div class="actions toolbar">
+        <button type="button" id="save" class="with-icon" data-icon="save" title="Сохранить в этом браузере">Сохранить</button>
+        <button type="button" id="test" class="primary with-icon" data-icon="play">Тестировать игру</button>
+      </div>
     </div>
-  </div></header>
+  </header>
   <main class="shell editor">
+    <nav class="section-nav" aria-label="Разделы настроек"></nav>
     <div id="settings" class="settings"></div>
-    <aside class="preview">
-      <div class="preview-heading"><h2>Предпросмотр</h2><button type="button" id="shuffle">Перемешать символы</button></div>
-      <iframe src="./?preview=1" title="Предпросмотр Доббля"></iframe>
-      <p id="capacity" role="status"></p>
-      <p id="weight"></p>
+    <aside class="preview" aria-labelledby="preview-title">
+      <div class="preview-heading">
+        <h2 id="preview-title" class="with-icon" data-icon="preview">Предпросмотр</h2>
+        <button type="button" id="shuffle" class="with-icon" data-icon="shuffle">Перемешать символы</button>
+      </div>
+      <div class="preview-stage"><iframe src="./?preview=1" title="Предпросмотр Доббля"></iframe></div>
+      <div class="preview-meta"><p id="capacity" role="status"></p><p id="weight"></p></div>
       <p id="status" role="status"></p>
     </aside>
   </main>
