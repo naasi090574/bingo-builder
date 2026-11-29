@@ -41,18 +41,24 @@
   height: 100%;
   gap: var(--gap);
 }
-body[data-double-shape="rectangle"] .double-cards { --card-aspect: 1.3; }
+#task[data-double-area-shape="rectangle"] .double-cards,
+body[data-double-shape="rectangle"] #task:not([data-double-area-shape]) .double-cards {
+  --card-aspect: 1.3;
+}
 .double-card {
   position: relative;
   width: calc(min((100cqw - var(--gap)) / 2, 100cqh * var(--card-aspect)) * min(1, var(--double-card-size, 1) / 1.08));
   aspect-ratio: var(--card-aspect);
   flex: none;
   container-type: size;
-  border-radius: 50%;
+  border-radius: var(--double-area-radius, 8px);
   background: color-mix(in srgb, var(--double-background, #182235) var(--double-opacity, 100%), transparent);
   box-shadow: inset 0 0 0 var(--double-border-width, 2px) var(--double-border, #50617a);
 }
-body:is([data-double-shape="rectangle"], [data-double-shape="square"]) .double-card { border-radius: 8px; }
+#task[data-double-area-shape="circle"] .double-card,
+body:not([data-double-shape="rectangle"], [data-double-shape="square"]) #task:not([data-double-area-shape]) .double-card {
+  border-radius: 50%;
+}
 .double-element {
   position: absolute;
   translate: -50% -50%;

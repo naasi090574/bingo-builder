@@ -270,7 +270,10 @@ function applyIndividualTaskAppearance({ typography, design, useGeneralAppearanc
       if (!field) continue;
       const name = `--task-custom-${group}-${key}`;
       const value = taskAppearanceValue(field, design?.[group]?.[key]);
-      if (key === 'shape') {
+      if (key === 'doubleShape') {
+        if (value) task.dataset.doubleAreaShape = value;
+        else delete task.dataset.doubleAreaShape;
+      } else if (key === 'shape') {
         if (value) task.dataset[`highlight${group}`] = value;
         else delete task.dataset[`highlight${group}`];
       } else if (value) task.style.setProperty(name, value);

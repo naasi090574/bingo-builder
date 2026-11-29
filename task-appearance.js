@@ -33,7 +33,11 @@ const taskAppearanceGroups = {
     thickness: ['Толщина рамки', 1, 0, 16, ' пкс'],
     borderOpacity: null,
   }],
-  area: ['Игровые области', taskSurfaceFields],
+  area: ['Игровые области', {
+    doubleShape: ['Форма игрового поля', 'circle', { circle: 'Круг', square: 'Квадрат', rectangle: 'Прямоугольник' }],
+    ...taskSurfaceFields,
+    thickness: ['Толщина рамки', 1, 0, 12, ' пкс'],
+  }],
   card: ['Карточки и изображения', taskSurfaceFields],
   selected: ['Выделение выбранного элемента', taskHighlightFields('#aebcff')],
   right: ['Выделение правильного ответа', taskHighlightFields('#6bf4c1')],

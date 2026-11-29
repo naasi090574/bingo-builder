@@ -31,6 +31,13 @@ function updateTaskAppearancePreview() {
 }
 
 function taskAppearanceDefault(group, key, fallback) {
+  if (group === 'area' && taskDraft.type === 'double') {
+    const names = {
+      doubleShape: 'doubleShape', background: 'doubleBackground', opacity: 'doubleOpacity',
+      border: 'doubleBorder', thickness: 'doubleBorderWidth',
+    };
+    return appearanceForm.elements[names[key]]?.value ?? (key === 'radius' ? 8 : fallback);
+  }
   const surfacePrefix = group === 'card'
     ? (taskDraft.type === 'sorting' ? 'sortingItem' : 'choiceOption')
     : (taskDraft.type === 'sorting' ? 'sortingGroup' : 'choiceDrop');
@@ -132,8 +139,14 @@ const visualTaskFields = Object.entries(taskAppearanceGroups).map(([key, [title,
   function updateOutputs() {
     for (const { control, output, unit } of controls) if (unit) output.value = control.value + unit;
   }
+  function updateShapeControls() {
+    if (key !== 'area' || taskDraft.type !== 'double') return;
+    const shape = controls.find(field => field.name === 'doubleShape');
+    controls.find(field => field.name === 'radius').row.hidden = shape.control.value === 'circle';
+  }
   group.addEventListener('input', () => {
     fields.hidden = checkbox.checked;
+    updateShapeControls();
     updateOutputs();
     const design = { ...taskDraft.design };
     if (checkbox.checked) delete design[key];
@@ -142,10 +155,18 @@ const visualTaskFields = Object.entries(taskAppearanceGroups).map(([key, [title,
       ...Object.fromEntries(controls.filter(({ row }) => !row.hidden)
         .map(({ name, control }) => [name, control.value])),
     };
+    if (checkbox.checked) resetControls();
     taskDraft.design = Object.keys(design).length ? design : undefined;
     updateTaskAppearancePreview();
   });
-  return { key, group, fields, checkbox, controls, updateOutputs };
+  function resetControls(saved) {
+    for (const { name, control, definition } of controls) {
+      control.value = saved?.[name] ?? taskAppearanceDefault(key, name, definition[1]);
+    }
+    updateShapeControls();
+    updateOutputs();
+  }
+  return { key, group, fields, checkbox, controls, resetControls };
 });
 
 function renderIndividualTaskAppearance(reset = true) {
@@ -169,21 +190,21 @@ function renderIndividualTaskAppearance(reset = true) {
     }
     updateOutputs();
   }
-  for (const { key, group, checkbox, fields, controls, updateOutputs } of visualTaskFields) {
+  for (const { key, group, checkbox, fields, controls, resetControls } of visualTaskFields) {
     if (reset) group.open = false;
     group.hidden = (taskHighlightGroups.includes(key) && !taskHighlightTypes.includes(type)) ||
       (key === 'area' && (!taskAreaTypes.includes(type) || (type === 'choice' && taskDraft.method !== 'drag')));
     const saved = taskDraft.design?.[key];
     checkbox.checked = !saved;
     fields.hidden = checkbox.checked;
-    for (const { name, row, control, definition } of controls) {
+    for (const { name, row, control } of controls) {
       row.hidden = (name === 'groupHeight' && type !== 'sorting') ||
         (name === 'width' && (!taskAreaTypes.includes(type) || type === 'choice')) ||
         (name === 'dropWidth' && (type !== 'choice' || taskDraft.method !== 'drag')) ||
-        (key === 'area' && name === 'radius' && type === 'double' && appearanceForm.elements.doubleShape.value === 'circle');
-      control.value = saved?.[name] ?? taskAppearanceDefault(key, name, definition[1]);
+        (name === 'doubleShape' && type !== 'double');
+      if (key === 'area' && name === 'thickness') control.max = type === 'double' ? 12 : 10;
     }
-    updateOutputs();
+    resetControls(saved);
   }
 }
 

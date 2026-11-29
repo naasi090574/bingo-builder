@@ -438,11 +438,16 @@ test('double tasks deal one common ID and preserve manual mixed rounds', async (
       assert.equal(validDoubleRound(dealDoubleRound(ids, size, () => .4), size, eligible), true);
     }
     const round = dealDoubleRound(ids, 7, () => .4);
+    const area = {
+      doubleShape: 'rectangle', background: '#ffeeaa', opacity: '64',
+      border: '#331122', thickness: '12', borderOpacity: '40', radius: '24',
+    };
     data.tasks = [{ ...data.tasks[0], type: 'double', display: 'mixed', cardSize: 7,
-      roundOrder: 'sequential', roundMode: 'manual', answerMode: 'pair', roundCount: 1, elements, rounds: [round] }];
+      roundOrder: 'sequential', roundMode: 'manual', answerMode: 'pair', roundCount: 1, elements, rounds: [round], design: { area } }];
     const [restored] = (await importProjectFile(await exportProjectFile(data))).tasks;
     assert.equal(restored.display, 'mixed');
     assert.equal(restored.answerMode, 'pair');
+    assert.deepEqual(restored.design.area, area);
     assert.deepEqual(restored.rounds[0], round);
     assert.equal(await restored.elements[0].media.image.text(), 'element image');
     data.tasks[0].rounds[0].right = [...round.left];

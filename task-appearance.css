@@ -9,7 +9,7 @@
 }
 
 #task[data-custom-area] :is(.choice-drop, .sorting-group, .sorting-pool:not(.is-empty),
-  .pairs-column, .sequence-empty, .memory-strip, .double-card,
+  .pairs-column, .sequence-empty, .memory-strip,
   .missing-grid.show-holes[data-phase="recall"] .will-disappear) {
   background: color-mix(in srgb, var(--task-custom-area-background) var(--task-custom-area-opacity), transparent);
   border-color: transparent;
@@ -17,8 +17,13 @@
   box-shadow: inset 0 0 0 var(--task-custom-area-thickness)
     color-mix(in srgb, var(--task-custom-area-border) var(--task-custom-area-borderOpacity), transparent);
 }
-body[data-double-shape="circle"] #task[data-custom-area] .double-card {
-  border-radius: 50%;
+#task[data-custom-area] .double-card {
+  --double-area-radius: var(--task-custom-area-radius, 8px);
+  background: color-mix(in srgb, var(--task-custom-area-background, var(--double-background, #182235))
+    var(--task-custom-area-opacity, var(--double-opacity, 100%)), transparent);
+  box-shadow: inset 0 0 0 var(--task-custom-area-thickness, var(--double-border-width, 2px))
+    color-mix(in srgb, var(--task-custom-area-border, var(--double-border, #50617a))
+    var(--task-custom-area-borderOpacity, 100%), transparent);
 }
 #task[data-custom-area] .missing-grid.show-holes[data-phase="recall"] .will-disappear::after {
   border: none;
