@@ -37,7 +37,7 @@ export const sections = [
     range('paddingX', 'Горизонтальные отступы символов', 0, 30), range('paddingY', 'Вертикальные отступы символов', 0, 30),
   ]],
   ['Дизайн игровых полей', [
-    select('shape', 'Форма поля', { circle: 'Круг', square: 'Квадрат', rectangle: 'Прямоугольник', rounded: 'Скруглённый квадрат' }),
+    select('shape', 'Форма поля', { circle: 'Круг', square: 'Квадрат', rectangle: 'Прямоугольник', rounded: 'Скруглённый квадрат', image: 'По контуру картинки' }),
     ['backdrop', 'Подложка поля', 'image'], toggle('noCardFill', 'Отключить фон поля'),
     toggle('noCardBorder', 'Отключить рамку поля'),
     range('cardSize', 'Размер поля', 45, 120), range('cardGap', 'Расстояние между полями', 0, 48, ' пкс'),

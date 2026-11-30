@@ -117,6 +117,13 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
 .card[data-shape="square"] { border-radius: 0; }
 .card[data-shape="circle"] { border-radius: 50%; }
 .card[data-shape="rectangle"] { --ratio: 1.36; }
+.card[data-shape="image"] {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-size: contain;
+  box-shadow: none;
+}
 .symbols { position: absolute; inset: var(--inset-y, 8%) var(--inset-x, 8%); }
 .symbol {
   position: absolute;

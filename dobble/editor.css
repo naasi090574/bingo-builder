@@ -257,6 +257,11 @@ label:has(> input[type="checkbox"]) > input:checked::before { left: 1.1rem; }
 .shape-sample { width: 1.65rem; aspect-ratio: 1; border: 2px solid currentColor; background: #fff; }
 .shape-sample[data-shape="circle"] { border-radius: 50%; }
 .shape-sample[data-shape="rounded"] { border-radius: 7px; }
+.shape-sample[data-shape="image"] {
+  border: 0;
+  background: currentColor;
+  clip-path: polygon(50% 2%, 76% 37%, 67% 37%, 89% 68%, 74% 68%, 100% 86%, 58% 86%, 58% 100%, 42% 100%, 42% 86%, 0 86%, 26% 68%, 11% 68%, 33% 37%, 24% 37%);
+}
 .shape-sample[data-shape="rectangle"] { width: 2.1rem; aspect-ratio: 1.45; border-radius: 2px; }
 
 .file-field { grid-template-columns: 1fr; gap: .45rem; }

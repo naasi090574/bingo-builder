@@ -653,7 +653,7 @@ function refreshCards() {
     card.dataset.shape = options.shape;
     card.style.backgroundImage = options.backdrop ? `url("${options.backdrop}")` : '';
     const inner = (100 - options.innerSize) / 2;
-    const base = options.shape === 'circle' ? 14.65 : options.shape === 'square' ? 0 : options.radius * (1 - Math.SQRT1_2);
+    const base = options.shape === 'circle' ? 14.65 : ['square', 'image'].includes(options.shape) ? 0 : options.radius * (1 - Math.SQRT1_2);
     set(card, {
       'card-fill': options.noCardFill ? 'transparent' : `color-mix(in srgb, ${options.cardColor} ${options.cardOpacity}%, transparent)`,
       'card-border': options.cardBorder, 'border-width': options.noCardBorder ? '0px' : px('borderWidth'),
