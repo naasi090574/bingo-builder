@@ -14,7 +14,7 @@ const status = $('#status');
 const sectionNav = $('.section-nav');
 const sectionIcons = {
   'Игровой материал': 'material', 'О проекте': 'project', 'Правила игры': 'rules', 'Дизайн карточек (символов)': 'material', 'Дизайн игровых полей': 'cards',
-  'Оформление игры': 'palette', 'Прогресс раундов': 'cards', 'Положение счётчика раундов': 'text', 'Таймер': 'rules', 'Нижние кнопки игры': 'text',
+  'Оформление игры': 'palette', 'Прогресс раундов': 'cards', 'Положение счётчика раундов': 'text', 'Таймер': 'rules', 'Нижние кнопки игры': 'text', 'Подсветка ответов': 'palette',
   ...Object.fromEntries(Object.values(textStyleGroups).map(title => [title, 'type'])), 'Шрифт символов': 'type', 'Шрифт интерфейса': 'type',
   'Игровые надписи': 'text', 'Звук': 'audio', 'Задания': 'tasks',
 };
@@ -509,6 +509,12 @@ for (const [title, fields] of sections) {
       field(target, descriptor);
     }
   } else for (const descriptor of fields) field(group, descriptor);
+  if (title === 'Подсветка ответов') {
+    group.prepend(button('Показать правильный ответ', () =>
+      frame.contentWindow.postMessage({ type: 'dobble:preview-match' }, location.origin)));
+    group.append(button('Показать неправильный ответ', () =>
+      frame.contentWindow.postMessage({ type: 'dobble:preview-wrong' }, location.origin)));
+  }
   if (title === 'Нижние кнопки игры') {
     const sample = button('Показать «Далее» в предпросмотре', () => {
       const shown = sample.getAttribute('aria-pressed') !== 'true';
@@ -645,7 +651,6 @@ $('#preview-awards').addEventListener('click', event => {
   button.setAttribute('aria-pressed', String(shown));
   frame.contentWindow.postMessage({ type: 'dobble:preview-awards', shown }, location.origin);
 });
-$('#preview-match').addEventListener('click', () => frame.contentWindow.postMessage({ type: 'dobble:preview-match' }, location.origin));
 let currentRoundKey;
 let layoutSlots = {};
 

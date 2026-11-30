@@ -92,7 +92,6 @@ let earned = new Set();
 let previewHighlight;
 let previewAwards = false;
 let previewNext = false;
-let previewHighlightTimer;
 const achievements = $('#achievements');
 let achievementSlots = [];
 let achievementCount = 0;
@@ -555,7 +554,7 @@ function refreshCards() {
     'timer-fill': options.timerFill, 'timer-button-fill': options.timerButtonFill, 'timer-bar': options.timerBarColor, 'timer-bar-track': options.timerBarTrack, 'timer-opacity': percent('timerOpacity'), 'timer-warning': options.timerWarningColor,
     'timer-backdrop': options.timerBackdrop ? `url("${options.timerBackdrop}")` : 'none',
     'mute-size': px('muteSize'), 'mute-color': options.muteColor, 'mute-x': percent('muteX'), 'mute-y': percent('muteY'),
-    'button-color': options.buttonColor, 'button-text': options.buttonText, 'match-color': options.matchColor,
+    'button-color': options.buttonColor, 'button-text': options.buttonText, 'match-color': options.matchColor, 'wrong-color': options.wrongColor,
     'button-border-color': options.buttonBorderColor, 'button-border-width': px('buttonBorderWidth'),
     'button-radius': px('buttonRadius'),
     'ui-font': fontFamily('ui'), 'ui-color': options.uiColor, 'ui-size': options.uiSize / 100, 'ui-weight': options.uiWeight,
@@ -780,7 +779,8 @@ function renderStatus() {
   feedback.hidden = editing || solved || options.hideFeedback;
   correctFeedback.hidden = options.hideFeedback || !solved;
   correctFeedback.textContent = solved ? copy('correct') : '';
-  const previewMatch = previewHighlight ? game.match : null;
+  const previewMatch = previewHighlight === 'correct' ? game.match : null;
+  const previewWrong = previewHighlight === 'wrong' ? game.pair[0].find(id => id !== game.match) : null;
   for (const [index, entry] of cards.entries()) {
     const side = Number(index !== 0);
     const current = index === opponent + 1;
@@ -791,6 +791,7 @@ function renderStatus() {
       button.setAttribute('aria-pressed', String((!side || current) && game.selection?.side === side && game.selection.id === id));
       const highlighted = (!side || current) && ((!finished && correct === id) || id === previewMatch);
       button.toggleAttribute('data-match', highlighted);
+      button.toggleAttribute('data-preview-wrong', !side && id === previewWrong);
     }
   }
   if (editing) {
@@ -887,7 +888,6 @@ function enterRound() {
   matched = new Map();
   matchStartedAt = -Infinity;
   previewHighlight = false;
-  clearTimeout(previewHighlightTimer);
   renderTable();
   renderStatus();
   idleId = defer(() => { prefetch(); warmTask(); });
@@ -1167,14 +1167,10 @@ if (editorPreview) {
       renderAchievements();
       return;
     }
-    if (event.data?.type === 'dobble:preview-match' && game) {
-      clearTimeout(previewHighlightTimer);
-      previewHighlight = false;
+    if (['dobble:preview-match', 'dobble:preview-wrong'].includes(event.data?.type) && game) {
+      const sample = event.data.type === 'dobble:preview-match' ? 'correct' : 'wrong';
+      previewHighlight = previewHighlight === sample ? false : sample;
       renderStatus();
-      void arena.offsetWidth;
-      previewHighlight = true;
-      renderStatus();
-      previewHighlightTimer = setTimeout(() => { previewHighlight = false; renderStatus(); }, Math.max(1100, options.matchDuration + 200));
       return;
     }
     if (event.data?.type === 'dobble:layout-field' && isEditingLayout() && cards?.[event.data.field]) {

@@ -150,13 +150,13 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   text-shadow: 0 0 3px white;
   animation: award-in var(--match-duration) ease-out;
 }
-.symbol[data-wrong] {
-  box-shadow: inset 0 0 0 3px #bd243f;
-  background-color: #fce5ea;
+.symbol:is([data-wrong], [data-preview-wrong]) {
+  box-shadow: inset 0 0 0 3px var(--wrong-color, #bd243f);
+  background-color: color-mix(in srgb, var(--wrong-color, #bd243f) 15%, white);
   animation: shake .24s ease-in-out;
 }
 @keyframes shake { 30% { translate: -2px; } 70% { translate: 2px; } }
-@media (prefers-reduced-motion: reduce) { .symbol[data-wrong] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .symbol:is([data-wrong], [data-preview-wrong]) { animation: none; } }
 
 [data-layout-editing] .symbol { cursor: grab; touch-action: none; }
 [data-layout-editing] .symbol:active { cursor: grabbing; }
