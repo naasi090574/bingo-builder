@@ -556,7 +556,7 @@ function refreshCards() {
     'mute-size': px('muteSize'), 'mute-color': options.muteColor, 'mute-x': percent('muteX'), 'mute-y': percent('muteY'),
     'button-color': options.buttonColor, 'button-text': options.buttonText, 'match-color': options.matchColor, 'wrong-color': options.wrongColor,
     'button-border-color': options.buttonBorderColor, 'button-border-width': px('buttonBorderWidth'),
-    'button-radius': px('buttonRadius'),
+    'button-border-opacity': percent('buttonBorderOpacity'), 'button-radius': px('buttonRadius'),
     'ui-font': fontFamily('ui'), 'ui-color': options.uiColor, 'ui-size': options.uiSize / 100, 'ui-weight': options.uiWeight,
     'ui-spacing': px('uiSpacing'), 'card-gap': px('cardGap'), 'card-size': options.cardSize / 100,
     'bar-width': percent('barWidth'), 'bar-side': options.barSide, 'controls-width': percent('controlsWidth'),

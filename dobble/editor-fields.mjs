@@ -83,6 +83,7 @@ export const sections = [
     color('buttonColor', 'Цвет фона кнопок'), color('buttonText', 'Цвет текста кнопок'),
     range('buttonBorderWidth', 'Толщина рамки кнопок', 0, 8, ' пкс'),
     color('buttonBorderColor', 'Цвет рамки кнопок'),
+    range('buttonBorderOpacity', 'Непрозрачность рамки кнопок', 0, 100),
     range('buttonRadius', 'Скругление углов кнопок', 0, 30, ' пкс'),
     range('controlsWidth', 'Ширина нижней панели', 25, 100),
     select('controlsSide', 'Положение нижней панели', { start: 'Слева', center: 'По центру', end: 'Справа' }),
