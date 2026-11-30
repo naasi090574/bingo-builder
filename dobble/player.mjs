@@ -102,6 +102,7 @@ let earned = new Set();
 let previewHighlight;
 let previewAwards = false;
 let previewButton;
+let previewFinale = false;
 let buttonExample = $('#button-example');
 const achievements = $('#achievements');
 let achievementSlots = [];
@@ -773,7 +774,8 @@ function renderStatus() {
   teacher.hidden = editing || finished || !hasTasks() || project.taskSettings.mode !== 'teacher';
   teacher.disabled = Boolean(taskOwner);
   next.hidden = editing || game.state !== 'answered';
-  if (previewButton && !buttonExample) {
+  const example = previewFinale ? (options.finishReplay && !celebrating ? 'restart' : null) : previewButton;
+  if (example && !buttonExample) {
     buttonExample = document.createElement('button');
     buttonExample.type = 'button';
     buttonExample.id = 'button-example';
@@ -782,9 +784,9 @@ function renderStatus() {
     next.parentElement.append(buttonExample);
   }
   if (buttonExample) {
-    buttonExample.hidden = !previewButton;
-    buttonExample.parentElement.toggleAttribute('data-button-example', Boolean(previewButton));
-    if (previewButton) setButtonCopy(buttonExample, previewButton, '→');
+    buttonExample.hidden = !example;
+    buttonExample.parentElement.toggleAttribute('data-button-example', Boolean(example));
+    if (example) setButtonCopy(buttonExample, example, example === 'restart' ? '↻' : '→');
   }
   next.disabled = !game.canAdvance;
   setButtonCopy(next, roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
@@ -909,6 +911,17 @@ function styleFinishMessage() {
   style.setProperty('--text-spacing', options.finishTextSpacing + 'px');
 }
 
+function paintFinale() {
+  const image = gameAssets.get(project?.files.finishArtwork, sourceFiles);
+  finishArtwork.hidden = !image;
+  if (image) finishArtwork.src = image;
+  else finishArtwork.removeAttribute('src');
+  finishMessage.hidden = !options.finishMessageVisible || !options.finishMessage.trim();
+  finishMessage.textContent = finishMessage.hidden ? '' : options.finishMessage;
+  if (!finishMessage.hidden) styleFinishMessage();
+  finishLayer.hidden = false;
+}
+
 function stopFinale() {
   finaleGeneration++;
   clearTimeout(finaleTimer);
@@ -939,18 +952,11 @@ async function showFinale(preview = false) {
   if (generation !== finaleGeneration) return;
   if (playAfterLoading) play();
   const duration = runtime && !matchMedia('(prefers-reduced-motion: reduce)').matches ? options.finishDuration * 1000 : 0;
-  const image = gameAssets.get(project?.files.finishArtwork, sourceFiles);
-  finishArtwork.hidden = !image;
-  if (image) finishArtwork.src = image;
-  else finishArtwork.removeAttribute('src');
-  finishMessage.hidden = !options.finishMessageVisible || !options.finishMessage.trim();
-  finishMessage.textContent = finishMessage.hidden ? '' : options.finishMessage;
-  if (!finishMessage.hidden) styleFinishMessage();
-  finishLayer.hidden = false;
+  paintFinale();
   if (duration) runtime.celebrate(finishParticles, options.finishEffect, duration, options.finishIntensity);
   finaleTimer = setTimeout(() => {
     finishParticles.replaceChildren();
-    if (preview) finishLayer.hidden = true;
+    if (preview && !previewFinale) finishLayer.hidden = true;
     celebrating = false;
     renderStatus();
   }, preview ? Math.max(duration, 1500) : duration);
@@ -1314,13 +1320,17 @@ if (editorPreview) {
       return;
     }
     if (event.data?.type !== 'dobble:preview') return;
+    const wasShowingFinale = previewFinale;
     previewButton = event.data.buttonExample;
+    previewFinale = event.data.finaleExample === true || previewButton === 'restart';
+    if (wasShowingFinale && !previewFinale) stopFinale();
     const snapshot = event.data.project;
     if (!Object.hasOwn(snapshot, 'roundPlan')) snapshot.roundPlan = project?.roundPlan;
     const ids = activeFileIds(snapshot);
     sourceFiles = Object.fromEntries(Object.entries({ ...sourceFiles, ...snapshot.media }).filter(([id]) => ids.has(id)));
     gameAssets.prune(ids, url => decoded.delete(url));
     applyProject(snapshot);
+    if (previewFinale) paintFinale();
   });
   announce();
 } else if (projectTest) {

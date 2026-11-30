@@ -45,6 +45,7 @@ let previewUpdate;
 let previewReady = false;
 let activeSection = '';
 let buttonExample;
+let finalePanel;
 const gameButtonKeys = ['next', 'finish', 'confirm', 'pass', 'restart', 'teacherTask'];
 
 function element(tag, props = {}) {
@@ -119,7 +120,8 @@ function updatePreview() {
     sentRoundPlan = roundPlan;
     frame.contentWindow.postMessage({ type: 'dobble:preview', project: snapshot,
       buttonExample: activeSection === 'Нижние кнопки игры' && buttonExample?.closest('details').open
-        ? buttonExample.value : null }, location.origin);
+        ? buttonExample.value : null,
+      finaleExample: activeSection === 'Завершение игры' && Boolean(finalePanel?.open) }, location.origin);
   });
 }
 
@@ -522,6 +524,12 @@ for (const [title, fields] of sections) {
     }
   } else for (const descriptor of fields) field(group, descriptor);
   if (title === 'Завершение игры') {
+    finalePanel = group.closest('details');
+    finalePanel.addEventListener('toggle', updatePreview);
+    group.addEventListener('focusin', () => {
+      activeSection = title;
+      updatePreview();
+    });
     group.prepend(button('Показать завершение в предпросмотре', () =>
       frame.contentWindow.postMessage({ type: 'dobble:preview-finish' }, location.origin)));
     const listen = button('Прослушать звук завершения', () => {
