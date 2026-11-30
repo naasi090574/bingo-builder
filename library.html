@@ -5,25 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мои игры</title>
 <link rel="stylesheet" href="platform.css">
-<link rel="stylesheet" href="library.css">
+<link rel="stylesheet" href="library.css?v=covers">
 <script defer src="cards.js"></script>
 <script defer src="settings.js"></script>
 <script defer src="projects.js"></script>
 <script defer src="publication-config.js"></script>
 <script defer src="publication-client.js?v=dobble"></script>
   <script defer src="publication-owner.js"></script>
-<script type="module" src="library.mjs"></script>
+<script type="module" src="library.mjs?v=covers"></script>
 </head>
 <body>
 <header class="masthead"><div class="shell header-row"><a class="brand" href="./">Все конструкторы</a></div></header>
 <main class="shell game-library">
-<h1>Мои игры</h1>
-<div class="library-toolbar">
+<div class="library-heading">
+  <h1>Мои игры</h1>
+  <div class="library-toolbar create-actions">
+    <a class="library-create" href="bingo.html">Создать БИНГО</a>
+    <a class="library-create primary" href="dobble/editor.html?new=1">Создать Доббль</a>
+    <label class="import-label">Импорт Доббль <input id="import-dobble" type="file" accept=".dobble"></label>
+  </div>
+</div>
+<div class="library-toolbar library-filters">
+  <label>Поиск по названию <input id="game-search" type="search" placeholder="Название игры"></label>
   <label>Тип игры <select id="game-type" aria-label="Тип игры"><option value="">Все игры</option><option value="bingo">БИНГО</option><option value="dobble">Доббль</option></select></label>
-  <label>Поиск по названию <input id="game-search" type="search"></label>
-  <a href="bingo.html">Создать БИНГО</a>
-  <a href="dobble/editor.html?new=1">Создать Доббль</a>
-  <label class="import-label">Импорт Доббль <input id="import-dobble" type="file" accept=".dobble"></label>
 </div>
 <details id="cloud"><summary>Облако и публикация</summary>
   <form id="cloud-login">
@@ -39,8 +43,9 @@
   <h2>Оформление проекта</h2>
   <label>Название <input name="title" required maxlength="64"></label>
   <label>Комментарий <textarea name="comment" rows="3"></textarea></label>
-  <label>Обложка <input name="cover" type="file" accept="image/*"></label>
-  <label><input name="removeCover" type="checkbox"> Удалить обложку</label>
+  <div id="cover-preview" class="cover-preview" hidden></div>
+  <label>Выбрать свою обложку <input name="cover" type="file" accept="image/*"></label>
+  <label><input name="removeCover" type="checkbox"> Использовать автоматическую обложку</label>
   <div class="library-toolbar"><button>Сохранить</button><button type="button" id="cancel-details">Отмена</button></div>
 </form></dialog>
 <dialog id="embed-details">

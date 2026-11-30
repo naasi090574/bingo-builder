@@ -232,7 +232,9 @@ export async function listDobbleProjects() {
           const value = entry.result;
           if (id !== 'draft' || value.symbols.length || Object.keys(value.files).length || value.tasks.length) {
             list.push({ id, title: value.settings.title, comment: value.settings.teacher,
-              modified: value.modified, cover: value.files.cover });
+              modified: value.modified, cover: value.files.cover,
+              background: value.settings.backgroundMode === 'image' ? value.files.gameBackground : null,
+              pictures: value.symbols.filter(symbol => symbol.file).slice(0, 3).map(symbol => symbol.file) });
           }
         };
       }

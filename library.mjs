@@ -181,6 +181,105 @@ async function updateDetails() {
   status.textContent = 'Изменения сохранены.';
 }
 
+const fallbackPictures = {
+  bingo: ['apple', 'bee', 'duck'],
+  dobble: ['butterfly', 'pear', 'balloon'],
+};
+
+function imageUrl(value) {
+  if (value instanceof Blob) {
+    const url = URL.createObjectURL(value);
+    coverUrls.add(url);
+    return url;
+  }
+  return value || '';
+}
+
+function renderCover(game) {
+  const cover = element('div');
+  cover.className = 'game-cover';
+  cover.dataset.type = game.type;
+  const collage = element('div');
+  collage.className = 'cover-collage';
+  collage.setAttribute('aria-hidden', 'true');
+  cover.append(collage);
+  const setPictures = pictures => {
+    collage.replaceChildren(...pictures.map(picture => {
+      const tile = element('span');
+      const image = element('img');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.src = imageUrl(picture);
+      tile.append(image);
+      return tile;
+    }));
+  };
+  setPictures(fallbackPictures[game.type].map(name => `assets/${name}.png`));
+  const showCover = (source, kind = 'custom') => {
+    if (!source || !cover.isConnected) return;
+    const image = element('img');
+    image.className = 'cover-image';
+    image.alt = '';
+    image.loading = 'lazy';
+    image.addEventListener('load', () => {
+      if (!cover.isConnected || cover.querySelector('.cover-image') !== image) return;
+      cover.dataset.image = kind;
+      collage.hidden = true;
+    }, { once: true });
+    cover.querySelector('.cover-image')?.remove();
+    cover.append(image);
+    image.src = imageUrl(source);
+  };
+  if (game.type === 'bingo') {
+    const appearance = game.data?.appearance;
+    const background = appearance?.values?.backgroundMode === 'image' ? appearance.background : null;
+    const pictures = game.data?.cards?.cards.filter(card => card.image).slice(0, 3).map(card => card.image);
+    if (!game.cover && !background && pictures?.length) setPictures(pictures);
+    if (game.cover || background) queueMicrotask(() => showCover(game.cover ?? background, game.cover ? 'custom' : 'scene'));
+  } else if (game.cover || game.background || game.pictures?.length) {
+    readMedia([game.cover, game.background, ...(game.pictures ?? [])]).then(files => {
+      if (files[game.cover] || files[game.background]) {
+        showCover(files[game.cover] ?? files[game.background], files[game.cover] ? 'custom' : 'scene');
+      } else if (cover.isConnected) {
+        const pictures = (game.pictures ?? []).map(id => files[id]).filter(Boolean);
+        if (pictures.length) setPictures(pictures);
+      }
+    }).catch(() => {});
+  } else if (game.cloud && !game.local) {
+    if (!cloudCovers.has(game.id)) cloudCovers.set(game.id, command('draft-cover', 'draft-' + game.id));
+    cloudCovers.get(game.id).then(({ url }) => {
+      if (url) showCover(checkedStorageUrl(url).href);
+    }).catch(() => {});
+  }
+  return cover;
+}
+
+let selectedCoverUrl;
+function showCoverSelection() {
+  if (selectedCoverUrl) URL.revokeObjectURL(selectedCoverUrl);
+  selectedCoverUrl = undefined;
+  const preview = $('#cover-preview');
+  const file = form.elements.cover.files[0];
+  preview.replaceChildren();
+  if (file) {
+    const image = element('img');
+    image.alt = 'Новая обложка';
+    selectedCoverUrl = URL.createObjectURL(file);
+    image.src = selectedCoverUrl;
+    preview.append(image);
+  } else if (editing) preview.append(renderCover({
+    ...editing, cover: form.elements.removeCover.checked ? null : editing.cover,
+  }));
+  preview.hidden = !preview.childElementCount;
+}
+form.elements.cover.addEventListener('change', showCoverSelection);
+form.elements.removeCover.addEventListener('change', showCoverSelection);
+details.addEventListener('close', () => {
+  if (selectedCoverUrl) URL.revokeObjectURL(selectedCoverUrl);
+  selectedCoverUrl = undefined;
+  $('#cover-preview').replaceChildren();
+});
+
 function render() {
   for (const url of coverUrls) URL.revokeObjectURL(url);
   coverUrls.clear();
@@ -190,36 +289,26 @@ function render() {
   list.replaceChildren(...visible.map(game => {
     const item = element('article');
     item.className = 'game-record';
-    const img = element('img');
-    img.alt = '';
-    img.loading = 'lazy';
-    img.hidden = true;
-    const displayCover = blob => {
-      if (!item.isConnected || !blob) return;
-      const url = URL.createObjectURL(blob);
-      coverUrls.add(url);
-      img.src = url;
-      img.hidden = false;
-    };
-    if (game.cover instanceof Blob) queueMicrotask(() => displayCover(game.cover));
-    else if (game.cover) readMedia([game.cover]).then(files => displayCover(files[game.cover])).catch(() => {});
-    else if (game.cloud && !game.local) {
-      if (!cloudCovers.has(game.id)) cloudCovers.set(game.id, command('draft-cover', 'draft-' + game.id));
-      cloudCovers.get(game.id).then(({ url }) => {
-        if (!url || !item.isConnected) return;
-        img.src = checkedStorageUrl(url).href;
-        img.hidden = false;
-      }).catch(() => {});
-    }
+    const cover = renderCover(game);
+    const badge = element('span', types[game.type]);
+    badge.className = 'game-badge';
+    cover.append(badge);
     const heading = element('h2', game.title);
-    const metadata = element('small', types[game.type] + (game.modified ?
-      ' · ' + new Date(game.modified).toLocaleString('ru-RU') : ''));
+    const metadata = element('small', game.modified ? new Date(game.modified).toLocaleDateString('ru-RU') : '');
     const publication = cloud.publications[game.id];
     const publicationStatus = publication?.published ? 'Опубликована'
       : publication?.generation ? 'Снята с публикации' : token ? 'Не опубликована' : 'Войдите, чтобы увидеть статус публикации';
-    item.append(img, heading, metadata);
-    if (game.comment) item.append(element('p', game.comment));
-    item.append(element('small', publicationStatus + (game.cloud ? ' · В облаке' : '')));
+    const content = element('div');
+    content.className = 'game-content';
+    content.append(heading);
+    if (game.comment) content.append(element('p', game.comment));
+    const info = element('div');
+    info.className = 'game-info';
+    const publicationLabel = element('small', publicationStatus + (game.cloud ? ' · В облаке' : ''));
+    publicationLabel.className = publication?.published ? 'game-status published' : 'game-status';
+    info.append(publicationLabel, metadata);
+    content.append(info);
+    item.append(cover, content);
     const actions = element('div');
     actions.className = 'game-actions';
     const unpublish = async () => {
@@ -230,7 +319,7 @@ function render() {
     if (game.publicOnly) {
       actions.append(button('Ссылка и код iframe', () => showEmbed(game, publication)));
       if (publication.published) actions.append(button('Снять с публикации', unpublish));
-      item.append(actions);
+      content.append(actions);
       return item;
     }
     const editUrl = game.type === 'bingo' ? 'bingo.html?project=' + encodeURIComponent(game.id)
@@ -246,18 +335,31 @@ function render() {
       if (newTab) { anchor.target = '_blank'; anchor.rel = 'noopener'; }
       return anchor;
     };
-    actions.append(localAction('Редактировать', editUrl), localAction('Запустить игру', launchUrl, true),
-      button('Создать копию', () => copyGame(game)), button('Название, комментарий и обложка', () => {
-        editing = game;
-        form.reset();
-        form.elements.title.value = game.title;
-        form.elements.comment.value = game.comment || '';
-        details.showModal();
-      }), button('Удалить', () => removeGame(game)));
+    const play = localAction('Запустить игру', launchUrl, true);
+    play.classList.add('play-game');
+    actions.append(play, localAction('Редактировать', editUrl));
+    const design = button('Название, комментарий и обложка', () => {
+      editing = game;
+      form.reset();
+      form.elements.title.value = game.title;
+      form.elements.comment.value = game.comment || '';
+      details.showModal();
+      showCoverSelection();
+    });
+    design.textContent = 'Оформить';
+    design.setAttribute('aria-label', 'Название, комментарий и обложка');
+    actions.append(design);
+    const menu = element('details');
+    menu.className = 'game-menu';
+    const summary = element('summary', 'Ещё');
+    const extra = element('div');
+    extra.className = 'game-actions';
+    extra.append(button('Создать копию', () => copyGame(game)), button('Удалить', () => removeGame(game)));
+    menu.append(summary, extra);
     if (game.type === 'dobble') {
-      actions.append(button('Экспорт резервной копии', () => exportGame(game)));
-      if (token) actions.append(button('Сохранить в облако', () => cloudSave(game, false)));
-      if (game.cloud && game.local) actions.append(button('Загрузить из облака', async () => {
+      extra.append(button('Экспорт резервной копии', () => exportGame(game)));
+      if (token) extra.append(button('Сохранить в облако', () => cloudSave(game, false)));
+      if (game.cloud && game.local) extra.append(button('Загрузить из облака', async () => {
         if (!confirm('Заменить локальную копию облачным черновиком?')) return;
         await loadCloud(game.id);
         await refresh(false);
@@ -265,9 +367,10 @@ function render() {
       }));
     }
     if (token) actions.append(button(publication?.published ? 'Обновить публикацию' : 'Опубликовать', () => cloudSave(game, true)));
-    if (publication) actions.append(button('Ссылка и код iframe', () => showEmbed(game, publication)));
-    if (publication?.published) actions.append(button('Снять с публикации', unpublish));
-    item.append(actions);
+    if (publication) extra.append(button('Ссылка и код iframe', () => showEmbed(game, publication)));
+    if (publication?.published) extra.append(button('Снять с публикации', unpublish));
+    actions.append(menu);
+    content.append(actions);
     return item;
   }));
   if (!visible.length) list.append(element('p', 'Игры не найдены.'));
