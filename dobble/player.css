@@ -75,7 +75,11 @@ html[data-transparent] .arena { background-color: transparent; }
 .game-bar, .controls { padding-inline: .3em; min-width: 0; border-radius: .35em;
   background: color-mix(in srgb, var(--panel-color, #fff) var(--panel-opacity, 0%), transparent); }
 .game-bar { grid-row: 1; width: var(--bar-width, 100%); justify-self: var(--bar-side, center); }
-.controls { grid-row: 3; width: var(--controls-width, 100%); justify-self: var(--controls-side, center); }
+.controls { grid-row: 3; width: var(--controls-width, 100%); justify-self: var(--controls-side, center);
+  justify-content: var(--controls-side, center);
+  translate: 0 calc(-1 * var(--controls-lift, 0px));
+}
+.controls[data-button-example] > :not(#button-example) { display: none; }
 .arena button:not(.symbol) { background-color: var(--button-color, #5331a5); color: var(--button-text, white); }
 .arena .controls button {
   background-color: color-mix(in srgb, var(--button-color, #5331a5) var(--button-background-opacity, 100%), transparent);

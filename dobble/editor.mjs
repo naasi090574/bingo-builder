@@ -43,6 +43,9 @@ const sentFiles = new Set();
 let sentRoundPlan;
 let previewUpdate;
 let previewReady = false;
+let activeSection = '';
+let buttonExample;
+const gameButtonKeys = ['next', 'finish', 'confirm', 'pass', 'restart', 'teacherTask'];
 
 function element(tag, props = {}) {
   return Object.assign(document.createElement(tag), props);
@@ -76,6 +79,8 @@ function panel(title, open = false) {
   function markActive() {
     sectionNav.querySelector('[aria-current]')?.removeAttribute('aria-current');
     link.setAttribute('aria-current', 'location');
+    activeSection = title;
+    updatePreview();
   }
   link.addEventListener('click', event => {
     event.preventDefault();
@@ -112,7 +117,9 @@ function updatePreview() {
     const snapshot = { ...metadata, media };
     if (sentRoundPlan !== roundPlan) snapshot.roundPlan = roundPlan;
     sentRoundPlan = roundPlan;
-    frame.contentWindow.postMessage({ type: 'dobble:preview', project: snapshot }, location.origin);
+    frame.contentWindow.postMessage({ type: 'dobble:preview', project: snapshot,
+      buttonExample: activeSection === 'Нижние кнопки игры' && buttonExample?.closest('details').open
+        ? buttonExample.value : null }, location.origin);
   });
 }
 
@@ -536,15 +543,18 @@ for (const [title, fields] of sections) {
       frame.contentWindow.postMessage({ type: 'dobble:preview-wrong' }, location.origin)));
   }
   if (title === 'Нижние кнопки игры') {
-    const sample = button('Показать «Далее» в предпросмотре', () => {
-      const shown = sample.getAttribute('aria-pressed') !== 'true';
-      sample.setAttribute('aria-pressed', String(shown));
-      frame.contentWindow.postMessage({ type: 'dobble:preview-next', shown }, location.origin);
+    buttonExample = options(Object.fromEntries(gameButtonKeys.map(key => [key, labels[key]])));
+    const label = element('label', { textContent: 'Кнопка в предпросмотре' });
+    buttonExample.setAttribute('aria-label', 'Кнопка в предпросмотре');
+    label.append(buttonExample);
+    group.prepend(label);
+    buttonExample.addEventListener('change', updatePreview);
+    group.closest('details').addEventListener('toggle', updatePreview);
+    group.addEventListener('focusin', () => {
+      activeSection = title;
+      updatePreview();
     });
-    sample.id = 'preview-next-button';
-    sample.setAttribute('aria-pressed', 'false');
-    group.prepend(sample);
-    for (const key of ['next', 'finish', 'confirm', 'pass', 'restart', 'teacherTask']) copyGroups[key] = group;
+    for (const key of gameButtonKeys) copyGroups[key] = group;
   }
   if (title === 'Прогресс раундов') group.append(achievementPicker);
   if (title === 'Дизайн карточек (символов)') group.append($('#layout-template').content.cloneNode(true));
@@ -564,6 +574,10 @@ for (const [key, fallback] of Object.entries(defaultCopy)) {
   visible.addEventListener('change', () => {
     project.hiddenText[key] = !visible.checked;
     changed();
+  });
+  if (gameButtonKeys.includes(key)) input.addEventListener('focus', () => {
+    buttonExample.value = key;
+    updatePreview();
   });
   label.append(input);
   if (fallback.includes('{')) label.append(element('small', { textContent: fallback.match(/\{\w+\}/g).join(' ') }));
@@ -833,7 +847,6 @@ window.addEventListener('message', event => {
   }
   previewReady = true;
   sentFiles.clear();
-  $('#preview-next-button').setAttribute('aria-pressed', 'false');
   sentRoundPlan = undefined;
   $('#preview-awards').setAttribute('aria-pressed', 'false');
   updatePreview();

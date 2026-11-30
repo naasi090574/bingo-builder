@@ -101,7 +101,8 @@ let matchStartedAt = -Infinity;
 let earned = new Set();
 let previewHighlight;
 let previewAwards = false;
-let previewNext = false;
+let previewButton;
+const buttonExample = $('#button-example');
 const achievements = $('#achievements');
 let achievementSlots = [];
 let achievementCount = 0;
@@ -572,7 +573,7 @@ function refreshCards() {
     'ui-font': fontFamily('ui'), 'ui-color': options.uiColor, 'ui-size': options.uiSize / 100, 'ui-weight': options.uiWeight,
     'ui-spacing': px('uiSpacing'), 'card-gap': px('cardGap'), 'card-size': options.cardSize / 100,
     'bar-width': percent('barWidth'), 'bar-side': options.barSide, 'controls-width': percent('controlsWidth'),
-    'controls-side': options.controlsSide, 'image-scale': options.imageScale / 100,
+    'controls-side': options.controlsSide, 'controls-lift': px('controlsLift'), 'image-scale': options.imageScale / 100,
   });
   for (const [prefix, selector] of Object.entries({
     roundText: '#round', timerText: '#timer-digits', timerButtonText: '#timer-toggle', instructionText: '#feedback', buttonLabel: '.controls', correctText: '#correct-feedback',
@@ -771,9 +772,12 @@ function renderStatus() {
   const teacher = $('#teacher-task');
   teacher.hidden = editing || finished || !hasTasks() || project.taskSettings.mode !== 'teacher';
   teacher.disabled = Boolean(taskOwner);
-  next.hidden = !previewNext && (editing || game.state !== 'answered');
+  next.hidden = editing || game.state !== 'answered';
+  buttonExample.hidden = !previewButton;
+  buttonExample.parentElement.toggleAttribute('data-button-example', Boolean(previewButton));
+  if (previewButton) setButtonCopy(buttonExample, previewButton, '→');
   next.disabled = !game.canAdvance;
-  setButtonCopy(next, !previewNext && roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
+  setButtonCopy(next, roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
   $('#restart').hidden = editing || !finished || celebrating || !options.finishReplay;
   setButtonCopy($('#confirm'), 'confirm', '✓');
   setButtonCopy($('#pass'), 'pass', '↠');
@@ -1276,11 +1280,6 @@ if (editorPreview) {
       showFinale(true);
       return;
     }
-    if (event.data?.type === 'dobble:preview-next' && game) {
-      previewNext = event.data.shown === true;
-      renderStatus();
-      return;
-    }
     if (event.data?.type === 'dobble:preview-awards' && game) {
       previewAwards = event.data.shown === true;
       renderAchievements();
@@ -1305,6 +1304,7 @@ if (editorPreview) {
       return;
     }
     if (event.data?.type !== 'dobble:preview') return;
+    previewButton = event.data.buttonExample;
     const snapshot = event.data.project;
     if (!Object.hasOwn(snapshot, 'roundPlan')) snapshot.roundPlan = project?.roundPlan;
     const ids = activeFileIds(snapshot);
