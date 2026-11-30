@@ -586,6 +586,27 @@ function describeLayoutFields() {
   selectLayout(Math.min(layoutSelection?.field ?? 0, cards.length - 1));
 }
 
+let fieldOffsetX = 0;
+let fieldOffsetY = 0;
+function positionFields() {
+  const x = options.cardOffsetX;
+  const y = options.cardOffsetY;
+  if (x || y) {
+    const stage = arena.getBoundingClientRect();
+    const bounds = cards.map(({ card }) => card.getBoundingClientRect());
+    const clamp = (value, lower, upper) => Math.max(Math.min(0, lower), Math.min(value, Math.max(0, upper)));
+    fieldOffsetX = clamp(x, (stage.left - Math.min(...bounds.map(rect => rect.left))) / stageScale + fieldOffsetX,
+      (stage.right - Math.max(...bounds.map(rect => rect.right))) / stageScale + fieldOffsetX);
+    fieldOffsetY = clamp(y, (stage.top - Math.min(...bounds.map(rect => rect.top))) / stageScale + fieldOffsetY,
+      (stage.bottom - Math.max(...bounds.map(rect => rect.bottom))) / stageScale + fieldOffsetY);
+  } else {
+    fieldOffsetX = 0;
+    fieldOffsetY = 0;
+  }
+  table.style.translate = fieldOffsetX || fieldOffsetY ? `${fieldOffsetX}px ${fieldOffsetY}px` : '';
+  arena.toggleAttribute('data-fields-shifted', Boolean(fieldOffsetX || fieldOffsetY));
+}
+
 function refreshCards() {
   if (!cards) return;
   const percent = key => options[key] + '%';
@@ -664,6 +685,7 @@ function refreshCards() {
     });
     renderLayout(area);
   }
+  positionFields();
 }
 
 let taskRuntime;

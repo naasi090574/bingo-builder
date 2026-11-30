@@ -41,6 +41,8 @@ export const sections = [
     ['backdrop', 'Подложка поля', 'image'], toggle('noCardFill', 'Отключить фон поля'),
     toggle('noCardBorder', 'Отключить рамку поля'),
     range('cardSize', 'Размер поля', 45, 120), range('cardGap', 'Расстояние между полями', 0, 48, ' пкс'),
+    range('cardOffsetX', 'Смещение полей по горизонтали', -240, 240, ' пкс'),
+    range('cardOffsetY', 'Смещение полей по вертикали', -180, 180, ' пкс'),
     color('cardColor', 'Цвет фона поля'), range('cardOpacity', 'Непрозрачность фона поля', 0, 100),
     color('cardBorder', 'Цвет рамки'), range('borderWidth', 'Толщина рамки', 0, 12, ' пкс'),
     range('radius', 'Скругление', 0, 45), range('shadow', 'Тень', 0, 24, ' пкс'),

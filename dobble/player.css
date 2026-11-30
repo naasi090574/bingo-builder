@@ -79,7 +79,7 @@ html[data-transparent] .arena { background-color: transparent; }
   justify-content: var(--controls-side, center);
   translate: 0 calc(-1 * var(--controls-lift, 0px));
 }
-.arena[data-large-fields] .controls { z-index: 2; }
+.arena:is([data-large-fields], [data-fields-shifted]) .controls { z-index: 2; }
 .controls[data-button-example] > :not(#button-example) { display: none; }
 .arena button:not(.symbol) { background-color: var(--button-color, #5331a5); color: var(--button-text, white); }
 .arena .controls button {

@@ -37,7 +37,7 @@ export const defaults = {
   timerBarTrack: '#ddd7e9', timerBar: true, timerWarning: true, timerWarningColor: '#ad2748',
   roundX: 50, roundY: 90, achievementEmpty: true, matchGlowEnabled: true, matchZoomEnabled: true,
   hideRounds: false, hideScore: false, hideTimer: false, hideFeedback: false, hidePass: false, hideSound: false,
-  shape: 'circle', cardSize: 100, cardGap: 10, cardColor: '#ffffff', cardOpacity: 100,
+  shape: 'circle', cardSize: 100, cardGap: 10, cardOffsetX: 0, cardOffsetY: 0, cardColor: '#ffffff', cardOpacity: 100,
   cardBorder: '#bbadcc', borderWidth: 1, radius: 8, shadow: 0, noCardFill: false, noCardBorder: false,
   manualOverlap: false, innerSize: 100, paddingX: 8, paddingY: 8, scale: 90, imageScale: 100, symbolGap: 4,
   rotate: false, angle: 27, randomSize: false,
