@@ -91,6 +91,7 @@ let matchStartedAt = -Infinity;
 let earned = new Set();
 let previewHighlight;
 let previewAwards = false;
+let previewNext = false;
 let previewHighlightTimer;
 const achievements = $('#achievements');
 let achievementSlots = [];
@@ -678,8 +679,8 @@ function renderAchievements() {
   const vertical = options.achievementDirection === 'vertical';
   const count = game.total;
   const gap = Math.min(options.achievementGap, Math.floor(88 / Math.ceil(Math.sqrt(count))));
-  const maxWidth = 650;
-  const maxHeight = vertical ? 330 : 92;
+  const maxWidth = vertical ? 650 : 875;
+  const maxHeight = vertical ? 330 : 104;
   let size = options.achievementSize;
   let columns;
   let rows;
@@ -757,9 +758,9 @@ function renderStatus() {
   const teacher = $('#teacher-task');
   teacher.hidden = editing || finished || !hasTasks() || project.taskSettings.mode !== 'teacher';
   teacher.disabled = Boolean(taskOwner);
-  next.hidden = editing || game.state !== 'answered';
+  next.hidden = !previewNext && (editing || game.state !== 'answered');
   next.disabled = !game.canAdvance;
-  setButtonCopy(next, roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
+  setButtonCopy(next, !previewNext && roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
   $('#restart').hidden = editing || !finished;
   setButtonCopy($('#confirm'), 'confirm', '✓');
   setButtonCopy($('#pass'), 'pass', '↠');
@@ -1152,6 +1153,11 @@ if (editorPreview) {
       game.selection = null;
       game.state = 'playing';
       enterRound();
+      return;
+    }
+    if (event.data?.type === 'dobble:preview-next' && game) {
+      previewNext = event.data.shown === true;
+      renderStatus();
       return;
     }
     if (event.data?.type === 'dobble:preview-awards' && game) {

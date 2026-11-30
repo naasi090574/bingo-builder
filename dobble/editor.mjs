@@ -14,9 +14,9 @@ const status = $('#status');
 const sectionNav = $('.section-nav');
 const sectionIcons = {
   'Игровой материал': 'material', 'О проекте': 'project', 'Правила игры': 'rules', 'Дизайн карточек (символов)': 'material', 'Дизайн игровых полей': 'cards',
-  'Оформление игры': 'palette', 'Прогресс раундов': 'cards', 'Положение счётчика раундов': 'text', 'Таймер': 'rules',
+  'Оформление игры': 'palette', 'Прогресс раундов': 'cards', 'Положение счётчика раундов': 'text', 'Таймер': 'rules', 'Нижние кнопки игры': 'text',
   ...Object.fromEntries(Object.values(textStyleGroups).map(title => [title, 'type'])), 'Шрифт символов': 'type', 'Шрифт интерфейса': 'type',
-  'Игровые надписи и кнопки': 'text', 'Звук': 'audio', 'Задания': 'tasks',
+  'Игровые надписи': 'text', 'Звук': 'audio', 'Задания': 'tasks',
 };
 for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon));
 const masthead = $('.masthead');
@@ -342,6 +342,7 @@ function field(container, [key, label, type, spec]) {
     };
     input.addEventListener('input', () => {
       if ((type === 'range' || type === 'number') && (!input.validity.valid || input.value === '')) return;
+      if (key === 'achievementSize') project.achievementSizeUpdated = true;
       project.settings[key] = type === 'checkbox' ? input.checked : ['range', 'number'].includes(type) ? input.valueAsNumber : input.value;
       syncTimer();
       if (key === 'progressMode') project.settings.hideRounds = false;
@@ -481,7 +482,7 @@ achievementPicker.append(element('legend', { textContent: 'Картинки от
     }
   }, true), achievementInfo);
 
-const timerCopyGroups = {};
+const copyGroups = {};
 function timerFieldset(group, title) {
   const block = element('fieldset');
   block.className = 'timer-settings-group';
@@ -498,7 +499,7 @@ for (const [title, fields] of sections) {
     const pause = timerFieldset(group, 'Кнопка паузы');
     const backdrop = timerFieldset(group, 'Подложка и положение');
     const progress = timerFieldset(group, 'Полоска времени');
-    Object.assign(timerCopyGroups, { timer: digits, timerPause: pause, timerResume: pause, timerExpired: gameplay });
+    Object.assign(copyGroups, { timer: digits, timerPause: pause, timerResume: pause, timerExpired: gameplay });
     for (const descriptor of fields) {
       const [key] = descriptor;
       const target = key.startsWith('timerText') ? digits
@@ -508,11 +509,22 @@ for (const [title, fields] of sections) {
       field(target, descriptor);
     }
   } else for (const descriptor of fields) field(group, descriptor);
+  if (title === 'Нижние кнопки игры') {
+    const sample = button('Показать «Далее» в предпросмотре', () => {
+      const shown = sample.getAttribute('aria-pressed') !== 'true';
+      sample.setAttribute('aria-pressed', String(shown));
+      frame.contentWindow.postMessage({ type: 'dobble:preview-next', shown }, location.origin);
+    });
+    sample.id = 'preview-next-button';
+    sample.setAttribute('aria-pressed', 'false');
+    group.prepend(sample);
+    for (const key of ['next', 'finish', 'confirm', 'pass', 'restart', 'teacherTask']) copyGroups[key] = group;
+  }
   if (title === 'Прогресс раундов') group.append(achievementPicker);
   if (title === 'Дизайн карточек (символов)') group.append($('#layout-template').content.cloneNode(true));
 }
 
-const copies = panel('Игровые надписи и кнопки');
+const copies = panel('Игровые надписи');
 for (const [key, fallback] of Object.entries(defaultCopy)) {
   const label = element('label', { textContent: labels[key] });
   const input = element('input', { type: 'text', placeholder: fallback });
@@ -532,7 +544,7 @@ for (const [key, fallback] of Object.entries(defaultCopy)) {
   const row = element('div', { className: 'field' });
   row.append(label, button('Сбросить: ' + labels[key], () => { project.text[key] = fallback; refresh(); changed(); }));
   if (key !== 'timerPause' && key !== 'timerResume') row.append(visibility);
-  (timerCopyGroups[key] ?? copies).append(row);
+  (copyGroups[key] ?? copies).append(row);
   input.addEventListener('input', () => { project.text[key] = input.value; changed(); });
   controls.set('copy:' + key, { row, refresh });
 }
@@ -796,6 +808,7 @@ window.addEventListener('message', event => {
   }
   previewReady = true;
   sentFiles.clear();
+  $('#preview-next-button').setAttribute('aria-pressed', 'false');
   sentRoundPlan = undefined;
   $('#preview-awards').setAttribute('aria-pressed', 'false');
   updatePreview();
@@ -812,6 +825,7 @@ try {
       project.settings.timerMinutes = Math.floor(project.settings.seconds / 60);
       project.settings.timerSecondPart = project.settings.seconds % 60;
     }
+    if (saved.settings.achievementSize === 26 && !saved.achievementSizeUpdated) project.settings.achievementSize = defaults.achievementSize;
     if (!Object.hasOwn(saved.settings, 'timerPauseVisible') && project.hiddenText.timerPause) project.settings.timerPauseVisible = false;
     delete project.hiddenText.timerPause;
     delete project.hiddenText.timerResume;

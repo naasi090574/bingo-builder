@@ -42,7 +42,7 @@ export const defaults = {
   hero1Size: 15, hero1X: 10, hero1Y: 50, hero2Size: 15, hero2X: 90, hero2Y: 50,
   buttonColor: '#5331a5', buttonText: '#ffffff', panelColor: '#ffffff', panelOpacity: 0,
   barWidth: 100, barSide: 'center', controlsWidth: 100, controlsSide: 'center', matchColor: '#178447', matchEffect: 'glow', matchGlow: 8, matchZoom: 8, matchDuration: 650,
-  progressMode: 'legacy', achievementSource: 'shared', achievementSize: 26, achievementGap: 5,
+  progressMode: 'legacy', achievementSource: 'shared', achievementSize: 48, achievementGap: 5,
   achievementX: 50, achievementY: 3, achievementDirection: 'horizontal', achievementAnimation: true,
   muteSize: 34, muteColor: '#5331a5', muteX: 97, muteY: 5,
   symbolFont: 'system', symbolSize: 100, symbolColor: '#241b39', symbolWeight: 700, symbolSpacing: 0,
