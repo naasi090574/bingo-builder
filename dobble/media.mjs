@@ -39,6 +39,12 @@ export function createSoundPlayer() {
   let oscillator;
   let playback = 0;
   return {
+    preload(url) {
+      if (!url || audio?.src === new URL(url, location.href).href) return;
+      audio = new Audio(url);
+      audio.preload = 'auto';
+      audio.load();
+    },
     stop() {
       playback++;
       audio?.pause();
@@ -50,7 +56,7 @@ export function createSoundPlayer() {
       if (!volume || choice === 'none') return;
       if (choice === 'custom') {
         if (!url) return;
-        if (audio?.src !== url) audio = new Audio(url);
+        if (audio?.src !== new URL(url, location.href).href) audio = new Audio(url);
         audio.currentTime = 0;
         audio.volume = volume;
         await audio.play();

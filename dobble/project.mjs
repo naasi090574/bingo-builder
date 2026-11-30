@@ -18,7 +18,7 @@ export function taskMediaIds(value) {
 export const defaultCopy = {
   find: 'Найдите общий символ.', correct: 'Верно!', wrong: 'Попробуйте ещё раз.',
   turn: 'Ходит {name}', next: 'Далее', finish: 'Завершить', confirm: 'Подтвердить ответ',
-  pass: 'Пропустить ход', restart: 'Играть снова', mute: 'Выключить звук', unmute: 'Включить звук',
+  pass: 'Пропустить ход', restart: 'Играть ещё раз', mute: 'Выключить звук', unmute: 'Включить звук',
   round: 'Раунд {round} из {total}', opponents: 'Карточка {current} из {total}',
   playerScore: '{name}: {score}', timer: '{time}', timerPause: 'Пауза', timerResume: 'Продолжить', timerExpired: 'Время вышло.', win: 'Победитель: {name}',
   tie: 'Ничья', complete: 'Игра завершена.', skipped: 'Ход пропущен.', teacherTask: 'Задание педагога',
@@ -28,6 +28,9 @@ export const defaults = {
   title: 'Доббль', description: '', teacher: '',
   mode: 'classic', size: 5, rounds: 8, opponents: 3, first: 'Игрок 1', second: 'Игрок 2',
   seconds: 45, answer: 'single', transition: 'manual', delay: 650,
+  finishEffect: 'confetti', finishDuration: 3, finishIntensity: 65, finishMessage: 'Молодец!',
+  finishMessageVisible: true, finishX: 50, finishY: 47, finishReplay: true,
+  finishSound: 'game', finishVolume: 80,
   timerMode: 'auto', timerScope: 'game', timerAction: 'finish', timerMinutes: 0, timerSecondPart: 45,
   timerX: 50, timerY: 9, timerSize: 100, timerFill: '#ffffff', timerOpacity: 92,
   timerPauseVisible: true, timerButtonFill: '#5331a5', timerBarColor: '#241b39',
@@ -51,7 +54,7 @@ export const defaults = {
 };
 
 export const textStyleGroups = {
-  roundText: 'Шрифт счётчика раундов', timerText: 'Шрифт цифр таймера', timerButtonText: 'Шрифт кнопки паузы', instructionText: 'Шрифт инструкций',
+  finishText: 'Шрифт поздравления', roundText: 'Шрифт счётчика раундов', timerText: 'Шрифт цифр таймера', timerButtonText: 'Шрифт кнопки паузы', instructionText: 'Шрифт инструкций',
   buttonLabel: 'Шрифт кнопок', correctText: 'Шрифт правильного ответа',
 };
 for (const key of Object.keys(textStyleGroups)) Object.assign(defaults, {
@@ -82,12 +85,21 @@ export function formatCopy(project, key, values = {}) {
   const stockTimer = key === 'timer' && project.text.timer === 'Время: {seconds} с';
   const saved = stockTimer ? defaultCopy.timer : project.text[key];
   const value = key === 'complete' && saved === 'Игра завершена. Совпадений: {score}' ? defaultCopy.complete : saved;
-  return (value || defaultCopy[key]).replace(/\{(\w+)\}/g, (marker, name) => Object.hasOwn(values, name) ? values[name] : marker);
+  const label = key === 'restart' && value === 'Играть снова' ? defaultCopy.restart : value;
+  return (label || defaultCopy[key]).replace(/\{(\w+)\}/g, (marker, name) => Object.hasOwn(values, name) ? values[name] : marker);
 }
 
-export function activeFileIds(project) {
+export const finishFileKeys = ['finishArtwork', 'finishSoundFile', 'finishTextFontFile'];
+export const finishSoundAssets = {
+  fanfare: '../assets/audio/jingles_STEEL07.ogg',
+  applause: './applause.ogg',
+  chime: '../assets/audio/jingles_PIZZI03.ogg',
+  melody: '../assets/audio/jingles_PIZZI07.ogg',
+};
+
+export function activeFileIds(project, deferFinish = false) {
   return new Set([
-    ...Object.values(project.files),
+    ...Object.entries(project.files).filter(([key]) => !deferFinish || !finishFileKeys.includes(key)).map(([, id]) => id),
     ...(project.achievements ?? []),
     ...project.symbols.map(symbol => symbol.file),
     ...Object.values(project.sounds).map(sound => sound.file),
@@ -152,7 +164,7 @@ async function projectStore(mode, operation) {
   }
 }
 
-export function readProject(key) {
+export function readProject(key, { deferFinish = false } = {}) {
   return projectStore('readonly', (projects, media, result) => {
     const request = projects.get(key);
     request.onsuccess = () => {
@@ -160,12 +172,24 @@ export function readProject(key) {
       if (!project) return;
       project.media ??= {};
       result(project);
-      for (const id of activeFileIds(project)) {
+      for (const id of activeFileIds(project, deferFinish)) {
         if (project.media[id]) continue;
         const file = media.get(id);
         file.onsuccess = () => { if (file.result) project.media[id] = file.result; };
       }
     };
+  });
+}
+
+export function readMedia(ids) {
+  return projectStore('readonly', (_, media, result) => {
+    const files = {};
+    result(files);
+    for (const id of new Set(ids)) {
+      if (!id) continue;
+      const request = media.get(id);
+      request.onsuccess = () => { if (request.result) files[id] = request.result; };
+    }
   });
 }
 

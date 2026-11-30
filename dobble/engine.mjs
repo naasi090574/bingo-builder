@@ -208,7 +208,8 @@ export class DobbleGame {
   }
 
   #stopRoundClock() {
-    if (this.clockEnabled && this.timerScope === 'round' && this.opponent + 1 === this.current.extras.length) {
+    if (this.clockEnabled && (this.timerScope === 'round' || this.roundNumber === this.total) &&
+        this.opponent + 1 === this.current.extras.length) {
       this.clockStopped = this.remaining;
       this.deadline = Infinity;
     }

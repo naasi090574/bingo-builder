@@ -1,6 +1,6 @@
 import { minimumSymbols, symbolKinds } from './engine.mjs';
 import { createProject, defaults, defaultCopy, activeFileIds, compactProject, readProject, saveProject,
-  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan } from './project.mjs';
+  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan, finishSoundAssets } from './project.mjs';
 import { initTasksEditor } from './tasks-editor.mjs';
 import { sections } from './editor-fields.mjs';
 import { updateFieldAdjustment } from './layout.mjs';
@@ -14,7 +14,7 @@ const status = $('#status');
 const sectionNav = $('.section-nav');
 const sectionIcons = {
   'Игровой материал': 'material', 'О проекте': 'project', 'Правила игры': 'rules', 'Дизайн карточек (символов)': 'material', 'Дизайн игровых полей': 'cards',
-  'Оформление игры': 'palette', 'Прогресс раундов': 'cards', 'Положение счётчика раундов': 'text', 'Таймер': 'rules', 'Нижние кнопки игры': 'text', 'Подсветка ответов': 'palette',
+  'Оформление игры': 'palette', 'Прогресс раундов': 'cards', 'Положение счётчика раундов': 'text', 'Таймер': 'rules', 'Нижние кнопки игры': 'text', 'Подсветка ответов': 'palette', 'Завершение игры': 'rules',
   ...Object.fromEntries(Object.values(textStyleGroups).map(title => [title, 'type'])), 'Шрифт символов': 'type', 'Шрифт интерфейса': 'type',
   'Игровые надписи': 'text', 'Звук': 'audio', 'Задания': 'tasks',
 };
@@ -242,6 +242,11 @@ function refreshVisibility() {
   for (const number of [1, 2]) for (const suffix of ['Size', 'X', 'Y']) {
     conditions[`hero${number}${suffix}`] = Boolean(project.files['hero' + number]);
   }
+  conditions.finishDuration = conditions.finishIntensity = values.finishEffect !== 'none';
+  for (const key of ['finishMessage', 'finishX', 'finishY', 'finishTextEnabled']) conditions[key] = values.finishMessageVisible;
+  conditions.finishSoundFile = values.finishSound === 'custom';
+  conditions.finishVolume = values.finishSound !== 'none';
+  $('#listen-finish').hidden = values.finishSound === 'none';
   const time = values.timerMode !== 'off';
   for (const key of ['hideTimer', 'timerMinutes', 'timerSecondPart', 'timerScope', 'timerAction', 'timerSize',
     'timerX', 'timerY', 'timerFill', 'timerOpacity', 'timerBackdrop', 'timerBar', 'timerWarning']) conditions[key] = time;
@@ -272,17 +277,17 @@ function field(container, [key, label, type, spec]) {
   const row = element('div', { className: type === 'checkbox' ? 'field check' : 'field' });
   const caption = element('label');
   const name = element('span', { textContent: label, className: 'field-label' });
-  if (type === 'image' || type === 'font') {
+  if (['image', 'font', 'audio'].includes(type)) {
     const info = element('div', { className: 'file-info' });
     const refresh = () => {
       info.replaceChildren();
       const id = project.files[key];
       if (!id) return;
       if (type === 'image') info.append(element('img', { src: mediaUrls.get(id, project.media), alt: label }));
-      else info.append('Шрифт загружен');
+      else info.append(type === 'font' ? 'Шрифт загружен' : 'Аудиофайл загружен');
       info.append(button('Удалить', () => { delete project.files[key]; refresh(); changed(); }, 'Удалить ' + label));
     };
-    const picker = filePicker(label, type === 'image' ? 'image/*' : '.woff,.woff2,.ttf,.otf', async ([file]) => {
+    const picker = filePicker(label, type === 'image' ? 'image/*' : type === 'audio' ? 'audio/*,.mp3,.ogg,.wav' : '.woff,.woff2,.ttf,.otf', async ([file]) => {
       if (type === 'font') {
         const font = new FontFace('DobbleValidation', await file.arrayBuffer());
         await font.load();
@@ -509,6 +514,21 @@ for (const [title, fields] of sections) {
       field(target, descriptor);
     }
   } else for (const descriptor of fields) field(group, descriptor);
+  if (title === 'Завершение игры') {
+    group.prepend(button('Показать завершение в предпросмотре', () =>
+      frame.contentWindow.postMessage({ type: 'dobble:preview-finish' }, location.origin)));
+    const listen = button('Прослушать звук завершения', () => {
+      const choice = project.settings.finishSound;
+      const event = project.sounds.win;
+      const url = choice === 'game' ? mediaUrls.get(event.file, project.media)
+        : choice === 'custom' ? mediaUrls.get(project.files.finishSoundFile, project.media) : finishSoundAssets[choice];
+      const volume = project.settings.finishVolume * project.settings.volume / 10000;
+      sounds.play(choice === 'game' ? event.choice : 'custom', url, choice === 'game' ? volume * event.volume / 100 : volume)
+        .catch(() => report('Не удалось воспроизвести звук завершения.', true));
+    });
+    listen.id = 'listen-finish';
+    group.append(listen);
+  }
   if (title === 'Подсветка ответов') {
     group.prepend(button('Показать правильный ответ', () =>
       frame.contentWindow.postMessage({ type: 'dobble:preview-match' }, location.origin)));

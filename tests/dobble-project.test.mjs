@@ -37,7 +37,7 @@ test('all Dobble editor controls have independent defaults in their expected dom
   for (const [, fields] of sections) for (const [key, , type, spec] of fields) {
     assert.equal(used.has(key), false, key);
     used.add(key);
-    if (type === 'image' || type === 'font') continue;
+    if (['image', 'font', 'audio'].includes(type)) continue;
     assert.ok(Object.hasOwn(defaults, key), key);
     if (type === 'range' || type === 'number') assert.ok(defaults[key] >= spec.min && defaults[key] <= spec.max, key);
     if (type === 'select') assert.ok(Object.hasOwn(spec, defaults[key]), key);
@@ -90,4 +90,14 @@ test('manual Dobble projects persist their combinations independently from appea
     assert.equal(game.advance(), true);
   }
   assert.equal(game.state, 'finished');
+});
+
+test('the player can defer finale media without deferring an image shared with the game', () => {
+  const project = createProject();
+  project.files.finishArtwork = 'same-mascot';
+  project.files.finishSoundFile = 'congratulations';
+  project.files.finishTextFontFile = 'handwriting';
+  project.files.hero1 = project.files.finishArtwork;
+  assert.deepEqual([...activeFileIds(project, true)], ['same-mascot']);
+  assert.deepEqual([...activeFileIds(project)], ['same-mascot', 'congratulations', 'handwriting']);
 });

@@ -1,6 +1,6 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
 import { arrangeSlots, fitRotated, fitManual, fitManualCircle, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
-import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, textStyleGroups, roundPlanKey } from './project.mjs';
+import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, roundPlanKey, finishFileKeys, finishSoundAssets, readMedia } from './project.mjs';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -35,6 +35,16 @@ const embedded = window.parent !== window;
 document.documentElement.toggleAttribute('data-embedded', embedded);
 const gameAssets = createMediaUrls();
 const audioPlayer = createSoundPlayer();
+const finishAudio = createSoundPlayer();
+const finishLayer = $('#finish-layer');
+const finishParticles = $('#finish-particles');
+const finishArtwork = $('#finish-artwork');
+const finishMessage = $('#finish-message');
+let finaleModule;
+let finaleFiles;
+let finaleGeneration = 0;
+let finaleTimer;
+let celebrating = false;
 let project;
 let sessionMuted = false;
 let projectContentKey;
@@ -335,6 +345,7 @@ function fontFamily(prefix) {
       document.fonts.add(loaded);
       textWidths.clear();
       refreshCards();
+      if (!finishLayer.hidden) styleFinishMessage();
     }).catch(() => {});
   }
   return customFonts.get(id).status === 'loaded' ? `"dobble-${id}", system-ui` : fontFamilies.system;
@@ -763,7 +774,7 @@ function renderStatus() {
   next.hidden = !previewNext && (editing || game.state !== 'answered');
   next.disabled = !game.canAdvance;
   setButtonCopy(next, !previewNext && roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
-  $('#restart').hidden = editing || !finished;
+  $('#restart').hidden = editing || !finished || celebrating || !options.finishReplay;
   setButtonCopy($('#confirm'), 'confirm', '✓');
   setButtonCopy($('#pass'), 'pass', '↠');
   setButtonCopy($('#restart'), 'restart', '↻');
@@ -844,6 +855,93 @@ function handle(result) {
   } else renderStatus();
 }
 
+function finishAudioSource() {
+  if (options.finishSound === 'custom') return gameAssets.get(project?.files.finishSoundFile, sourceFiles);
+  if (options.finishSound === 'game' && project?.sounds.win.choice === 'custom') {
+    return gameAssets.get(project.sounds.win.file, sourceFiles);
+  }
+  return finishSoundAssets[options.finishSound];
+}
+
+function prepareFinale() {
+  if (options.finishEffect !== 'none') finaleModule ??= import('./finish.mjs').catch(() => null);
+  if (!projectTest || !project) return Promise.resolve();
+  const missing = finishFileKeys.map(key => project.files[key]).filter(id => id && !sourceFiles[id]);
+  finaleFiles ??= readMedia(missing).then(files => {
+    Object.assign(sourceFiles, files);
+    const image = gameAssets.get(project.files.finishArtwork, sourceFiles);
+    if (image) {
+      const preload = new Image();
+      preload.src = image;
+      preload.decode().catch(() => {});
+    }
+    if (!sessionMuted && options.finishVolume && options.volume) finishAudio.preload(finishAudioSource());
+    if (options.finishMessageVisible && options.finishTextEnabled) fontFamily('finishText');
+  }).catch(() => {});
+  return finaleFiles;
+}
+
+function styleFinishMessage() {
+  finishMessage.style.left = options.finishX + '%';
+  finishMessage.style.top = options.finishY + '%';
+  finishMessage.style.transform = `translate(-${options.finishX}%, -${options.finishY}%)`;
+  finishMessage.toggleAttribute('data-own-text-style', options.finishTextEnabled);
+  if (!options.finishTextEnabled) return;
+  const style = finishMessage.style;
+  style.setProperty('--text-font', fontFamily('finishText'));
+  style.setProperty('--text-size', options.finishTextSize / 100);
+  style.setProperty('--text-color', options.finishTextColor);
+  style.setProperty('--text-weight', options.finishTextWeight);
+  style.setProperty('--text-spacing', options.finishTextSpacing + 'px');
+}
+
+function stopFinale() {
+  finaleGeneration++;
+  clearTimeout(finaleTimer);
+  finishParticles.replaceChildren();
+  finishLayer.hidden = true;
+  celebrating = false;
+  finishAudio.stop();
+}
+
+async function showFinale(preview = false) {
+  stopFinale();
+  const generation = finaleGeneration;
+  celebrating = true;
+  renderStatus();
+  const play = () => {
+    if (sessionMuted || options.finishSound === 'none') return;
+    const legacy = options.finishSound === 'game' ? project?.sounds.win : null;
+    const source = finishAudioSource();
+    if (!source && (!legacy || legacy.choice === 'custom')) return;
+    const volume = options.finishVolume * options.volume * (legacy?.volume ?? 100) / 1000000;
+    finishAudio.play(legacy?.choice ?? 'custom', source, volume).catch(() => {});
+  };
+  const playAfterLoading = !finishAudioSource() &&
+    (options.finishSound === 'custom' || project?.sounds.win.choice === 'custom' && options.finishSound === 'game');
+  if (!playAfterLoading) play();
+  await prepareFinale();
+  const runtime = options.finishEffect === 'none' ? null : await finaleModule;
+  if (generation !== finaleGeneration) return;
+  if (playAfterLoading) play();
+  const duration = runtime && !matchMedia('(prefers-reduced-motion: reduce)').matches ? options.finishDuration * 1000 : 0;
+  const image = gameAssets.get(project?.files.finishArtwork, sourceFiles);
+  finishArtwork.hidden = !image;
+  if (image) finishArtwork.src = image;
+  else finishArtwork.removeAttribute('src');
+  finishMessage.hidden = !options.finishMessageVisible || !options.finishMessage.trim();
+  finishMessage.textContent = finishMessage.hidden ? '' : options.finishMessage;
+  if (!finishMessage.hidden) styleFinishMessage();
+  finishLayer.hidden = false;
+  if (duration) runtime.celebrate(finishParticles, options.finishEffect, duration, options.finishIntensity);
+  finaleTimer = setTimeout(() => {
+    finishParticles.replaceChildren();
+    if (preview) finishLayer.hidden = true;
+    celebrating = false;
+    renderStatus();
+  }, preview ? Math.max(duration, 1500) : duration);
+}
+
 function advance() {
   if (!game.advance()) {
     renderStatus();
@@ -852,13 +950,17 @@ function advance() {
   timeoutNotice = false;
   if (game.roundNumber !== shownRound) enterRound();
   else renderStatus();
-  if (game.state === 'finished') sound('win');
+  if (game.state === 'finished') {
+    if (earned.size === game.total) showFinale();
+    else sound('win');
+  }
 }
 
 function scheduleAdvance() {
   clearTimeout(autoTimer);
   renderStatus();
-  if (!isEditingLayout() && options.auto && game.canAdvance) {
+  const finalVictory = game.roundNumber === game.total && earned.size === game.total;
+  if (!isEditingLayout() && options.auto && game.canAdvance && !finalVictory) {
     const hasEffect = options.matchEffect !== 'none' &&
       (options.matchEffect !== 'glow' || options.matchGlowEnabled || options.matchZoomEnabled);
     const effectRemaining = hasEffect ? options.matchDuration - (performance.now() - matchStartedAt) : 0;
@@ -891,7 +993,11 @@ function enterRound() {
   previewHighlight = false;
   renderTable();
   renderStatus();
-  idleId = defer(() => { prefetch(); warmTask(); });
+  idleId = defer(() => {
+    prefetch();
+    warmTask();
+    if (!editorPreview) prepareFinale();
+  });
   cancelAnimationFrame(frameId);
   if (!editorPreview && game.clockEnabled) {
     startClockWhenReady();
@@ -991,6 +1097,7 @@ function start() {
     });
     objectUrls = urls;
     options = { ...defaults, paddingX: nextOptions.padding, paddingY: nextOptions.padding, ...nextOptions };
+    stopFinale();
     game = instance;
     resumeTimer = undefined;
     earned = new Set();
@@ -1050,7 +1157,10 @@ $('#teacher-task').addEventListener('click', () => {
 $('#restart').addEventListener('click', () => project ? applyProject(project, true) : start());
 $('#mute').addEventListener('click', () => {
   sessionMuted = !sessionMuted;
-  if (sessionMuted) audioPlayer.stop();
+  if (sessionMuted) {
+    audioPlayer.stop();
+    finishAudio.stop();
+  }
   renderStatus();
 });
 
@@ -1079,7 +1189,10 @@ function applyProject(snapshot, replay = false) {
       (nextSettings.timerMode === 'auto' && mode === 'timed')) && !nextSettings.hideTimer
       ? gameAssets.get(snapshot.files.timerBackdrop, sourceFiles) : '' };
   if (replay || previousMuted !== options.muted) sessionMuted = options.muted;
-  if (sessionMuted) audioPlayer.stop();
+  if (sessionMuted) {
+    audioPlayer.stop();
+    finishAudio.stop();
+  }
   for (const [id, family] of customFonts) if (!activeFileIds(snapshot).has(id)) {
     document.fonts.delete(family);
     customFonts.delete(id);
@@ -1093,6 +1206,7 @@ function applyProject(snapshot, replay = false) {
   if (cover && $('#project-cover').getAttribute('src') !== cover) $('#project-cover').src = cover;
   taskWindow?.refreshStyle();
   if (replay || key !== projectContentKey) {
+    stopFinale();
     taskWindow?.close();
     taskOwner = undefined;
     taskPolicy = undefined;
@@ -1158,6 +1272,10 @@ if (editorPreview) {
       enterRound();
       return;
     }
+    if (event.data?.type === 'dobble:preview-finish' && game) {
+      showFinale(true);
+      return;
+    }
     if (event.data?.type === 'dobble:preview-next' && game) {
       previewNext = event.data.shown === true;
       renderStatus();
@@ -1197,7 +1315,7 @@ if (editorPreview) {
   announce();
 } else if (projectTest) {
   try {
-    const loaded = await readProject(params.get('test') === '1' ? 'test' : params.get('test'));
+    const loaded = await readProject(params.get('test') === '1' ? 'test' : params.get('test'), { deferFinish: true });
     if (!loaded) throw new Error();
     sourceFiles = loaded.media;
     applyProject(loaded, true);

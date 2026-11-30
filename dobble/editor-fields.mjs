@@ -79,6 +79,26 @@ export const sections = [
     range('matchDuration', 'Длительность анимации совпадения', 0, 1200, ' мс', 20),
     color('wrongColor', 'Цвет подсветки неправильного ответа'),
   ]],
+  ['Завершение игры', [
+    select('finishEffect', 'Эффект победы', {
+      fireworks: 'Фейерверк', confetti: 'Конфетти', stars: 'Звёздный дождь', balloons: 'Воздушные шарики', none: 'Без эффекта',
+    }),
+    range('finishDuration', 'Продолжительность анимации', 1, 10, ' с'),
+    range('finishIntensity', 'Интенсивность анимации', 10, 100),
+    ['finishArtwork', 'Поздравительная картинка', 'image'],
+    toggle('finishMessageVisible', 'Показывать поздравительную надпись'),
+    ['finishMessage', 'Поздравительная надпись', 'text'],
+    range('finishX', 'Положение надписи по горизонтали', 0, 100),
+    range('finishY', 'Положение надписи по вертикали', 0, 100),
+    ...typography('finishText'),
+    select('finishSound', 'Звук завершения', {
+      game: 'Звук победы из раздела «Звук»', fanfare: 'Фанфары', applause: 'Аплодисменты',
+      chime: 'Волшебный перезвон', melody: 'Праздничная мелодия', custom: 'Свой аудиофайл', none: 'Без звука',
+    }),
+    ['finishSoundFile', 'Загрузить звук завершения', 'audio'],
+    range('finishVolume', 'Громкость завершения', 0, 100),
+    toggle('finishReplay', 'Показывать кнопку «Играть ещё раз»'),
+  ]],
   ['Нижние кнопки игры', [
     color('buttonColor', 'Цвет фона кнопок'), range('buttonBackgroundOpacity', 'Непрозрачность фона кнопок', 0, 100),
     color('buttonText', 'Цвет текста кнопок'),
@@ -131,6 +151,6 @@ export const sections = [
     color('timerWarningColor', 'Цвет при малом остатке времени'),
   ]],
   ...[['Шрифт символов', 'symbol'], ['Шрифт интерфейса', 'ui'],
-    ...Object.entries(textStyleGroups).filter(([key]) => !key.startsWith('timer') && key !== 'buttonLabel').map(([key, title]) => [title, key]),
+    ...Object.entries(textStyleGroups).filter(([key]) => !key.startsWith('timer') && key !== 'buttonLabel' && key !== 'finishText').map(([key, title]) => [title, key]),
   ].map(([title, key]) => [title, typography(key)]),
 ];

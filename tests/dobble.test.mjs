@@ -231,3 +231,15 @@ test('timeout actions skip without scoring, continue without a clock, or retry t
     assert.deepEqual(game.scores, [0, 0]);
   }
 });
+
+test('a completed final challenge preserves time to press Finish', () => {
+  let now = 0;
+  const game = new DobbleGame(materials(10), { mode: 'timed', seconds: 2, rounds: 1, now: () => now });
+  now = 1900;
+  assert.equal(game.select(0, game.match).kind, 'correct');
+  now = 9000;
+  assert.equal(game.tick(), 'answered');
+  assert.equal(game.remaining, 100);
+  assert.equal(game.advance(), true);
+  assert.equal(game.state, 'finished');
+});
