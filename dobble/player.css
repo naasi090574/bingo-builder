@@ -78,6 +78,7 @@ html[data-transparent] .arena { background-color: transparent; }
 .controls { grid-row: 3; width: var(--controls-width, 100%); justify-self: var(--controls-side, center); }
 .arena button:not(.symbol) { background-color: var(--button-color, #5331a5); color: var(--button-text, white); }
 .arena .controls button {
+  background-color: color-mix(in srgb, var(--button-color, #5331a5) var(--button-background-opacity, 100%), transparent);
   border: var(--button-border-width, 0px) solid
     color-mix(in srgb, var(--button-border-color, #5331a5) var(--button-border-opacity, 100%), transparent);
   background-clip: padding-box;

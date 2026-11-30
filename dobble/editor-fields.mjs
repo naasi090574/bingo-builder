@@ -80,7 +80,8 @@ export const sections = [
     color('wrongColor', 'Цвет подсветки неправильного ответа'),
   ]],
   ['Нижние кнопки игры', [
-    color('buttonColor', 'Цвет фона кнопок'), color('buttonText', 'Цвет текста кнопок'),
+    color('buttonColor', 'Цвет фона кнопок'), range('buttonBackgroundOpacity', 'Непрозрачность фона кнопок', 0, 100),
+    color('buttonText', 'Цвет текста кнопок'),
     range('buttonBorderWidth', 'Толщина рамки кнопок', 0, 8, ' пкс'),
     color('buttonBorderColor', 'Цвет рамки кнопок'),
     range('buttonBorderOpacity', 'Непрозрачность рамки кнопок', 0, 100),
