@@ -438,3 +438,5 @@ input[type="range"]::-moz-range-thumb {
 #preview-jump input { width: 5ch; min-width: 3.5rem; }
 .preview-tools { display: flex; justify-content: center; flex-wrap: wrap; gap: .4rem; margin-block: .35rem; }
 .preview-tools button { font-size: .85rem; }
+
+.timer-settings-group:not(:has(.field:not([hidden]))) { display: none; }

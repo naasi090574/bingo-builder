@@ -551,7 +551,7 @@ function refreshCards() {
     'match-duration': options.matchDuration + 'ms',
     'round-x': options.roundX, 'round-y': options.roundY,
     'timer-x': options.timerX, 'timer-y': options.timerY, 'timer-size': options.timerSize / 100,
-    'timer-fill': options.timerFill, 'timer-opacity': percent('timerOpacity'), 'timer-warning': options.timerWarningColor,
+    'timer-fill': options.timerFill, 'timer-button-fill': options.timerButtonFill, 'timer-bar': options.timerBarColor, 'timer-bar-track': options.timerBarTrack, 'timer-opacity': percent('timerOpacity'), 'timer-warning': options.timerWarningColor,
     'timer-backdrop': options.timerBackdrop ? `url("${options.timerBackdrop}")` : 'none',
     'mute-size': px('muteSize'), 'mute-color': options.muteColor, 'mute-x': percent('muteX'), 'mute-y': percent('muteY'),
     'button-color': options.buttonColor, 'button-text': options.buttonText, 'match-color': options.matchColor,
@@ -561,7 +561,7 @@ function refreshCards() {
     'controls-side': options.controlsSide, 'image-scale': options.imageScale / 100,
   });
   for (const [prefix, selector] of Object.entries({
-    roundText: '#round', timerText: '#timer-digits', instructionText: '#feedback', buttonLabel: '.controls', correctText: '#correct-feedback',
+    roundText: '#round', timerText: '#timer-digits', timerButtonText: '#timer-toggle', instructionText: '#feedback', buttonLabel: '.controls', correctText: '#correct-feedback',
   })) {
     const target = $(selector);
     if (options[prefix + 'Enabled']) {
@@ -742,11 +742,12 @@ function renderStatus() {
   renderAchievements();
   timer.hidden = !game.clockEnabled || options.hideTimer || Boolean(project?.hiddenText?.timer);
   timerProgress.hidden = !options.timerBar;
-  timerToggle.hidden = (game.state === 'finished' && !resumeTimer) || game.clockStopped !== undefined;
+  const pauseVisible = project?.settings.timerPauseVisible ?? !project?.hiddenText?.timerPause;
+  timerToggle.hidden = !pauseVisible || (game.state === 'finished' && !resumeTimer) || game.clockStopped !== undefined;
   timerToggle.disabled = editorPreview || game.clockPending || (game.pauses.size > 0 && !resumeTimer);
   const timerToggleKey = resumeTimer ? 'timerResume' : 'timerPause';
   const timerLabel = copy(timerToggleKey);
-  timerToggle.textContent = timerLabel || (resumeTimer ? '▶' : '⏸');
+  timerToggle.textContent = timerToggle.hidden ? '' : timerLabel || defaultCopy[timerToggleKey];
   timerToggle.title = timerLabel;
   timerToggle.setAttribute('aria-label', timerLabel || defaultCopy[timerToggleKey]);
   timerToggle.setAttribute('aria-pressed', String(Boolean(resumeTimer)));

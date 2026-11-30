@@ -30,7 +30,8 @@ export const defaults = {
   seconds: 45, answer: 'single', transition: 'manual', delay: 650,
   timerMode: 'auto', timerScope: 'game', timerAction: 'finish', timerMinutes: 0, timerSecondPart: 45,
   timerX: 50, timerY: 9, timerSize: 100, timerFill: '#ffffff', timerOpacity: 92,
-  timerBar: true, timerWarning: true, timerWarningColor: '#ad2748',
+  timerPauseVisible: true, timerButtonFill: '#5331a5', timerBarColor: '#241b39',
+  timerBarTrack: '#ddd7e9', timerBar: true, timerWarning: true, timerWarningColor: '#ad2748',
   roundX: 50, roundY: 90, achievementEmpty: true, matchGlowEnabled: true, matchZoomEnabled: true,
   hideRounds: false, hideScore: false, hideTimer: false, hideFeedback: false, hidePass: false, hideSound: false,
   shape: 'circle', cardSize: 100, cardGap: 10, cardColor: '#ffffff', cardOpacity: 100,
@@ -50,7 +51,7 @@ export const defaults = {
 };
 
 export const textStyleGroups = {
-  roundText: 'Шрифт счётчика раундов', timerText: 'Шрифт цифр таймера', instructionText: 'Шрифт инструкций',
+  roundText: 'Шрифт счётчика раундов', timerText: 'Шрифт цифр таймера', timerButtonText: 'Шрифт кнопки паузы', instructionText: 'Шрифт инструкций',
   buttonLabel: 'Шрифт кнопок', correctText: 'Шрифт правильного ответа',
 };
 for (const key of Object.keys(textStyleGroups)) Object.assign(defaults, {

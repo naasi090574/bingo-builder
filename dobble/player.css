@@ -191,7 +191,7 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   --ui-x: var(--timer-x);
   --ui-y: var(--timer-y);
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: auto;
   align-items: center;
   justify-items: center;
   gap: .25em .55em;
@@ -213,6 +213,7 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   pointer-events: none;
 }
 #timer-digits { grid-column: 1 / -1; white-space: nowrap; }
+#timer:has(#timer-toggle:not([hidden])) { grid-template-columns: auto auto; }
 #timer:has(#timer-toggle:not([hidden])) #timer-digits { grid-column: 1; }
 #timer[data-warning] #timer-digits { color: var(--timer-warning); }
 #timer #timer-toggle {
@@ -222,6 +223,14 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   line-height: 1;
   padding: .28em .42em;
   border-radius: .35em;
+  background-color: var(--timer-button-fill);
+}
+#timer #timer-toggle[data-own-text-style] {
+  font-family: var(--text-font);
+  font-size: calc(.7em * var(--text-size));
+  font-weight: var(--text-weight);
+  letter-spacing: var(--text-spacing);
+  color: var(--text-color);
 }
 #timer-progress {
   grid-column: 1 / -1;
@@ -229,7 +238,8 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   height: .16em;
   border-radius: 2em;
   overflow: hidden;
-  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: var(--timer-bar);
+  background: var(--timer-bar-track);
 }
 #timer-progress span {
   display: block;

@@ -246,6 +246,13 @@ function refreshVisibility() {
   for (const key of ['hideTimer', 'timerMinutes', 'timerSecondPart', 'timerScope', 'timerAction', 'timerSize',
     'timerX', 'timerY', 'timerFill', 'timerOpacity', 'timerBackdrop', 'timerBar', 'timerWarning']) conditions[key] = time;
   conditions.timerWarningColor = time && values.timerWarning;
+  conditions.timerBarColor = conditions.timerBarTrack = time && values.timerBar;
+  conditions.timerPauseVisible = conditions.timerTextEnabled = time;
+  const pause = time && values.timerPauseVisible;
+  conditions.timerButtonFill = conditions.timerButtonTextEnabled = pause;
+  for (const key of ['timer', 'timerPause', 'timerResume', 'timerExpired']) {
+    conditions['copy:' + key] = key === 'timerPause' || key === 'timerResume' ? pause : time;
+  }
   controls.get('timerAction').input.querySelector('[value="skip"]').disabled = values.timerScope !== 'round';
   const artwork = ['images', 'both'].includes(values.progressMode);
   $('#preview-awards').hidden = !artwork;
@@ -253,8 +260,9 @@ function refreshVisibility() {
   conditions.achievement = artwork && values.achievementSource === 'shared';
   for (const key of ['Size', 'Gap', 'X', 'Y', 'Direction', 'Animation', 'Empty']) conditions['achievement' + key] = artwork;
   for (const key of Object.keys(textStyleGroups)) {
-    for (const suffix of ['Font', 'Size', 'Color', 'Weight', 'Spacing']) conditions[key + suffix] = values[key + 'Enabled'];
-    conditions[key + 'FontFile'] = values[key + 'Enabled'] && values[key + 'Font'] === 'custom';
+    const enabled = values[key + 'Enabled'] && conditions[key + 'Enabled'] !== false;
+    for (const suffix of ['Font', 'Size', 'Color', 'Weight', 'Spacing']) conditions[key + suffix] = enabled;
+    conditions[key + 'FontFile'] = enabled && values[key + 'Font'] === 'custom';
   }
   renderAchievementPicker(artwork && values.achievementSource === 'individual');
   for (const [key, shown] of Object.entries(conditions)) controls.get(key).row.hidden = !shown;
@@ -473,9 +481,33 @@ achievementPicker.append(element('legend', { textContent: 'Картинки от
     }
   }, true), achievementInfo);
 
+const timerCopyGroups = {};
+function timerFieldset(group, title) {
+  const block = element('fieldset');
+  block.className = 'timer-settings-group';
+  block.append(element('legend', { textContent: title }));
+  group.append(block);
+  return block;
+}
+
 for (const [title, fields] of sections) {
   const group = panel(title, title === 'Правила игры');
-  for (const descriptor of fields) field(group, descriptor);
+  if (title === 'Таймер') {
+    const gameplay = timerFieldset(group, 'Отсчёт');
+    const digits = timerFieldset(group, 'Цифры');
+    const pause = timerFieldset(group, 'Кнопка паузы');
+    const backdrop = timerFieldset(group, 'Подложка и положение');
+    const progress = timerFieldset(group, 'Полоска времени');
+    Object.assign(timerCopyGroups, { timer: digits, timerPause: pause, timerResume: pause, timerExpired: gameplay });
+    for (const descriptor of fields) {
+      const [key] = descriptor;
+      const target = key.startsWith('timerText') ? digits
+        : /^timer(Pause|Button)/.test(key) ? pause
+        : /^timer(Bar|Warning)/.test(key) ? progress
+        : /^(hideTimer|timer(Size|X|Y|Fill|Opacity|Backdrop))$/.test(key) ? backdrop : gameplay;
+      field(target, descriptor);
+    }
+  } else for (const descriptor of fields) field(group, descriptor);
   if (title === 'Прогресс раундов') group.append(achievementPicker);
   if (title === 'Дизайн карточек (символов)') group.append($('#layout-template').content.cloneNode(true));
 }
@@ -499,10 +531,10 @@ for (const [key, fallback] of Object.entries(defaultCopy)) {
   if (fallback.includes('{')) label.append(element('small', { textContent: fallback.match(/\{\w+\}/g).join(' ') }));
   const row = element('div', { className: 'field' });
   row.append(label, button('Сбросить: ' + labels[key], () => { project.text[key] = fallback; refresh(); changed(); }));
-  row.append(visibility);
-  copies.append(row);
+  if (key !== 'timerPause' && key !== 'timerResume') row.append(visibility);
+  (timerCopyGroups[key] ?? copies).append(row);
   input.addEventListener('input', () => { project.text[key] = input.value; changed(); });
-  controls.set('copy:' + key, { refresh });
+  controls.set('copy:' + key, { row, refresh });
 }
 
 const audio = panel('Звук');
@@ -780,6 +812,9 @@ try {
       project.settings.timerMinutes = Math.floor(project.settings.seconds / 60);
       project.settings.timerSecondPart = project.settings.seconds % 60;
     }
+    if (!Object.hasOwn(saved.settings, 'timerPauseVisible') && project.hiddenText.timerPause) project.settings.timerPauseVisible = false;
+    delete project.hiddenText.timerPause;
+    delete project.hiddenText.timerResume;
     if (project.text.timer === 'Время: {seconds} с') project.text.timer = defaultCopy.timer;
     if (project.text.complete === 'Игра завершена. Совпадений: {score}') project.text.complete = defaultCopy.complete;
   }

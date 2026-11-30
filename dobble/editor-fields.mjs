@@ -6,6 +6,14 @@ const color = (key, label) => [key, label, 'color'];
 const toggle = (key, label) => [key, label, 'checkbox'];
 const font = key => select(key, 'Шрифт', { system: 'Системный', serif: 'С засечками', mono: 'Моноширинный', ...bundledFontLabels, custom: 'Свой шрифт' });
 
+const typography = key => [
+  ...(key in textStyleGroups ? [toggle(key + 'Enabled', 'Использовать отдельное оформление')] : []),
+  font(key + 'Font'), [key + 'FontFile', 'Загрузить шрифт', 'font'],
+  range(key + 'Size', 'Размер текста', 50, 160),
+  color(key + 'Color', 'Цвет текста'), range(key + 'Weight', 'Насыщенность', 300, 900, '', 100),
+  range(key + 'Spacing', 'Межбуквенный интервал', -3, 12, ' пкс', .5),
+];
+
 export const sections = [
   ['О проекте', [
     ['title', 'Название игры', 'text'], ['description', 'Описание игры', 'textarea'],
@@ -98,14 +106,16 @@ export const sections = [
     range('timerX', 'Таймер по горизонтали', 0, 100), range('timerY', 'Таймер по вертикали', 0, 100),
     color('timerFill', 'Цвет подложки таймера'), range('timerOpacity', 'Непрозрачность подложки таймера', 0, 100),
     ['timerBackdrop', 'Изображение подложки таймера', 'image'],
-    toggle('timerBar', 'Показывать полоску оставшегося времени'), toggle('timerWarning', 'Менять цвет перед окончанием'),
+    ...typography('timerText'),
+    toggle('timerPauseVisible', 'Показывать кнопку паузы'),
+    color('timerButtonFill', 'Цвет фона кнопки паузы'),
+    ...typography('timerButtonText'),
+    toggle('timerBar', 'Показывать полоску оставшегося времени'),
+    color('timerBarColor', 'Цвет полоски'), color('timerBarTrack', 'Цвет фона полоски'),
+    toggle('timerWarning', 'Менять цвет перед окончанием'),
     color('timerWarningColor', 'Цвет при малом остатке времени'),
   ]],
-  ...[['Шрифт символов', 'symbol'], ['Шрифт интерфейса', 'ui'], ...Object.entries(textStyleGroups).map(([key, title]) => [title, key])].map(([title, key]) => [title, [
-    ...(key in textStyleGroups ? [toggle(key + 'Enabled', 'Использовать отдельное оформление')] : []),
-    font(key + 'Font'), [key + 'FontFile', 'Загрузить шрифт', 'font'],
-    range(key + 'Size', 'Размер текста', 50, 160),
-    color(key + 'Color', 'Цвет текста'), range(key + 'Weight', 'Насыщенность', 300, 900, '', 100),
-    range(key + 'Spacing', 'Межбуквенный интервал', -3, 12, ' пкс', .5),
-  ]]),
+  ...[['Шрифт символов', 'symbol'], ['Шрифт интерфейса', 'ui'],
+    ...Object.entries(textStyleGroups).filter(([key]) => !key.startsWith('timer')).map(([key, title]) => [title, key]),
+  ].map(([title, key]) => [title, typography(key)]),
 ];
