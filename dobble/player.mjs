@@ -1,6 +1,6 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
 import { arrangeSlots, fitRotated, fitManual, fitManualCircle, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
-import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, roundPlanKey, finishFileKeys, finishSoundAssets, readMedia, taskMediaIds, dobbleId } from './project.mjs?v=final-artwork';
+import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, roundPlanKey, finishFileKeys, finishSoundAssets, readMedia, taskMediaIds, dobbleId } from './project.mjs?v=final-replay';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -860,7 +860,7 @@ function renderStatus() {
   }
   next.disabled = !game.canAdvance;
   setButtonCopy(next, roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
-  $('#restart').hidden = editing || !finished || celebrating || !options.finishReplay;
+  $('#restart').hidden = editing || !finished || !options.finishReplay || (celebrating && finishLayer.hidden);
   setButtonCopy($('#confirm'), 'confirm', '✓');
   setButtonCopy($('#pass'), 'pass', '↠');
   setButtonCopy($('#restart'), 'restart', '↻');
@@ -1029,19 +1029,20 @@ async function showFinale(preview = false) {
   if (playAfterLoading) play();
   const duration = runtime && !matchMedia('(prefers-reduced-motion: reduce)').matches ? options.finishDuration * 1000 : 0;
   paintFinale();
+  renderStatus();
   if (!finishArtwork.hidden && options.finishArtworkTiming === 'timed') {
     finishArtwork.decode().catch(() => {}).then(() => {
       if (generation !== finaleGeneration) return;
       finishArtworkTimer = setTimeout(() => { finishArtwork.hidden = true; }, options.finishArtworkSeconds * 1000);
     });
   }
-  if (duration) runtime.celebrate(finishParticles, options.finishEffect, duration, options.finishIntensity);
   finaleTimer = setTimeout(() => {
     finishParticles.replaceChildren();
     if (preview && !previewFinale) finishLayer.hidden = true;
     celebrating = false;
     renderStatus();
   }, preview ? Math.max(duration, 1500) : duration);
+  if (duration) runtime.celebrate(finishParticles, options.finishEffect, duration, options.finishIntensity);
 }
 
 function advance() {

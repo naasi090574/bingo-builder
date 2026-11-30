@@ -1,4 +1,4 @@
-import { bundledFontLabels, textStyleGroups } from './project.mjs?v=final-artwork';
+import { bundledFontLabels, textStyleGroups } from './project.mjs?v=final-replay';
 
 const range = (key, label, min, max, unit = '%', step = 1) => [key, label, 'range', { min, max, step, unit }];
 const select = (key, label, values) => [key, label, 'select', values];

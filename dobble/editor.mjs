@@ -1,8 +1,8 @@
 import { minimumSymbols, symbolKinds } from './engine.mjs';
 import { createProject, defaults, defaultCopy, activeFileIds, compactProject, readProject, saveProject,
-  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan, finishSoundAssets, dobbleId, newDobbleId } from './project.mjs?v=final-artwork';
+  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan, finishSoundAssets, dobbleId, newDobbleId } from './project.mjs?v=final-replay';
 import { initTasksEditor } from './tasks-editor.mjs';
-import { sections } from './editor-fields.mjs?v=final-artwork';
+import { sections } from './editor-fields.mjs?v=final-replay';
 import { updateFieldAdjustment } from './layout.mjs';
 import { icon, acceptsFile } from './editor-ui.mjs';
 import { optimizeImage, createMediaUrls, createSoundPlayer } from './media.mjs';
