@@ -744,9 +744,9 @@ function renderStatus() {
   timerProgress.hidden = !options.timerBar;
   timerToggle.hidden = (game.state === 'finished' && !resumeTimer) || game.clockStopped !== undefined;
   timerToggle.disabled = editorPreview || game.clockPending || (game.pauses.size > 0 && !resumeTimer);
-  timerToggle.textContent = resumeTimer ? '▶' : 'Ⅱ';
   const timerToggleKey = resumeTimer ? 'timerResume' : 'timerPause';
   const timerLabel = copy(timerToggleKey);
+  timerToggle.textContent = timerLabel || (resumeTimer ? '▶' : '⏸');
   timerToggle.title = timerLabel;
   timerToggle.setAttribute('aria-label', timerLabel || defaultCopy[timerToggleKey]);
   timerToggle.setAttribute('aria-pressed', String(Boolean(resumeTimer)));
@@ -785,8 +785,7 @@ function renderStatus() {
     for (const { id, button } of entry.nodes) {
       button.disabled = !editing && (!active || game.answer === 'oral' || (side === 1 && !current));
       button.setAttribute('aria-pressed', String((!side || current) && game.selection?.side === side && game.selection.id === id));
-      const highlighted = (side === 0 ? correct === id : matched.get(index - 1) === id) ||
-        (id === previewMatch && (!side || current));
+      const highlighted = (!side || current) && ((!finished && correct === id) || id === previewMatch);
       button.toggleAttribute('data-match', highlighted);
     }
   }
@@ -807,16 +806,14 @@ function renderStatus() {
 function handle(result) {
   if (result.kind === 'ignored') return;
   timeoutNotice = false;
+  for (const button of table.querySelectorAll('[data-wrong]')) button.removeAttribute('data-wrong');
   if (result.kind === 'wrong') {
     renderStatus();
     feedback.textContent = copy('wrong');
     sound('wrong');
     for (const { side, id } of result.positions) {
       const button = cards[side ? game.opponent + 1 : 0].nodes.find(node => node.id === id).button;
-      button.removeAttribute('data-wrong');
-      void button.offsetWidth;
       button.setAttribute('data-wrong', '');
-      setTimeout(() => button.removeAttribute('data-wrong'), 260);
     }
   } else if (result.kind === 'correct') {
     matched.set(game.opponent, result.id);

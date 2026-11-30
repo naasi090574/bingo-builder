@@ -125,15 +125,18 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
 .symbol[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #6640aa; }
 [data-match-effect="frame"] .symbol[data-match] { box-shadow: inset 0 0 0 2px var(--match-color, #178447); }
 [data-match-effect="glow"] .symbol[data-match] > :is(img, span:not(.symbol-grip)) {
+  filter: var(--match-shadow);
+  transform: scale(var(--match-scale));
   animation: glow-match var(--match-duration) ease-in-out;
 }
 [data-match-effect="grow"] .symbol[data-match] > :is(img, span:not(.symbol-grip)) {
+  transform: scale(var(--match-scale));
   animation: grow-match var(--match-duration) ease-in-out;
 }
 @keyframes glow-match {
-  18%, 78% { transform: scale(var(--match-scale)); filter: var(--match-shadow); }
+  from { transform: scale(1); filter: none; }
 }
-@keyframes grow-match { 18%, 78% { transform: scale(var(--match-scale)); } }
+@keyframes grow-match { from { transform: scale(1); } }
 [data-match-effect="check"] .symbol[data-match]::after {
   content: "✓";
   position: absolute;
@@ -143,7 +146,11 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   text-shadow: 0 0 3px white;
   animation: award-in var(--match-duration) ease-out;
 }
-.symbol[data-wrong] { box-shadow: inset 0 0 0 2px #c74759; animation: shake .24s ease-in-out; }
+.symbol[data-wrong] {
+  box-shadow: inset 0 0 0 3px #bd243f;
+  background-color: #fce5ea;
+  animation: shake .24s ease-in-out;
+}
 @keyframes shake { 30% { translate: -2px; } 70% { translate: 2px; } }
 @media (prefers-reduced-motion: reduce) { .symbol[data-wrong] { animation: none; } }
 

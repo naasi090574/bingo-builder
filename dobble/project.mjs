@@ -50,7 +50,7 @@ export const defaults = {
 };
 
 export const textStyleGroups = {
-  roundText: 'Шрифт счётчика раундов', timerText: 'Шрифт таймера', instructionText: 'Шрифт инструкций',
+  roundText: 'Шрифт счётчика раундов', timerText: 'Шрифт цифр таймера', instructionText: 'Шрифт инструкций',
   buttonLabel: 'Шрифт кнопок', correctText: 'Шрифт правильного ответа',
 };
 for (const key of Object.keys(textStyleGroups)) Object.assign(defaults, {
