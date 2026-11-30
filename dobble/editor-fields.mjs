@@ -1,10 +1,10 @@
-import { textStyleGroups } from './project.mjs';
+import { bundledFontLabels, textStyleGroups } from './project.mjs';
 
 const range = (key, label, min, max, unit = '%', step = 1) => [key, label, 'range', { min, max, step, unit }];
 const select = (key, label, values) => [key, label, 'select', values];
 const color = (key, label) => [key, label, 'color'];
 const toggle = (key, label) => [key, label, 'checkbox'];
-const font = key => select(key, 'Шрифт', { system: 'Системный', serif: 'С засечками', mono: 'Моноширинный', custom: 'Свой шрифт' });
+const font = key => select(key, 'Шрифт', { system: 'Системный', serif: 'С засечками', mono: 'Моноширинный', ...bundledFontLabels, custom: 'Свой шрифт' });
 
 export const sections = [
   ['О проекте', [

@@ -1,3 +1,22 @@
+@font-face {
+  font-family: "Adigiana Extreme";
+  src: url("../assets/fonts/AdigianaExtreme.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gagalin";
+  src: url("../assets/fonts/Gagalin-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cavolini Condensed Bold";
+  src: url("../assets/fonts/cavolini_condbold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root { color-scheme: light; color: #241b39; background: #f7f5fb; font: 100%/1.45 system-ui,sans-serif; --primary: #5331a5; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

@@ -58,8 +58,14 @@ for (const key of Object.keys(textStyleGroups)) Object.assign(defaults, {
   [key + 'Color']: '#241b39', [key + 'Weight']: 650, [key + 'Spacing']: 0,
 });
 
+export const bundledFontLabels = {
+  adigiana: 'Adigiana Extreme', gagalin: 'Gagalin', cavolini: 'Cavolini Condensed Bold',
+};
+
 export const fontFamilies = {
   system: 'system-ui, sans-serif', serif: 'Georgia, serif', mono: 'monospace',
+  adigiana: '"Adigiana Extreme", system-ui', gagalin: '"Gagalin", system-ui',
+  cavolini: '"Cavolini Condensed Bold", system-ui',
 };
 export const soundEvents = { click: 'Нажатие', correct: 'Правильный ответ', wrong: 'Неправильный ответ', win: 'Победа' };
 export const soundChoices = { none: 'Без звука', tap: 'Щелчок', bell: 'Колокольчик', low: 'Низкий тон', chime: 'Перезвон', custom: 'Свой файл' };

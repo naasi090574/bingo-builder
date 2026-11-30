@@ -1,4 +1,4 @@
-import { taskSettingsDefaults, taskWindowDefaults } from './project.mjs';
+import { bundledFontLabels, taskSettingsDefaults, taskWindowDefaults } from './project.mjs';
 import { decodeTaskMedia, encodeTaskMedia, independentTypes } from './task-policy.mjs';
 
 const speechPrompts = [
@@ -72,7 +72,7 @@ export function initTasksEditor({ project, panel, make, button, options, filePic
     ['width', 'Ширина окна', [40, 100, 1, '%']], ['height', 'Максимальная высота окна', [40, 94, 1, '%']], ['dim', 'Затемнение игрового поля', [0, 90, 1, '%']],
     ['border', 'Цвет рамки окна'], ['borderWidth', 'Толщина рамки окна', [0, 12, 1, ' пкс']],
     ['radius', 'Скругление окна', [0, 40, 1, ' пкс']],
-    ['font', 'Шрифт окна', { system: 'Системный', serif: 'С засечками', mono: 'Моноширинный', ui: 'Шрифт интерфейса игры' }],
+    ['font', 'Шрифт окна', { system: 'Системный', serif: 'С засечками', mono: 'Моноширинный', ...bundledFontLabels, ui: 'Шрифт интерфейса игры' }],
     ['textSize', 'Размер текста задания', [12, 60, 1, ' пкс']], ['textColor', 'Цвет текста задания'],
     ['spacing', 'Интервал текста задания', [-2, 8, .5, ' пкс']], ['buttonColor', 'Цвет кнопок задания'],
     ['buttonText', 'Цвет текста кнопок задания'], ['buttonRadius', 'Скругление кнопок задания', [0, 32, 1, ' пкс']],

@@ -63,6 +63,10 @@ const demo = [
 const decoded = new Map();
 const measurement = document.createElement('canvas').getContext('2d');
 const textWidths = new Map();
+document.fonts.addEventListener('loadingdone', () => {
+  textWidths.clear();
+  refreshCards();
+});
 const resizeCards = new ResizeObserver(entries => {
   entries.forEach(entry => renderLayout(entry.target));
   if (entries.some(entry => Number(entry.target.dataset.field) === layoutSelection?.field)) showLayoutSelection();
