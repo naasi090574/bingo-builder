@@ -556,6 +556,8 @@ function refreshCards() {
     'timer-backdrop': options.timerBackdrop ? `url("${options.timerBackdrop}")` : 'none',
     'mute-size': px('muteSize'), 'mute-color': options.muteColor, 'mute-x': percent('muteX'), 'mute-y': percent('muteY'),
     'button-color': options.buttonColor, 'button-text': options.buttonText, 'match-color': options.matchColor,
+    'button-border-color': options.buttonBorderColor, 'button-border-width': px('buttonBorderWidth'),
+    'button-radius': px('buttonRadius'),
     'ui-font': fontFamily('ui'), 'ui-color': options.uiColor, 'ui-size': options.uiSize / 100, 'ui-weight': options.uiWeight,
     'ui-spacing': px('uiSpacing'), 'card-gap': px('cardGap'), 'card-size': options.cardSize / 100,
     'bar-width': percent('barWidth'), 'bar-side': options.barSide, 'controls-width': percent('controlsWidth'),

@@ -78,6 +78,9 @@ export const sections = [
   ]],
   ['Нижние кнопки игры', [
     color('buttonColor', 'Цвет фона кнопок'), color('buttonText', 'Цвет текста кнопок'),
+    range('buttonBorderWidth', 'Толщина рамки кнопок', 0, 8, ' пкс'),
+    color('buttonBorderColor', 'Цвет рамки кнопок'),
+    range('buttonRadius', 'Скругление углов кнопок', 0, 30, ' пкс'),
     range('controlsWidth', 'Ширина нижней панели', 25, 100),
     select('controlsSide', 'Положение нижней панели', { start: 'Слева', center: 'По центру', end: 'Справа' }),
     toggle('hidePass', 'Скрыть пропуск хода'),

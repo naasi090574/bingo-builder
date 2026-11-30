@@ -77,6 +77,10 @@ html[data-transparent] .arena { background-color: transparent; }
 .game-bar { grid-row: 1; width: var(--bar-width, 100%); justify-self: var(--bar-side, center); }
 .controls { grid-row: 3; width: var(--controls-width, 100%); justify-self: var(--controls-side, center); }
 .arena button:not(.symbol) { background-color: var(--button-color, #5331a5); color: var(--button-text, white); }
+.arena .controls button {
+  border: var(--button-border-width, 0px) solid var(--button-border-color, #5331a5);
+  border-radius: var(--button-radius, 7px);
+}
 html[data-player="preview"] { background: transparent; }
 html[data-player="preview"] .heading { display: none; }
 html[data-player="preview"] main { width: 100%; }
