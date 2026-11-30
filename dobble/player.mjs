@@ -102,7 +102,7 @@ let earned = new Set();
 let previewHighlight;
 let previewAwards = false;
 let previewButton;
-const buttonExample = $('#button-example');
+let buttonExample = $('#button-example');
 const achievements = $('#achievements');
 let achievementSlots = [];
 let achievementCount = 0;
@@ -773,9 +773,19 @@ function renderStatus() {
   teacher.hidden = editing || finished || !hasTasks() || project.taskSettings.mode !== 'teacher';
   teacher.disabled = Boolean(taskOwner);
   next.hidden = editing || game.state !== 'answered';
-  buttonExample.hidden = !previewButton;
-  buttonExample.parentElement.toggleAttribute('data-button-example', Boolean(previewButton));
-  if (previewButton) setButtonCopy(buttonExample, previewButton, '→');
+  if (previewButton && !buttonExample) {
+    buttonExample = document.createElement('button');
+    buttonExample.type = 'button';
+    buttonExample.id = 'button-example';
+    buttonExample.className = 'primary';
+    buttonExample.disabled = true;
+    next.parentElement.append(buttonExample);
+  }
+  if (buttonExample) {
+    buttonExample.hidden = !previewButton;
+    buttonExample.parentElement.toggleAttribute('data-button-example', Boolean(previewButton));
+    if (previewButton) setButtonCopy(buttonExample, previewButton, '→');
+  }
   next.disabled = !game.canAdvance;
   setButtonCopy(next, roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
   $('#restart').hidden = editing || !finished || celebrating || !options.finishReplay;
@@ -1319,7 +1329,8 @@ if (editorPreview) {
     if (!loaded) throw new Error();
     sourceFiles = loaded.media;
     applyProject(loaded, true);
-  } catch {
+  } catch (error) {
+    console.error('Dobble test startup failed', error);
     $('#project-error').textContent = 'Не удалось открыть тестовую игру. Запустите её из редактора.';
   }
 } else displaySettings();

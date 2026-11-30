@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Доббль — редактор игры</title>
   <link rel="stylesheet" href="editor.css">
-  <script type="module" src="editor.mjs"></script>
+  <script type="module" src="editor.mjs?v=preview-fix"></script>
 </head>
 <body>
   <header class="masthead">
@@ -35,7 +35,7 @@
       <div class="preview-tools">
         <button id="preview-awards" type="button" aria-pressed="false" hidden>Показать образцы достижений</button>
       </div>
-      <div class="preview-stage"><iframe src="./?preview=1" title="Предпросмотр Доббля"></iframe></div>
+      <div class="preview-stage"><iframe src="./?preview=1&amp;v=preview-fix" title="Предпросмотр Доббля"></iframe></div>
       <div class="preview-meta"><p id="capacity" role="status"></p><p id="weight"></p></div>
       <p id="autosave-status" role="status"></p>
       <p id="status" role="status"></p>

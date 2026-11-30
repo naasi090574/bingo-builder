@@ -650,6 +650,8 @@ $('#save').addEventListener('click', async () => {
 $('#test').addEventListener('click', () => {
   const url = new URL('./', location.href);
   url.searchParams.set('test', '1');
+  const version = new URL(import.meta.url).searchParams.get('v');
+  if (version) url.searchParams.set('v', version);
   const tab = window.open('about:blank', '_blank');
   if (!tab) { report('Браузер заблокировал новую вкладку.', true); return; }
   tab.opener = null;
