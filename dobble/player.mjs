@@ -159,6 +159,7 @@ function showLayoutSelection() {
     field: entry?.field ?? 0, id: node?.id ?? null, label: node?.button.getAttribute('aria-label'),
     x: position.x, y: position.y,
     angle: node?.angle, warning: fieldWarning(entry),
+    actualScale: node?.actualScale, requestedScale: node?.adjustment?.scale ?? 100,
   });
 }
 
@@ -179,7 +180,7 @@ function attachLayoutDrag(button, area, field, id) {
     const handle = event.target.dataset.handle;
     if (handle === 'reset') return;
     drag = { pointer: event.pointerId, roundKey, button, offsetX, offsetY, handle,
-      x: node.geometry.x, y: node.geometry.y, adjustment: node.adjustment };
+      x: node.geometry.x, y: node.geometry.y, adjustment: node.adjustment, actualScale: node.actualScale };
     button.setPointerCapture(event.pointerId);
   });
 
@@ -192,7 +193,7 @@ function attachLayoutDrag(button, area, field, id) {
     let value;
     if (drag.handle === 'size') {
       const ratio = Math.hypot(x - drag.x, y - drag.y) / Math.max(1, Math.hypot(drag.offsetX, drag.offsetY));
-      value = { scale: Math.min(200, Math.max(25, Math.round((drag.adjustment?.scale ?? 100) * ratio))) };
+      value = { scale: Math.min(200, Math.max(25, Math.round((drag.actualScale ?? 100) * ratio))) };
     } else if (drag.handle === 'rotate') {
       const delta = (Math.atan2(y - drag.y, x - drag.x) - Math.atan2(drag.offsetY, drag.offsetX)) * 180 / Math.PI;
       const angle = Math.round((drag.adjustment?.angle ?? 0) + delta);
@@ -388,7 +389,7 @@ function renderLayout(area) {
       : fitManual(original, bounds, angle, { ...manual, scale });
     const available = fit => placed.every((other, i) => i === index || overlapRatio(fit, other) < .00001);
     let fit = fitAt(manual.scale);
-    if (!available(fit)) {
+    if (!options.manualOverlap && !available(fit)) {
       node.constrained = true;
       let low = Math.min(25, manual.scale);
       let high = manual.scale;
@@ -407,6 +408,7 @@ function renderLayout(area) {
     const fit = placed[index];
     const { angle } = fit;
     nodes[index].geometry = fit;
+    nodes[index].actualScale = Math.round(100 * fit.width / baseline[index].width);
     nodes[index].angle = angle;
     const spacing = options.symbolSpacing ?? 0;
     const letters = Math.max(1, symbol.text?.length ?? 1);

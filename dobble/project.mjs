@@ -35,7 +35,7 @@ export const defaults = {
   hideRounds: false, hideScore: false, hideTimer: false, hideFeedback: false, hidePass: false, hideSound: false,
   shape: 'circle', cardSize: 100, cardGap: 10, cardColor: '#ffffff', cardOpacity: 100,
   cardBorder: '#bbadcc', borderWidth: 1, radius: 8, shadow: 0, noCardFill: false, noCardBorder: false,
-  innerSize: 100, paddingX: 8, paddingY: 8, scale: 90, imageScale: 100, symbolGap: 4,
+  manualOverlap: false, innerSize: 100, paddingX: 8, paddingY: 8, scale: 90, imageScale: 100, symbolGap: 4,
   rotate: false, angle: 27, randomSize: false,
   backgroundMode: 'color', gameColor: '#eee8f8', bgSize: 100, bgX: 50, bgY: 50,
   hero1Size: 15, hero1X: 10, hero1Y: 50, hero2Size: 15, hero2X: 90, hero2Y: 50,

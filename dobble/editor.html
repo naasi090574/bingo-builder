@@ -51,12 +51,14 @@
           </label>
           <div id="manual-layout-controls" hidden>
             <label>Поле <select id="layout-field"></select></label>
+            <label class="check"><input id="manual-overlap" type="checkbox">Разрешить перекрытие символов</label>
             <p id="layout-selection" role="status">Выберите символ в предпросмотре.</p>
             <div id="layout-values" hidden>
               <label>Размер от автоматического<input id="layout-scale" type="range" min="25" max="200" value="100"><output id="layout-scale-value"></output></label>
               <label>Поправка угла<input id="layout-angle" type="range" min="-180" max="180" value="0"><output id="layout-angle-value"></output></label>
               <button type="button" id="reset-symbol-layout">Сбросить символ</button>
             </div>
+            <p id="layout-actual" hidden></p>
             <p id="layout-warning" role="status"></p>
             <div class="actions">
               <button type="button" id="reset-field-layout">Сбросить ручную настройку поля</button>

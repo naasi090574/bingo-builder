@@ -617,10 +617,17 @@ let selectedLayout;
 const placement = $('#placement');
 const layoutField = $('#layout-field');
 const layoutScale = $('#layout-scale');
+const manualOverlap = $('#manual-overlap');
+manualOverlap.addEventListener('change', () => {
+  project.settings.manualOverlap = manualOverlap.checked;
+  changed();
+});
 const layoutAngle = $('#layout-angle');
 
 function syncPlacement() {
   placement.value = project.placement;
+  manualOverlap.checked = project.settings.manualOverlap;
+  $('#layout-actual').hidden = true;
   $('#manual-layout-controls').hidden = project.placement !== 'manual';
   $('#layout-values').hidden = true;
   $('#layout-selection').textContent = 'Выберите символ в предпросмотре.';
@@ -733,7 +740,12 @@ function receiveLayout(event) {
     ? `  ·  X ${Math.round(event.x * 100)}%  ·  Y ${Math.round(event.y * 100)}%` : '';
   const angle = Number.isFinite(event.angle) ? `  ·  Поворот ${Math.round(event.angle)}°` : '';
   $('#layout-selection').textContent = id ? event.label + position + angle : 'Выберите символ в предпросмотре.';
-  $('#layout-warning').textContent = event.warning ? 'Раскладка скорректирована, чтобы символы не перекрывались.' : '';
+  const actual = $('#layout-actual');
+  actual.hidden = !id || !Number.isFinite(event.actualScale) || Math.abs(event.actualScale - event.requestedScale) < 1;
+  actual.textContent = actual.hidden ? '' : `На поле: ${event.actualScale}% от автоматического размера`;
+  $('#layout-warning').textContent = event.warning
+    ? 'Соседние символы ограничивают размер. Освободите место или разрешите перекрытие.'
+    : '';
   if (!id) return;
   const saved = roundLayout()[field]?.find(entry => entry.id === id) ?? project.layoutTemplate[field]?.[layoutSlots[field]?.indexOf(id)];
   layoutScale.value = saved?.scale ?? 100;
