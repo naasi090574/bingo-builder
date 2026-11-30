@@ -79,6 +79,7 @@ html[data-transparent] .arena { background-color: transparent; }
   justify-content: var(--controls-side, center);
   translate: 0 calc(-1 * var(--controls-lift, 0px));
 }
+.arena[data-large-fields] .controls { z-index: 2; }
 .controls[data-button-example] > :not(#button-example) { display: none; }
 .arena button:not(.symbol) { background-color: var(--button-color, #5331a5); color: var(--button-text, white); }
 .arena .controls button {
@@ -105,7 +106,8 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   display: grid;
   place-items: center;
   position: relative;
-  width: calc(max(0px, min(100cqw - 6px, (100cqh - 6px) * var(--ratio,1))) * var(--card-size, 1));
+  --card-base: max(0px, min(100cqw - 6px, (100cqh - 6px) * var(--ratio, 1)));
+  width: max(0px, min(100cqw - 6px, (100cqh + 84px) * var(--ratio, 1), var(--card-base) * var(--card-size, 1)));
   aspect-ratio: var(--ratio,1);
   border: var(--border-width, 1px) solid var(--card-border, #bbadcc);
   border-radius: var(--card-radius, 8%);

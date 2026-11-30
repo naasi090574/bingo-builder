@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Доббль — редактор игры</title>
   <link rel="stylesheet" href="editor.css">
-  <script type="module" src="editor.mjs?v=dobble-publication"></script>
+  <script type="module" src="editor.mjs?v=field-size"></script>
 </head>
 <body>
   <header class="masthead">
@@ -36,7 +36,7 @@
       <div class="preview-tools">
         <button id="preview-awards" type="button" aria-pressed="false" hidden>Показать образцы достижений</button>
       </div>
-      <div class="preview-stage"><iframe src="./?preview=1&amp;v=dobble-publication" title="Предпросмотр Доббля"></iframe></div>
+      <div class="preview-stage"><iframe src="./?preview=1&amp;v=field-size" title="Предпросмотр Доббля"></iframe></div>
       <div class="preview-meta"><p id="capacity" role="status"></p><p id="weight"></p></div>
       <p id="autosave-status" role="status"></p>
       <p id="status" role="status"></p>
@@ -54,7 +54,7 @@
             <label class="check"><input id="manual-overlap" type="checkbox">Разрешить перекрытие символов</label>
             <p id="layout-selection" role="status">Выберите символ в предпросмотре.</p>
             <div id="layout-values" hidden>
-              <label>Размер от автоматического<input id="layout-scale" type="range" min="25" max="200" value="100"><output id="layout-scale-value"></output></label>
+              <label>Размер от автоматического<input id="layout-scale" type="range" min="25" max="350" value="100"><output id="layout-scale-value"></output></label>
               <label>Поправка угла<input id="layout-angle" type="range" min="-180" max="180" value="0"><output id="layout-angle-value"></output></label>
               <button type="button" id="reset-symbol-layout">Сбросить символ</button>
             </div>

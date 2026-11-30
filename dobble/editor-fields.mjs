@@ -40,7 +40,7 @@ export const sections = [
     select('shape', 'Форма поля', { circle: 'Круг', square: 'Квадрат', rectangle: 'Прямоугольник', rounded: 'Скруглённый квадрат' }),
     ['backdrop', 'Подложка поля', 'image'], toggle('noCardFill', 'Отключить фон поля'),
     toggle('noCardBorder', 'Отключить рамку поля'),
-    range('cardSize', 'Размер поля', 45, 100), range('cardGap', 'Расстояние между полями', 0, 48, ' пкс'),
+    range('cardSize', 'Размер поля', 45, 120), range('cardGap', 'Расстояние между полями', 0, 48, ' пкс'),
     color('cardColor', 'Цвет фона поля'), range('cardOpacity', 'Непрозрачность фона поля', 0, 100),
     color('cardBorder', 'Цвет рамки'), range('borderWidth', 'Толщина рамки', 0, 12, ' пкс'),
     range('radius', 'Скругление', 0, 45), range('shadow', 'Тень', 0, 24, ' пкс'),

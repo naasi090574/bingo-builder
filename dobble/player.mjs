@@ -243,7 +243,7 @@ function attachLayoutDrag(button, area, field, id) {
     let value;
     if (drag.handle === 'size') {
       const ratio = Math.hypot(x - drag.x, y - drag.y) / Math.max(1, Math.hypot(drag.offsetX, drag.offsetY));
-      value = { scale: Math.min(200, Math.max(25, Math.round((drag.actualScale ?? 100) * ratio))) };
+      value = { scale: Math.min(350, Math.max(25, Math.round((drag.actualScale ?? 100) * ratio))) };
     } else if (drag.handle === 'rotate') {
       const delta = (Math.atan2(y - drag.y, x - drag.x) - Math.atan2(drag.offsetY, drag.offsetX)) * 180 / Math.PI;
       const angle = Math.round((drag.adjustment?.angle ?? 0) + delta);
@@ -594,6 +594,7 @@ function refreshCards() {
     for (const [name, value] of Object.entries(values)) element.style.setProperty('--' + name, value);
   };
   arena.dataset.matchEffect = options.matchEffect;
+  arena.toggleAttribute('data-large-fields', options.cardSize > 100);
   const transparent = options.transparent || options.backgroundMode === 'transparent';
   arena.toggleAttribute('data-transparent', transparent);
   document.documentElement.toggleAttribute('data-transparent', transparent);
