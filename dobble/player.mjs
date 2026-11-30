@@ -1,6 +1,6 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
 import { arrangeSlots, fitRotated, fitManual, fitManualCircle, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
-import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, roundPlanKey, finishFileKeys, finishSoundAssets, readMedia, taskMediaIds, dobbleId } from './project.mjs';
+import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, roundPlanKey, finishFileKeys, finishSoundAssets, readMedia, taskMediaIds, dobbleId } from './project.mjs?v=final-artwork';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -45,6 +45,7 @@ let finaleModule;
 let finaleFiles;
 let finaleGeneration = 0;
 let finaleTimer;
+let finishArtworkTimer;
 let celebrating = false;
 let project;
 let sessionMuted = false;
@@ -983,8 +984,13 @@ function styleFinishMessage() {
 function paintFinale() {
   const image = gameAssets.get(project?.files.finishArtwork, sourceFiles);
   finishArtwork.hidden = !image;
-  if (image) finishArtwork.src = image;
-  else finishArtwork.removeAttribute('src');
+  if (image) {
+    if (finishArtwork.getAttribute('src') !== image) finishArtwork.src = image;
+    finishArtwork.style.setProperty('--finish-art-size', options.finishArtworkSize + '%');
+    finishArtwork.style.left = options.finishArtworkX + '%';
+    finishArtwork.style.top = options.finishArtworkY + '%';
+    finishArtwork.style.transform = `translate(-${options.finishArtworkX}%, -${options.finishArtworkY}%)`;
+  } else finishArtwork.removeAttribute('src');
   finishMessage.hidden = !options.finishMessageVisible || !options.finishMessage.trim();
   finishMessage.textContent = finishMessage.hidden ? '' : options.finishMessage;
   if (!finishMessage.hidden) styleFinishMessage();
@@ -994,6 +1000,7 @@ function paintFinale() {
 function stopFinale() {
   finaleGeneration++;
   clearTimeout(finaleTimer);
+  clearTimeout(finishArtworkTimer);
   finishParticles.replaceChildren();
   finishLayer.hidden = true;
   celebrating = false;
@@ -1022,6 +1029,12 @@ async function showFinale(preview = false) {
   if (playAfterLoading) play();
   const duration = runtime && !matchMedia('(prefers-reduced-motion: reduce)').matches ? options.finishDuration * 1000 : 0;
   paintFinale();
+  if (!finishArtwork.hidden && options.finishArtworkTiming === 'timed') {
+    finishArtwork.decode().catch(() => {}).then(() => {
+      if (generation !== finaleGeneration) return;
+      finishArtworkTimer = setTimeout(() => { finishArtwork.hidden = true; }, options.finishArtworkSeconds * 1000);
+    });
+  }
   if (duration) runtime.celebrate(finishParticles, options.finishEffect, duration, options.finishIntensity);
   finaleTimer = setTimeout(() => {
     finishParticles.replaceChildren();

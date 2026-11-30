@@ -29,6 +29,7 @@ export const defaults = {
   mode: 'classic', size: 5, rounds: 8, opponents: 3, first: 'Игрок 1', second: 'Игрок 2',
   seconds: 45, answer: 'single', transition: 'manual', delay: 650,
   finishEffect: 'confetti', finishDuration: 3, finishIntensity: 65, finishMessage: 'Молодец!',
+  finishArtworkSize: 24, finishArtworkX: 50, finishArtworkY: 65, finishArtworkTiming: 'persistent', finishArtworkSeconds: 5,
   finishMessageVisible: true, finishX: 50, finishY: 47, finishReplay: true,
   finishSound: 'game', finishVolume: 80,
   timerMode: 'auto', timerScope: 'game', timerAction: 'finish', timerMinutes: 0, timerSecondPart: 45,

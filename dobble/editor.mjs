@@ -1,8 +1,8 @@
 import { minimumSymbols, symbolKinds } from './engine.mjs';
 import { createProject, defaults, defaultCopy, activeFileIds, compactProject, readProject, saveProject,
-  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan, finishSoundAssets, dobbleId, newDobbleId } from './project.mjs';
+  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan, finishSoundAssets, dobbleId, newDobbleId } from './project.mjs?v=final-artwork';
 import { initTasksEditor } from './tasks-editor.mjs';
-import { sections } from './editor-fields.mjs';
+import { sections } from './editor-fields.mjs?v=final-artwork';
 import { updateFieldAdjustment } from './layout.mjs';
 import { icon, acceptsFile } from './editor-ui.mjs';
 import { optimizeImage, createMediaUrls, createSoundPlayer } from './media.mjs';
@@ -260,6 +260,9 @@ function refreshVisibility() {
   for (const number of [1, 2]) for (const suffix of ['Size', 'X', 'Y']) {
     conditions[`hero${number}${suffix}`] = Boolean(project.files['hero' + number]);
   }
+  const finishImage = Boolean(project.files.finishArtwork);
+  for (const key of ['finishArtworkSize', 'finishArtworkX', 'finishArtworkY', 'finishArtworkTiming']) conditions[key] = finishImage;
+  conditions.finishArtworkSeconds = finishImage && values.finishArtworkTiming === 'timed';
   conditions.finishDuration = conditions.finishIntensity = values.finishEffect !== 'none';
   for (const key of ['finishMessage', 'finishX', 'finishY', 'finishTextEnabled']) conditions[key] = values.finishMessageVisible;
   conditions.finishSoundFile = values.finishSound === 'custom';

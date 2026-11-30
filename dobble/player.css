@@ -352,8 +352,8 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   left: 50%;
   top: 65%;
   transform: translate(-50%, -50%);
-  width: min(24%, 260px);
-  height: 30%;
+  width: var(--finish-art-size, 24%);
+  height: min(100%, calc(var(--finish-art-size, 24%) * 1.25));
   object-fit: contain;
 }
 #finish-message {

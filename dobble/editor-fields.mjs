@@ -1,4 +1,4 @@
-import { bundledFontLabels, textStyleGroups } from './project.mjs';
+import { bundledFontLabels, textStyleGroups } from './project.mjs?v=final-artwork';
 
 const range = (key, label, min, max, unit = '%', step = 1) => [key, label, 'range', { min, max, step, unit }];
 const select = (key, label, values) => [key, label, 'select', values];
@@ -88,6 +88,11 @@ export const sections = [
     range('finishDuration', 'Продолжительность анимации', 1, 10, ' с'),
     range('finishIntensity', 'Интенсивность анимации', 10, 100),
     ['finishArtwork', 'Поздравительная картинка', 'image'],
+    range('finishArtworkSize', 'Размер поздравительной картинки', 5, 100),
+    range('finishArtworkX', 'Положение картинки по горизонтали', 0, 100),
+    range('finishArtworkY', 'Положение картинки по вертикали', 0, 100),
+    select('finishArtworkTiming', 'Показ поздравительной картинки', { persistent: 'До перезапуска игры', timed: 'Заданное время' }),
+    range('finishArtworkSeconds', 'Время показа картинки', 1, 60, ' с'),
     toggle('finishMessageVisible', 'Показывать поздравительную надпись'),
     ['finishMessage', 'Поздравительная надпись', 'text'],
     range('finishX', 'Положение надписи по горизонтали', 0, 100),
