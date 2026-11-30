@@ -25,14 +25,16 @@ button.primary { color: #fff; background: var(--primary); border-color: var(--pr
 .start-row { grid-column: 1/-1; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 #error, output[data-error] { color: #a32236; }
 .arena {
-  aspect-ratio: 16/9;
+  width: 1120px;
+  height: 630px;
   display: grid;
-  grid-template-rows: auto minmax(0,1fr) auto;
+  grid-template-rows: 58px minmax(0,1fr) 58px;
   gap: .4em;
   padding: .65em;
-  margin-bottom: 1rem;
   container-type: inline-size;
-  position: relative;
+  position: absolute;
+  top: 0;
+  transform-origin: top left;
   isolation: isolate;
   overflow: hidden;
   background: var(--game-color, #eee8f8) center / contain no-repeat;
@@ -41,7 +43,7 @@ button.primary { color: #fff; background: var(--primary); border-color: var(--pr
   font-weight: var(--ui-weight, 650);
   letter-spacing: var(--ui-spacing, 0px);
   border-radius: 14px;
-  font-size: calc(clamp(.65rem, 2vw, 1rem) * var(--ui-size, 1));
+  font-size: calc(16px * var(--ui-size, 1));
 }
 html[data-transparent] { background: transparent; }
 .arena[data-transparent] { background-color: transparent; }
@@ -53,15 +55,19 @@ html[data-transparent] .arena { background-color: transparent; }
 .hero { position: absolute; max-height: 100%; object-fit: contain; transform: translate(-50%,-50%); pointer-events: none; z-index: -1; }
 .game-bar, .controls { padding-inline: .3em; min-width: 0; border-radius: .35em;
   background: color-mix(in srgb, var(--panel-color, #fff) var(--panel-opacity, 0%), transparent); }
-.game-bar { width: var(--bar-width, 100%); justify-self: var(--bar-side, center); }
-.controls { width: var(--controls-width, 100%); justify-self: var(--controls-side, center); }
+.game-bar { grid-row: 1; width: var(--bar-width, 100%); justify-self: var(--bar-side, center); }
+.controls { grid-row: 3; width: var(--controls-width, 100%); justify-self: var(--controls-side, center); }
 .arena button:not(.symbol) { background-color: var(--button-color, #5331a5); color: var(--button-text, white); }
 html[data-player="preview"] { background: transparent; }
 html[data-player="preview"] .heading { display: none; }
 html[data-player="preview"] main { width: 100%; }
-html[data-player="preview"] .arena { margin: 0; border-radius: 0; }
+html[data-player="preview"] .arena, html[data-embedded] .arena { margin: 0; border-radius: 0; }
+html[data-embedded] main { width: 100%; }
+html[data-embedded][data-player] .heading { display: none; }
+#arena-viewport { position: relative; overflow: hidden; margin-bottom: 1rem; }
+html[data-embedded] #arena-viewport { margin-bottom: 0; }
 .controls p { margin: 0; text-align: center; overflow-wrap: anywhere; }
-.table { min-height: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: min(var(--card-gap, 10px), 6vw); }
+.table { grid-row: 2; min-height: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: min(var(--card-gap, 10px), 64px); }
 .table[data-multiple] { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .opponents { display: grid; min-height: 0; gap: .28em; grid-template-columns: repeat(var(--columns,1),minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); }
 .card-slot { display: grid; place-items: center; min-width: 0; min-height: 0; container-type: size; padding: 3px; }
@@ -98,7 +104,26 @@ html[data-player="preview"] .arena { margin: 0; border-radius: 0; }
 .symbol > img { width: 100%; height: 100%; min-height: 0; object-fit: contain; scale: var(--image-scale, 1); }
 .symbol[data-mixed] { grid-template-rows: minmax(0, 1fr) 28%; }
 .symbol[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #6640aa; }
-.symbol[data-match] { box-shadow: inset 0 0 0 2px var(--match-color, #178447); background: color-mix(in srgb, var(--match-color, #178447) 24%, white); }
+[data-match-effect="frame"] .symbol[data-match] { box-shadow: inset 0 0 0 2px var(--match-color, #178447); }
+[data-match-effect="glow"] .symbol[data-match] > :is(img, span:not(.symbol-grip)) {
+  animation: glow-match var(--match-duration) ease-in-out;
+}
+[data-match-effect="grow"] .symbol[data-match] > :is(img, span:not(.symbol-grip)) {
+  animation: grow-match var(--match-duration) ease-in-out;
+}
+@keyframes glow-match {
+  18%, 78% { transform: scale(var(--match-scale)); filter: var(--match-shadow); }
+}
+@keyframes grow-match { 18%, 78% { transform: scale(var(--match-scale)); } }
+[data-match-effect="check"] .symbol[data-match]::after {
+  content: "✓";
+  position: absolute;
+  inset: 0 0 auto auto;
+  font-size: .85em;
+  color: var(--match-color, #178447);
+  text-shadow: 0 0 3px white;
+  animation: award-in var(--match-duration) ease-out;
+}
 .symbol[data-wrong] { box-shadow: inset 0 0 0 2px #c74759; animation: shake .24s ease-in-out; }
 @keyframes shake { 30% { translate: -2px; } 70% { translate: 2px; } }
 @media (prefers-reduced-motion: reduce) { .symbol[data-wrong] { animation: none; } }
@@ -109,4 +134,155 @@ html[data-player="preview"] .arena { margin: 0; border-radius: 0; }
   z-index: 1;
   outline: 2px solid #793bd3;
   background: #eee2ff9e;
+}
+
+.arena button, #round, #feedback, #correct-feedback { letter-spacing: inherit; }
+#round[data-own-text-style], #timer-digits[data-own-text-style], #feedback[data-own-text-style], #correct-feedback[data-own-text-style],
+.controls[data-own-text-style] button {
+  font-family: var(--text-font);
+  font-size: calc(1em * var(--text-size));
+  font-weight: var(--text-weight);
+  letter-spacing: var(--text-spacing);
+  color: var(--text-color);
+}
+.arena .controls[data-own-text-style] button { color: var(--text-color); }
+.game-bar:not(:has(#score:not([hidden]))),
+.controls:not(:has(button:not([hidden]), p:not([hidden]):not(:empty))) { visibility: hidden; }
+#round, #timer {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--ui-x) * 1%);
+  top: calc(var(--ui-y) * 1%);
+  transform: translate(calc(-1% * var(--ui-x)), calc(-1% * var(--ui-y)));
+}
+#round {
+  --ui-x: var(--round-x);
+  --ui-y: var(--round-y);
+  max-width: 45%;
+  text-align: center;
+}
+#timer {
+  --ui-x: var(--timer-x);
+  --ui-y: var(--timer-y);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: .25em .55em;
+  padding: .32em .55em;
+  border-radius: .65em;
+  isolation: isolate;
+  font-size: calc(1.15em * var(--timer-size));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+#timer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--timer-backdrop) center / cover no-repeat, var(--timer-fill);
+  opacity: var(--timer-opacity);
+  pointer-events: none;
+}
+#timer-digits { grid-column: 1 / -1; white-space: nowrap; }
+#timer:has(#timer-toggle:not([hidden])) #timer-digits { grid-column: 1; }
+#timer[data-warning] #timer-digits { color: var(--timer-warning); }
+#timer #timer-toggle {
+  font: inherit;
+  font-size: .7em;
+  border: 0;
+  line-height: 1;
+  padding: .28em .42em;
+  border-radius: .35em;
+}
+#timer-progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: .16em;
+  border-radius: 2em;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+#timer-progress span {
+  display: block;
+  background: currentColor;
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(var(--remaining, 1));
+  transition: transform .15s linear;
+}
+#timer[data-warning] #timer-progress { color: var(--timer-warning); }
+.arena #mute {
+  position: absolute;
+  z-index: 3;
+  left: clamp(calc(var(--mute-size) / 2), var(--mute-x), calc(100% - var(--mute-size) / 2));
+  top: clamp(calc(var(--mute-size) / 2), var(--mute-y), calc(100% - var(--mute-size) / 2));
+  transform: translate(-50%, -50%);
+  width: var(--mute-size);
+  height: var(--mute-size);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--mute-color) 28%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, white 85%, transparent);
+  color: var(--mute-color);
+}
+#mute svg { width: 76%; height: 76%; }
+#mute[aria-pressed="true"] .sound-on, #mute[aria-pressed="false"] .sound-off { display: none; }
+#achievements {
+  display: grid;
+  grid-template-columns: repeat(var(--award-cols), var(--award-size));
+  grid-template-rows: repeat(var(--award-rows), var(--award-size));
+  grid-auto-flow: var(--award-flow);
+  gap: var(--award-gap);
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+#achievements span { display: grid; place-items: center; }
+#achievements span::before {
+  content: "";
+  grid-area: 1/1;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .3;
+}
+#achievements span[data-earned]::before { width: 54%; opacity: .9; background: var(--match-color); }
+#achievements[data-hide-empty] span:not([data-earned]):not(:has(img))::before { visibility: hidden; }
+#achievements span:has(img)::before { display: none; }
+#achievements img { grid-area: 1/1; width: 100%; height: 100%; object-fit: contain; }
+#achievements[data-animated] img { animation: award-in .26s ease-out both; }
+@keyframes award-in { from { opacity: 0; transform: scale(.72); } }
+.symbol-grip { display: none; }
+[data-layout-editing] .symbol[data-layout-selected] .symbol-grip {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #6931bb;
+  color: #fff;
+  font: 700 12px/1 system-ui;
+}
+.symbol-grip.nw { left: -7px; top: -7px; cursor: nwse-resize; }
+.symbol-grip.ne { right: -7px; top: -7px; cursor: nesw-resize; }
+.symbol-grip.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.symbol-grip.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.symbol-grip.top, .symbol-grip.bottom { left: calc(50% - 7px); }
+.symbol-grip.top { top: -21px; cursor: grab; }
+.symbol-grip.bottom { bottom: -18px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .symbol[data-match] > *, .symbol[data-match]::after, #achievements[data-animated] img { animation: none !important; }
+  [data-match-effect="glow"] .symbol[data-match] > :is(img, span:not(.symbol-grip)) {
+    filter: var(--match-shadow);
+  }
+  #timer-progress span { transition: none; }
 }

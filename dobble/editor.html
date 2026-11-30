@@ -24,7 +24,17 @@
     <aside class="preview" aria-labelledby="preview-title">
       <div class="preview-heading">
         <h2 id="preview-title" class="with-icon" data-icon="preview">Предпросмотр</h2>
-        <button type="button" id="shuffle" class="with-icon" data-icon="shuffle">Перемешать символы</button>
+        <button type="button" id="shuffle" class="with-icon" data-icon="shuffle">Сгенерировать раунды заново</button>
+      </div>
+      <nav class="preview-rounds" aria-label="Раунды предпросмотра">
+        <button type="button" id="previous-round" disabled>Предыдущий раунд</button>
+        <output id="preview-round" aria-live="polite">1 / 8</output>
+        <form id="preview-jump"><label>К раунду <input type="number" min="1" max="8" value="1" required></label><button>Перейти</button></form>
+        <button type="button" id="next-round" disabled>Следующий раунд</button>
+      </nav>
+      <div class="preview-tools">
+        <button id="preview-match" type="button">Показать эффект совпадения</button>
+        <button id="preview-awards" type="button" aria-pressed="false" hidden>Показать образцы достижений</button>
       </div>
       <div class="preview-stage"><iframe src="./?preview=1" title="Предпросмотр Доббля"></iframe></div>
       <div class="preview-meta"><p id="capacity" role="status"></p><p id="weight"></p></div>
@@ -50,6 +60,7 @@
             <p id="layout-warning" role="status"></p>
             <div class="actions">
               <button type="button" id="reset-field-layout">Сбросить ручную настройку поля</button>
+              <button type="button" id="apply-layout-all">Применить расположение ко всем раундам</button>
               <button type="button" id="auto-layout">Вернуть авторасстановку</button>
             </div>
           </div>

@@ -148,7 +148,8 @@ export function generateClassicDeck(symbols, size, random = Math.random) {
 export class DobbleGame {
   constructor(symbols, { size = 5, rounds = 8, opponents = 3, seconds = 45,
     mode = 'classic', answer = 'single', players = ['Игрок 1', 'Игрок 2'], random = Math.random,
-    now = () => performance.now() } = {}) {
+    now = () => performance.now(), roundPlan, timerMode = 'auto', timerScope = 'game',
+    timerAction = 'finish', deferClock = false } = {}) {
     if (!['classic', 'all', 'timed', 'competition'].includes(mode) || !['single', 'both', 'oral'].includes(answer)) {
       throw new RangeError('Неизвестный режим игры или проверки.');
     }
@@ -156,24 +157,62 @@ export class DobbleGame {
     this.answer = answer;
     this.players = players;
     this.total = integer(rounds, 1, 1000, 'Раунды');
-    this.duration = integer(seconds, 1, 3600, 'Время') * 1000;
     this.now = now;
-    this.generator = createRoundGenerator(symbols, { size, opponents: mode === 'all' ? opponents : 1, random });
+    let roundIndex = 0;
+    this.generator = roundPlan?.length === this.total
+      ? { next: () => roundPlan[roundIndex++] }
+      : createRoundGenerator(symbols, { size, opponents: mode === 'all' ? opponents : 1, random });
     this.scores = [0, 0];
     this.roundNumber = 1;
     this.opponent = 0;
     this.current = this.generator.next();
     this.selection = null;
     this.state = 'playing';
-    this.deadline = mode === 'timed' ? now() + this.duration : Infinity;
+    this.deferClock = deferClock;
     this.holds = new Set();
     this.pauses = new Set();
+    this.configureClock({ seconds, timerMode, timerScope, timerAction });
   }
 
   get player() { return this.mode === 'competition' ? (this.roundNumber - 1) % 2 : 0; }
   get pair() { return [this.current.main, this.current.extras[this.opponent]]; }
   get match() { return commonSymbols(...this.pair)[0]; }
-  get remaining() { return Math.max(0, this.deadline - (this.pausedAt ?? this.now())); }
+  get remaining() {
+    if (this.clockStopped !== undefined) return this.clockStopped;
+    if (this.clockPending) return this.duration;
+    return Math.max(0, this.deadline - (this.pausedAt ?? this.now()));
+  }
+  get blocked() { return this.clockPending || this.pauses.size > 0 || Boolean(this.clockOutcome); }
+
+  configureClock({ seconds, timerMode, timerScope, timerAction }) {
+    this.duration = integer(seconds, 1, 3600, 'Время') * 1000;
+    this.clockEnabled = timerMode === 'on' || (timerMode === 'auto' && this.mode === 'timed');
+    this.timerScope = timerScope;
+    this.timerAction = timerAction;
+    this.clockOutcome = undefined;
+    this.#resetClock();
+  }
+
+  #resetClock() {
+    this.clockStopped = undefined;
+    this.deadline = Infinity;
+    this.clockPending = this.clockEnabled;
+    if (!this.deferClock) this.startClock();
+  }
+
+  startClock() {
+    if (!this.clockPending || this.state === 'finished') return;
+    // An existing pause shifts the deadline when its final owner releases it.
+    this.deadline = (this.pausedAt ?? this.now()) + this.duration;
+    this.clockPending = false;
+  }
+
+  #stopRoundClock() {
+    if (this.clockEnabled && this.timerScope === 'round' && this.opponent + 1 === this.current.extras.length) {
+      this.clockStopped = this.remaining;
+      this.deadline = Infinity;
+    }
+  }
   get canAdvance() { return this.state === 'answered' && !this.holds.size && !this.pauses.size; }
   get result() {
     if (this.state !== 'finished') return null;
@@ -199,7 +238,21 @@ export class DobbleGame {
   }
 
   tick() {
-    if (this.mode === 'timed' && this.remaining <= 0) this.state = 'finished';
+    if (this.state === 'finished' || !this.clockEnabled || this.clockPending || this.clockStopped !== undefined ||
+        this.pauses.size || this.remaining > 0) return this.state;
+    this.clockOutcome = this.timerAction;
+    this.selection = null;
+    if (this.timerAction === 'continue') {
+      this.clockStopped = 0;
+      this.deadline = Infinity;
+    } else if (this.timerAction === 'retry') {
+      this.#resetClock();
+    } else if (this.timerAction === 'skip' && this.timerScope === 'round' && this.roundNumber < this.total) {
+      this.#nextRound();
+      this.state = 'playing';
+    } else {
+      this.state = 'finished';
+    }
     return this.state;
   }
 
@@ -210,7 +263,7 @@ export class DobbleGame {
   }
 
   select(side, id) {
-    if (this.pauses.size || this.tick() !== 'playing' || this.answer === 'oral' || !this.pair[side]?.includes(id)) return { kind: 'ignored' };
+    if (this.tick() !== 'playing' || this.blocked || this.answer === 'oral' || !this.pair[side]?.includes(id)) return { kind: 'ignored' };
     if (this.answer === 'both' && (!this.selection || this.selection.side === side)) {
       if (this.selection?.side === side && this.selection.id === id) {
         this.selection = null;
@@ -228,37 +281,42 @@ export class DobbleGame {
   }
 
   confirmOral() {
-    if (this.pauses.size || this.tick() !== 'playing' || this.answer !== 'oral') return { kind: 'ignored' };
+    if (this.tick() !== 'playing' || this.blocked || this.answer !== 'oral') return { kind: 'ignored' };
     return this.#correct();
   }
 
   #correct() {
     this.scores[this.player]++;
     this.state = 'answered';
+    this.#stopRoundClock();
     return { kind: 'correct', id: this.match, player: this.player };
   }
 
   pass() {
-    if (this.pauses.size || this.mode !== 'competition' || this.tick() !== 'playing') return false;
+    if (this.mode !== 'competition' || this.tick() !== 'playing' || this.blocked) return false;
     this.selection = null;
     this.state = 'answered';
+    this.#stopRoundClock();
     return true;
   }
 
   advance() {
     this.tick();
-    if (!this.canAdvance) return false;
+    if (!this.canAdvance || this.clockOutcome) return false;
     if (this.opponent + 1 < this.current.extras.length) this.opponent++;
     else if (this.roundNumber === this.total) {
       this.state = 'finished';
       return true;
-    } else {
-      this.roundNumber++;
-      this.opponent = 0;
-      this.current = this.prepared ?? this.generator.next();
-      this.prepared = null;
-    }
+    } else this.#nextRound();
     this.state = 'playing';
     return true;
+  }
+
+  #nextRound() {
+    this.roundNumber++;
+    this.opponent = 0;
+    this.current = this.prepared ?? this.generator.next();
+    this.prepared = null;
+    if (this.timerScope === 'round') this.#resetClock();
   }
 }

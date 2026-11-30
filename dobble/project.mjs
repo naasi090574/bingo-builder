@@ -1,3 +1,6 @@
+import { createRoundGenerator, minimumSymbols } from './engine.mjs';
+import { layoutRandom } from './layout.mjs';
+
 export const taskWindowDefaults = {
   color: '#ffffff', opacity: 100, width: 88, height: 94, dim: 60, border: '#7755ac', borderWidth: 2, radius: 16,
   font: 'system', textSize: 24, textColor: '#241b39', spacing: 0, buttonColor: '#5331a5',
@@ -17,14 +20,18 @@ export const defaultCopy = {
   turn: 'Ходит {name}', next: 'Далее', finish: 'Завершить', confirm: 'Подтвердить ответ',
   pass: 'Пропустить ход', restart: 'Играть снова', mute: 'Выключить звук', unmute: 'Включить звук',
   round: 'Раунд {round} из {total}', opponents: 'Карточка {current} из {total}',
-  score: 'Совпадения: {score}', timer: 'Время: {seconds} с', win: 'Победитель: {name}',
-  tie: 'Ничья', complete: 'Игра завершена. Совпадений: {score}', skipped: 'Ход пропущен.',
+  playerScore: '{name}: {score}', timer: '{time}', timerPause: 'Пауза', timerResume: 'Продолжить', timerExpired: 'Время вышло.', win: 'Победитель: {name}',
+  tie: 'Ничья', complete: 'Игра завершена.', skipped: 'Ход пропущен.', teacherTask: 'Задание педагога',
 };
 
 export const defaults = {
   title: 'Доббль', description: '', teacher: '',
   mode: 'classic', size: 5, rounds: 8, opponents: 3, first: 'Игрок 1', second: 'Игрок 2',
   seconds: 45, answer: 'single', transition: 'manual', delay: 650,
+  timerMode: 'auto', timerScope: 'game', timerAction: 'finish', timerMinutes: 0, timerSecondPart: 45,
+  timerX: 50, timerY: 9, timerSize: 100, timerFill: '#ffffff', timerOpacity: 92,
+  timerBar: true, timerWarning: true, timerWarningColor: '#ad2748',
+  roundX: 50, roundY: 90, achievementEmpty: true, matchGlowEnabled: true, matchZoomEnabled: true,
   hideRounds: false, hideScore: false, hideTimer: false, hideFeedback: false, hidePass: false, hideSound: false,
   shape: 'circle', cardSize: 100, cardGap: 10, cardColor: '#ffffff', cardOpacity: 100,
   cardBorder: '#bbadcc', borderWidth: 1, radius: 8, shadow: 0, noCardFill: false, noCardBorder: false,
@@ -33,11 +40,23 @@ export const defaults = {
   backgroundMode: 'color', gameColor: '#eee8f8', bgSize: 100, bgX: 50, bgY: 50,
   hero1Size: 15, hero1X: 10, hero1Y: 50, hero2Size: 15, hero2X: 90, hero2Y: 50,
   buttonColor: '#5331a5', buttonText: '#ffffff', panelColor: '#ffffff', panelOpacity: 0,
-  barWidth: 100, barSide: 'center', controlsWidth: 100, controlsSide: 'center', matchColor: '#178447',
+  barWidth: 100, barSide: 'center', controlsWidth: 100, controlsSide: 'center', matchColor: '#178447', matchEffect: 'glow', matchGlow: 8, matchZoom: 8, matchDuration: 650,
+  progressMode: 'legacy', achievementSource: 'shared', achievementSize: 26, achievementGap: 5,
+  achievementX: 50, achievementY: 3, achievementDirection: 'horizontal', achievementAnimation: true,
+  muteSize: 34, muteColor: '#5331a5', muteX: 97, muteY: 5,
   symbolFont: 'system', symbolSize: 100, symbolColor: '#241b39', symbolWeight: 700, symbolSpacing: 0,
   uiFont: 'system', uiSize: 100, uiColor: '#241b39', uiWeight: 650, uiSpacing: 0,
   muted: false, volume: 65,
 };
+
+export const textStyleGroups = {
+  roundText: 'Шрифт счётчика раундов', timerText: 'Шрифт таймера', instructionText: 'Шрифт инструкций',
+  buttonLabel: 'Шрифт кнопок', correctText: 'Шрифт правильного ответа',
+};
+for (const key of Object.keys(textStyleGroups)) Object.assign(defaults, {
+  [key + 'Enabled']: false, [key + 'Font']: 'system', [key + 'Size']: 100,
+  [key + 'Color']: '#241b39', [key + 'Weight']: 650, [key + 'Spacing']: 0,
+});
 
 export const fontFamilies = {
   system: 'system-ui, sans-serif', serif: 'Georgia, serif', mono: 'monospace',
@@ -48,17 +67,21 @@ export const initialSounds = { click: 'tap', correct: 'bell', wrong: 'low', win:
 
 export function createProject() {
   return { version: 1, settings: { ...defaults }, text: { ...defaultCopy },
-    symbols: [], files: {}, placement: 'auto', manualLayout: {}, tasks: [], taskSettings: { ...taskSettingsDefaults }, taskWindow: { ...taskWindowDefaults }, sounds: Object.fromEntries(Object.entries(initialSounds)
-      .map(([event, choice]) => [event, { choice, volume: 100 }])), media: {}, shuffle: 0 };
+    symbols: [], files: {}, placement: 'auto', manualLayout: {}, roundLayouts: {}, layoutTemplate: {}, achievements: [], hiddenText: {}, tasks: [], taskSettings: { ...taskSettingsDefaults }, taskWindow: { ...taskWindowDefaults }, sounds: Object.fromEntries(Object.entries(initialSounds)
+      .map(([event, choice]) => [event, { choice, volume: 100 }])), media: {}, shuffle: 0, roundRevision: 0, roundPlan: null };
 }
 
 export function formatCopy(project, key, values = {}) {
-  return (project.text[key] || defaultCopy[key]).replace(/\{(\w+)\}/g, (marker, name) => Object.hasOwn(values, name) ? values[name] : marker);
+  const stockTimer = key === 'timer' && project.text.timer === 'Время: {seconds} с';
+  const saved = stockTimer ? defaultCopy.timer : project.text[key];
+  const value = key === 'complete' && saved === 'Игра завершена. Совпадений: {score}' ? defaultCopy.complete : saved;
+  return (value || defaultCopy[key]).replace(/\{(\w+)\}/g, (marker, name) => Object.hasOwn(values, name) ? values[name] : marker);
 }
 
 export function activeFileIds(project) {
   return new Set([
     ...Object.values(project.files),
+    ...(project.achievements ?? []),
     ...project.symbols.map(symbol => symbol.file),
     ...Object.values(project.sounds).map(sound => sound.file),
     ...taskMediaIds(project.tasks),
@@ -73,6 +96,28 @@ export function compactProject(project) {
 export function usableSymbols(project) {
   return project.symbols.filter(item =>
     item.kind === 'image' ? Boolean(item.file) : Boolean(item.text?.trim()) && (item.kind !== 'mixed' || Boolean(item.file)));
+}
+
+export function roundPlanKey(project) {
+  const { size, rounds, mode, opponents } = project.settings;
+  return JSON.stringify([usableSymbols(project).map(item => item.id), size, rounds, mode === 'all' ? opponents : 1, project.roundRevision ?? 0]);
+}
+
+export function ensureRoundPlan(project) {
+  if (project.placement !== 'manual') return false;
+  const material = usableSymbols(project);
+  if (material.length < minimumSymbols(project.settings.size)) return false;
+  const key = roundPlanKey(project);
+  if (project.roundPlan?.key === key) return false;
+  const { size, rounds, mode, opponents } = project.settings;
+  const seed = JSON.stringify(material.map(item => item.id));
+  const revision = project.roundRevision;
+  const generator = createRoundGenerator(material.map(item => ({ ...item, src: item.file })), {
+    size, opponents: mode === 'all' ? opponents : 1,
+    random: layoutRandom(revision ? JSON.stringify([seed, revision]) : seed),
+  });
+  project.roundPlan = { key, rounds: Array.from({ length: rounds }, () => generator.next()) };
+  return true;
 }
 
 const database = () => new Promise((resolve, reject) => {

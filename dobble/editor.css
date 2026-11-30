@@ -429,3 +429,12 @@ input[type="range"]::-moz-range-thumb {
   #layout-values { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
   #reset-symbol-layout { justify-self: start; }
 }
+
+.preview-rounds { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .45rem; margin-block: .45rem; }
+.preview-rounds output { min-width: 5ch; text-align: center; }
+
+#preview-jump { display: flex; align-items: center; gap: .35rem; }
+#preview-jump label { display: flex; align-items: center; gap: .35rem; }
+#preview-jump input { width: 5ch; min-width: 3.5rem; }
+.preview-tools { display: flex; justify-content: center; flex-wrap: wrap; gap: .4rem; margin-block: .35rem; }
+.preview-tools button { font-size: .85rem; }

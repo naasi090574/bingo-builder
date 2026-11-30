@@ -1,6 +1,6 @@
 import { minimumSymbols, symbolKinds } from './engine.mjs';
 import { createProject, defaults, defaultCopy, activeFileIds, compactProject, readProject, saveProject,
-  soundEvents, soundChoices, initialSounds, usableSymbols } from './project.mjs';
+  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan } from './project.mjs';
 import { initTasksEditor } from './tasks-editor.mjs';
 import { sections } from './editor-fields.mjs';
 import { updateFieldAdjustment } from './layout.mjs';
@@ -14,7 +14,8 @@ const status = $('#status');
 const sectionNav = $('.section-nav');
 const sectionIcons = {
   'Игровой материал': 'material', 'О проекте': 'project', 'Правила игры': 'rules', 'Дизайн карточек (символов)': 'material', 'Дизайн игровых полей': 'cards',
-  'Оформление игры': 'palette', 'Шрифт символов': 'type', 'Шрифт интерфейса': 'type',
+  'Оформление игры': 'palette', 'Прогресс раундов': 'cards', 'Положение счётчика раундов': 'text', 'Таймер': 'rules',
+  ...Object.fromEntries(Object.values(textStyleGroups).map(title => [title, 'type'])), 'Шрифт символов': 'type', 'Шрифт интерфейса': 'type',
   'Игровые надписи и кнопки': 'text', 'Звук': 'audio', 'Задания': 'tasks',
 };
 for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon));
@@ -32,13 +33,14 @@ const kindLabels = { image: 'Изображение', letter: 'Буква', syll
 const labels = {
   find: 'Подсказка', correct: 'Правильный ответ', wrong: 'Ошибка', turn: 'Чей ход', next: 'Далее', finish: 'Завершить',
   confirm: 'Подтверждение', pass: 'Пропуск', restart: 'Повтор игры', mute: 'Выключение звука', unmute: 'Включение звука',
-  round: 'Счётчик раундов', opponents: 'Счётчик карточек', score: 'Счёт', timer: 'Таймер', win: 'Победитель',
-  tie: 'Ничья', complete: 'Конец игры', skipped: 'Ход пропущен',
+  round: 'Счётчик раундов', opponents: 'Счётчик карточек', playerScore: 'Счёт игрока', timer: 'Цифры таймера', timerPause: 'Пауза таймера', timerResume: 'Продолжение таймера', timerExpired: 'Сообщение об истечении времени', win: 'Победитель',
+  tie: 'Ничья', complete: 'Конец игры', skipped: 'Ход пропущен', teacherTask: 'Кнопка задания педагога',
 };
 const project = createProject();
 let taskEditor;
 const controls = new Map();
 const sentFiles = new Set();
+let sentRoundPlan;
 let previewUpdate;
 let previewReady = false;
 
@@ -106,8 +108,11 @@ function updatePreview() {
       sentFiles.add(id);
     }
     for (const id of sentFiles) if (!active.has(id)) sentFiles.delete(id);
-    const { media: ignored, ...metadata } = project;
-    frame.contentWindow.postMessage({ type: 'dobble:preview', project: { ...metadata, media } }, location.origin);
+    const { media: ignored, roundPlan, ...metadata } = project;
+    const snapshot = { ...metadata, media };
+    if (sentRoundPlan !== roundPlan) snapshot.roundPlan = roundPlan;
+    sentRoundPlan = roundPlan;
+    frame.contentWindow.postMessage({ type: 'dobble:preview', project: snapshot }, location.origin);
   });
 }
 
@@ -158,6 +163,7 @@ window.addEventListener('beforeunload', event => {
 });
 
 function changed(persist = true) {
+  ensureRoundPlan(project);
   project.media = compactProject(project).media;
   mediaUrls.prune(activeFileIds(project));
   refreshInfo();
@@ -219,17 +225,38 @@ function filePicker(label, accept, action, multiple = false, compact = false) {
 function refreshVisibility() {
   const values = project.settings;
   const conditions = {
-    opponents: values.mode === 'all', seconds: values.mode === 'timed', hideTimer: values.mode === 'timed',
+    opponents: values.mode === 'all',
     first: values.mode === 'competition', second: values.mode === 'competition', hidePass: values.mode === 'competition',
     delay: values.transition === 'auto', angle: values.rotate,
     gameColor: values.backgroundMode !== 'transparent', gameBackground: values.backgroundMode === 'image',
     bgSize: values.backgroundMode === 'image', bgX: values.backgroundMode === 'image', bgY: values.backgroundMode === 'image',
     radius: ['rounded', 'rectangle'].includes(values.shape),
     symbolFontFile: values.symbolFont === 'custom', uiFontFile: values.uiFont === 'custom',
+    hideScore: values.mode === 'competition',
+    muteSize: !values.hideSound, muteColor: !values.hideSound, muteX: !values.hideSound, muteY: !values.hideSound,
+    matchGlowEnabled: values.matchEffect === 'glow', matchZoomEnabled: ['glow', 'grow'].includes(values.matchEffect),
+    matchGlow: values.matchEffect === 'glow' && values.matchGlowEnabled,
+    matchZoom: ['glow', 'grow'].includes(values.matchEffect) && values.matchZoomEnabled,
+    matchDuration: values.matchEffect !== 'none',
   };
   for (const number of [1, 2]) for (const suffix of ['Size', 'X', 'Y']) {
     conditions[`hero${number}${suffix}`] = Boolean(project.files['hero' + number]);
   }
+  const time = values.timerMode !== 'off';
+  for (const key of ['hideTimer', 'timerMinutes', 'timerSecondPart', 'timerScope', 'timerAction', 'timerSize',
+    'timerX', 'timerY', 'timerFill', 'timerOpacity', 'timerBackdrop', 'timerBar', 'timerWarning']) conditions[key] = time;
+  conditions.timerWarningColor = time && values.timerWarning;
+  controls.get('timerAction').input.querySelector('[value="skip"]').disabled = values.timerScope !== 'round';
+  const artwork = ['images', 'both'].includes(values.progressMode);
+  $('#preview-awards').hidden = !artwork;
+  conditions.achievementSource = artwork;
+  conditions.achievement = artwork && values.achievementSource === 'shared';
+  for (const key of ['Size', 'Gap', 'X', 'Y', 'Direction', 'Animation', 'Empty']) conditions['achievement' + key] = artwork;
+  for (const key of Object.keys(textStyleGroups)) {
+    for (const suffix of ['Font', 'Size', 'Color', 'Weight', 'Spacing']) conditions[key + suffix] = values[key + 'Enabled'];
+    conditions[key + 'FontFile'] = values[key + 'Enabled'] && values[key + 'Font'] === 'custom';
+  }
+  renderAchievementPicker(artwork && values.achievementSource === 'individual');
   for (const [key, shown] of Object.entries(conditions)) controls.get(key).row.hidden = !shown;
 }
 
@@ -296,9 +323,20 @@ function field(container, [key, label, type, spec]) {
       else input.value = value;
       readout.value = value + (spec?.unit ?? '');
     };
+    const syncTimer = () => {
+      if (key === 'timerMinutes' || key === 'timerSecondPart') {
+        project.settings.seconds = Math.min(3600, Math.max(1, project.settings.timerMinutes * 60 + project.settings.timerSecondPart));
+      }
+      if (key === 'timerScope' && project.settings.timerScope === 'game' && project.settings.timerAction === 'skip') {
+        project.settings.timerAction = 'finish';
+        controls.get('timerAction').refresh();
+      }
+    };
     input.addEventListener('input', () => {
       if ((type === 'range' || type === 'number') && (!input.validity.valid || input.value === '')) return;
       project.settings[key] = type === 'checkbox' ? input.checked : ['range', 'number'].includes(type) ? input.valueAsNumber : input.value;
+      syncTimer();
+      if (key === 'progressMode') project.settings.hideRounds = false;
       readout.value = project.settings[key] + (spec?.unit ?? '');
       changed();
     });
@@ -307,11 +345,12 @@ function field(container, [key, label, type, spec]) {
     if (type === 'range') caption.append(readout);
     const reset = button('Сбросить', () => {
       project.settings[key] = defaults[key];
+      syncTimer();
       refresh();
       changed();
     }, 'Сбросить: ' + label);
     row.append(caption, reset);
-    controls.set(key, { row, refresh });
+    controls.set(key, { row, refresh, input });
   }
   container.append(row);
 }
@@ -392,9 +431,52 @@ material.append(upload, typeLabel, textLabel, button('Добавить текс�
   changed();
 }), list);
 
+let achievementPosition = 1;
+const achievementPicker = element('fieldset');
+const achievementNumber = element('input', { type: 'number', min: 1, value: '1' });
+const achievementLabel = element('label', { textContent: 'Раунд для загрузки' });
+achievementLabel.append(achievementNumber);
+const achievementInfo = element('div', { className: 'file-info' });
+achievementNumber.addEventListener('change', () => {
+  achievementPosition = Math.min(project.settings.rounds, Math.max(1, Math.trunc(achievementNumber.valueAsNumber) || 1));
+  renderAchievementPicker(true);
+});
+function renderAchievementPicker(shown) {
+  achievementPicker.hidden = !shown;
+  if (!shown) return;
+  achievementNumber.max = project.settings.rounds;
+  achievementPosition = Math.min(project.settings.rounds, achievementPosition);
+  achievementNumber.value = achievementPosition;
+  const index = achievementPosition - 1;
+  const id = project.achievements[index];
+  achievementInfo.replaceChildren();
+  if (!id) return;
+  achievementInfo.append(element('img', { src: mediaUrls.get(id, project.media), alt: 'Достижение раунда ' + achievementPosition }));
+  for (const [title, direction] of [['На раунд раньше', -1], ['На раунд позже', 1]]) {
+    const move = button(title, () => {
+      const target = index + direction;
+      [project.achievements[index], project.achievements[target]] = [project.achievements[target], id];
+      achievementPosition = target + 1;
+      changed();
+    });
+    move.disabled = index + direction < 0 || index + direction >= project.settings.rounds;
+    achievementInfo.append(move);
+  }
+  achievementInfo.append(button('Удалить картинку', () => { project.achievements[index] = null; changed(); }));
+}
+achievementPicker.append(element('legend', { textContent: 'Картинки отдельных раундов' }), achievementLabel,
+  filePicker('Загрузить картинки начиная с выбранного раунда', 'image/*', async files => {
+    const start = achievementPosition - 1;
+    for (const [offset, file] of files.slice(0, project.settings.rounds - start).entries()) {
+      project.achievements[start + offset] = await addFile(file, 256);
+      changed();
+    }
+  }, true), achievementInfo);
+
 for (const [title, fields] of sections) {
   const group = panel(title, title === 'Правила игры');
   for (const descriptor of fields) field(group, descriptor);
+  if (title === 'Прогресс раундов') group.append(achievementPicker);
   if (title === 'Дизайн карточек (символов)') group.append($('#layout-template').content.cloneNode(true));
 }
 
@@ -402,11 +484,22 @@ const copies = panel('Игровые надписи и кнопки');
 for (const [key, fallback] of Object.entries(defaultCopy)) {
   const label = element('label', { textContent: labels[key] });
   const input = element('input', { type: 'text', placeholder: fallback });
-  const refresh = () => { input.value = project.text[key] ?? fallback; };
+  const visible = element('input', { type: 'checkbox' });
+  const visibility = element('label', { className: 'check', textContent: 'Показывать надпись' });
+  visibility.prepend(visible);
+  const refresh = () => {
+    input.value = project.text[key] ?? fallback;
+    visible.checked = !project.hiddenText[key];
+  };
+  visible.addEventListener('change', () => {
+    project.hiddenText[key] = !visible.checked;
+    changed();
+  });
   label.append(input);
   if (fallback.includes('{')) label.append(element('small', { textContent: fallback.match(/\{\w+\}/g).join(' ') }));
   const row = element('div', { className: 'field' });
   row.append(label, button('Сбросить: ' + labels[key], () => { project.text[key] = fallback; refresh(); changed(); }));
+  row.append(visibility);
   copies.append(row);
   input.addEventListener('input', () => { project.text[key] = input.value; changed(); });
   controls.set('copy:' + key, { refresh });
@@ -481,7 +574,45 @@ $('#test').addEventListener('click', () => {
     report('Не удалось подготовить тестовую игру.', true);
   });
 });
-$('#shuffle').addEventListener('click', () => { project.shuffle++; changed(); });
+$('#shuffle').addEventListener('click', () => {
+  const hasEdits = Object.keys(project.layoutTemplate).length || Object.keys(project.manualLayout).length ||
+    Object.values(project.roundLayouts).some(layout => Object.keys(layout).length);
+  if (hasEdits && !confirm('Сгенерировать новые комбинации? Ручные раскладки текущих раундов будут сброшены.')) return;
+  project.shuffle++;
+  project.roundRevision++;
+  project.roundPlan = null;
+  project.manualLayout = {};
+  project.roundLayouts = {};
+  project.layoutTemplate = {};
+  changed();
+});
+for (const [button, step] of [['#previous-round', -1], ['#next-round', 1]]) {
+  $(button).addEventListener('click', () => {
+    frame.contentWindow.postMessage({ type: 'dobble:preview-step', step }, location.origin);
+  });
+}
+$('#preview-jump').addEventListener('submit', event => {
+  event.preventDefault();
+  frame.contentWindow.postMessage({ type: 'dobble:preview-step', number: event.currentTarget.querySelector('input').valueAsNumber }, location.origin);
+});
+$('#preview-awards').addEventListener('click', event => {
+  const button = event.currentTarget;
+  const shown = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(shown));
+  frame.contentWindow.postMessage({ type: 'dobble:preview-awards', shown }, location.origin);
+});
+$('#preview-match').addEventListener('click', () => frame.contentWindow.postMessage({ type: 'dobble:preview-match' }, location.origin));
+let currentRoundKey;
+let layoutSlots = {};
+
+let currentRound = 1;
+const roundLayout = () => project.roundLayouts[currentRoundKey] ??
+  (currentRound === 1 ? project.manualLayout : {});
+function storeRoundLayout(layout) {
+  if (!currentRoundKey) return;
+  project.roundLayouts[currentRoundKey] = layout;
+  changed();
+}
 let selectedLayout;
 const placement = $('#placement');
 const layoutField = $('#layout-field');
@@ -508,9 +639,11 @@ layoutField.addEventListener('change', () => {
   frame.contentWindow.postMessage({ type: 'dobble:layout-field', field: Number(layoutField.value) }, location.origin);
 });
 function saveAdjustment(field, id, value) {
-  const before = project.manualLayout[field]?.find(entry => entry.id === id);
-  project.manualLayout = updateFieldAdjustment(project.manualLayout, field, id, value ? { ...before, ...value } : null);
-  changed();
+  const layout = roundLayout();
+  const before = layout[field]?.find(entry => entry.id === id);
+  const template = project.layoutTemplate[field]?.[layoutSlots[field]?.indexOf(id)];
+  const next = value ? { ...(before?.reset ? {} : { ...template, ...before }), ...value } : template ? { reset: true } : null;
+  storeRoundLayout(updateFieldAdjustment(layout, field, id, next));
 }
 for (const [input, key, output, unit] of [
   [layoutScale, 'scale', $('#layout-scale-value'), '%'], [layoutAngle, 'angle', $('#layout-angle-value'), '°'],
@@ -522,16 +655,53 @@ for (const [input, key, output, unit] of [
 $('#reset-symbol-layout').addEventListener('click', () => {
   if (selectedLayout) saveAdjustment(selectedLayout.field, selectedLayout.id, null);
 });
-$('#reset-field-layout').addEventListener('click', () => {
-  const { [layoutField.value]: removed, ...others } = project.manualLayout;
-  project.manualLayout = others;
+$('#apply-layout-all').addEventListener('click', () => {
+  const layout = roundLayout();
+  const template = Object.fromEntries(Object.entries(layoutSlots).map(([field, ids]) => [field, ids.map((id, index) => {
+    const adjustment = layout[field]?.find(item => item.id === id);
+    if (adjustment?.reset) return null;
+    if (!adjustment) return project.layoutTemplate[field]?.[index] ?? null;
+    const { id: symbolId, ...value } = adjustment;
+    return value;
+  })]).filter(([, entries]) => entries.some(Boolean)));
+  const affected = Object.entries(project.roundLayouts).some(([key, entries]) =>
+    key !== currentRoundKey && Object.keys(entries).length);
+  if (affected && !confirm('Заменить индивидуальные раскладки остальных раундов схемой текущего?')) return;
+  project.layoutTemplate = template;
+  project.roundLayouts = {};
   changed();
+});
+$('#reset-field-layout').addEventListener('click', () => {
+  const { [layoutField.value]: removed, ...others } = roundLayout();
+  const field = layoutField.value;
+  if (project.layoutTemplate[field]?.some(Boolean)) {
+    others[field] = layoutSlots[field].map(id => ({ id, reset: true }));
+  }
+  storeRoundLayout(others);
 });
 
 function receiveLayout(event) {
-  if (project.placement !== 'manual') return;
   const { type, field, id } = event;
+  if (type === 'dobble:preview-round') {
+    currentRound = event.number;
+    currentRoundKey = event.roundKey;
+    if (currentRound === 1 && event.hasMaterial && Object.keys(project.manualLayout).length) {
+      project.roundLayouts[currentRoundKey] ??= project.manualLayout;
+      project.manualLayout = {};
+      changed();
+    }
+    selectedLayout = undefined;
+    const jump = $('#preview-jump input');
+    jump.max = event.total;
+    jump.value = event.number;
+    $('#preview-round').value = `${event.number} / ${event.total}`;
+    $('#previous-round').disabled = event.number <= 1;
+    $('#next-round').disabled = event.number >= event.total;
+    return;
+  }
+  if (project.placement !== 'manual' || event.roundKey !== currentRoundKey) return;
   if (type === 'dobble:layout-fields') {
+    layoutSlots = event.slots;
     layoutField.replaceChildren(...event.fields.map((_, index) => new Option(
       index === 0 ? 'Основное поле' : 'Дополнительное поле ' + index, index
     )));
@@ -541,10 +711,18 @@ function receiveLayout(event) {
     $('#layout-warning').textContent = 'Здесь символы слишком сильно накладываются.';
     return;
   }
+  if (type === 'dobble:layout-reset') {
+    saveAdjustment(field, id, null);
+    return;
+  }
   if (type === 'dobble:layout-move' && Number.isInteger(field) && field >= 0 && field <= 12 && typeof id === 'string' &&
-      [event.value?.x, event.value?.y].every(Number.isFinite)) {
+      [event.value?.x, event.value?.scale, event.value?.angle].some(Number.isFinite)) {
     const clamp = value => Math.min(1, Math.max(0, value));
-    saveAdjustment(field, id, { x: clamp(event.value.x), y: clamp(event.value.y), space: event.value.space === 'circle' ? 'circle' : undefined });
+    const value = { ...event.value };
+    if (Number.isFinite(value.x) && Number.isFinite(value.y)) {
+      Object.assign(value, { x: clamp(value.x), y: clamp(value.y), space: value.space === 'circle' ? 'circle' : undefined });
+    }
+    saveAdjustment(field, id, value);
     return;
   }
   if (type !== 'dobble:layout-selection') return;
@@ -555,9 +733,9 @@ function receiveLayout(event) {
     ? `  ·  X ${Math.round(event.x * 100)}%  ·  Y ${Math.round(event.y * 100)}%` : '';
   const angle = Number.isFinite(event.angle) ? `  ·  Поворот ${Math.round(event.angle)}°` : '';
   $('#layout-selection').textContent = id ? event.label + position + angle : 'Выберите символ в предпросмотре.';
-  $('#layout-warning').textContent = event.warning ? 'Некоторые символы расположены слишком близко.' : '';
+  $('#layout-warning').textContent = event.warning ? 'Раскладка скорректирована, чтобы символы не перекрывались.' : '';
   if (!id) return;
-  const saved = project.manualLayout[field]?.find(entry => entry.id === id);
+  const saved = roundLayout()[field]?.find(entry => entry.id === id) ?? project.layoutTemplate[field]?.[layoutSlots[field]?.indexOf(id)];
   layoutScale.value = saved?.scale ?? 100;
   layoutAngle.value = saved?.angle ?? 0;
   $('#layout-scale-value').value = layoutScale.value + '%';
@@ -574,16 +752,27 @@ window.addEventListener('message', event => {
   }
   previewReady = true;
   sentFiles.clear();
+  sentRoundPlan = undefined;
+  $('#preview-awards').setAttribute('aria-pressed', 'false');
   updatePreview();
 });
 
 ping();
 try {
   const saved = await readProject('draft');
-  if (saved?.version === 1) Object.assign(project, saved, {
-    settings: { ...defaults, ...saved.settings }, text: { ...defaultCopy, ...saved.text },
-  });
+  if (saved?.version === 1) {
+    Object.assign(project, saved, {
+      settings: { ...defaults, ...saved.settings }, text: { ...defaultCopy, ...saved.text },
+    });
+    if (!Object.hasOwn(saved.settings, 'timerMinutes')) {
+      project.settings.timerMinutes = Math.floor(project.settings.seconds / 60);
+      project.settings.timerSecondPart = project.settings.seconds % 60;
+    }
+    if (project.text.timer === 'Время: {seconds} с') project.text.timer = defaultCopy.timer;
+    if (project.text.complete === 'Игра завершена. Совпадений: {score}') project.text.complete = defaultCopy.complete;
+  }
 } catch { report('Не удалось восстановить сохранённые настройки.', true); }
+if (ensureRoundPlan(project)) saveDraft();
 for (const { refresh } of controls.values()) refresh();
 renderSymbols();
 taskEditor.restore();

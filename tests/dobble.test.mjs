@@ -191,3 +191,43 @@ test('circle placement reaches the curved edge and contains every rotated corner
   assert.equal(legacy.x, 30);
   assert.equal(legacy.y, 84);
 });
+
+test('round timer waits for rendering, pauses and resets only after the next round starts', () => {
+  let now = 0;
+  const game = new DobbleGame(materials(10), {
+    seconds: 3, timerMode: 'on', timerScope: 'round', deferClock: true, now: () => now,
+  });
+  now = 4000;
+  assert.equal(game.remaining, 3000);
+  assert.equal(game.select(0, game.match).kind, 'ignored');
+  game.startClock();
+  now = 5000;
+  const resume = game.pause();
+  now = 9000;
+  assert.equal(game.remaining, 2000);
+  assert.equal(game.select(0, game.match).kind, 'ignored');
+  resume();
+  assert.equal(game.select(0, game.match).kind, 'correct');
+  now = 14000;
+  assert.equal(game.tick(), 'answered');
+  assert.equal(game.remaining, 2000);
+  assert.equal(game.advance(), true);
+  assert.equal(game.clockPending, true);
+  assert.equal(game.remaining, 3000);
+});
+
+test('timeout actions skip without scoring, continue without a clock, or retry the countdown', () => {
+  for (const action of ['skip', 'continue', 'retry']) {
+    let now = 0;
+    const game = new DobbleGame(materials(10), {
+      seconds: 2, timerMode: 'on', timerScope: action === 'skip' ? 'round' : 'game',
+      timerAction: action, now: () => now,
+    });
+    now = 2000;
+    assert.equal(game.select(0, game.match).kind, 'ignored');
+    assert.equal(game.clockOutcome, action);
+    assert.equal(game.roundNumber, action === 'skip' ? 2 : 1);
+    assert.equal(game.remaining, action === 'continue' ? 0 : 2000);
+    assert.deepEqual(game.scores, [0, 0]);
+  }
+});

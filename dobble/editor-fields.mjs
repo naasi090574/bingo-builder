@@ -1,3 +1,5 @@
+import { textStyleGroups } from './project.mjs';
+
 const range = (key, label, min, max, unit = '%', step = 1) => [key, label, 'range', { min, max, step, unit }];
 const select = (key, label, values) => [key, label, 'select', values];
 const color = (key, label) => [key, label, 'color'];
@@ -13,7 +15,6 @@ export const sections = [
     select('mode', 'Режим игры', { classic: 'Классический', all: 'Одна против всех', timed: 'На время', competition: 'Соревнование' }),
     range('size', 'Символов на карточке', 2, 15, ''), ['rounds', 'Раундов', 'number', { min: 1, max: 1000 }],
     ['opponents', 'Дополнительных карточек', 'number', { min: 1, max: 12 }],
-    ['seconds', 'Продолжительность таймера, с', 'number', { min: 1, max: 3600 }],
     ['first', 'Имя первого игрока', 'text'], ['second', 'Имя второго игрока', 'text'],
     select('answer', 'Проверка ответа', { single: 'Нажать один символ', both: 'Нажать оба символа', oral: 'Устный ответ' }),
     select('transition', 'Переход', { manual: 'Ручной', auto: 'Автоматический' }),
@@ -52,12 +53,56 @@ export const sections = [
     range('barWidth', 'Ширина верхней панели', 25, 100), range('controlsWidth', 'Ширина нижней панели', 25, 100),
     ...['bar', 'controls'].map((key, i) => select(key + 'Side', `Положение ${i ? 'нижней' : 'верхней'} панели`,
       { start: 'Слева', center: 'По центру', end: 'Справа' })),
+    select('matchEffect', 'Эффект правильного ответа', {
+      glow: 'Свечение по контуру', frame: 'Рамка', grow: 'Небольшое увеличение', check: 'Галочка', none: 'Без эффекта',
+    }),
     color('matchColor', 'Подсветка правильного ответа'),
-    toggle('hideRounds', 'Скрыть счётчик раундов'), toggle('hideScore', 'Скрыть счёт'),
-    toggle('hideTimer', 'Скрыть таймер'), toggle('hideFeedback', 'Скрыть подсказки'),
+    toggle('matchGlowEnabled', 'Включить свечение'), toggle('matchZoomEnabled', 'Включить увеличение'),
+    range('matchGlow', 'Интенсивность свечения', 0, 30, ' пкс'),
+    range('matchZoom', 'Увеличение при совпадении', 0, 30),
+    range('matchDuration', 'Длительность анимации совпадения', 0, 1200, ' мс', 20),
+    toggle('hideScore', 'Скрыть счёт игроков'),
+    toggle('hideFeedback', 'Скрыть подсказки'),
     toggle('hidePass', 'Скрыть пропуск хода'), toggle('hideSound', 'Скрыть управление звуком'),
+    range('muteSize', 'Размер иконки звука', 18, 56, ' пкс'), color('muteColor', 'Цвет иконки звука'),
+    range('muteX', 'Положение иконки звука по горизонтали', 0, 100),
+    range('muteY', 'Положение иконки звука по вертикали', 0, 100),
   ]],
-  ...[['Шрифт символов', 'symbol'], ['Шрифт интерфейса', 'ui']].map(([title, key]) => [title, [
+  ['Прогресс раундов', [
+    select('progressMode', 'Индикатор прохождения', { legacy: 'Текстовый счётчик', images: 'Картинки достижений', both: 'Счётчик и картинки', none: 'Без индикатора' }),
+    select('achievementSource', 'Картинки достижений', { shared: 'Одна картинка для всех раундов', individual: 'Отдельная картинка для каждого раунда' }),
+    ['achievement', 'Общая картинка достижения', 'image'],
+    range('achievementSize', 'Размер картинок достижений', 8, 56, ' пкс'),
+    range('achievementGap', 'Расстояние между картинками', 0, 24, ' пкс'),
+    range('achievementX', 'Положение картинок по горизонтали', 0, 100),
+    range('achievementY', 'Положение картинок по вертикали', 0, 100),
+    select('achievementDirection', 'Расположение картинок', { horizontal: 'Горизонтальное', vertical: 'Вертикальное' }),
+    toggle('achievementEmpty', 'Показывать пустые позиции'),
+    toggle('achievementAnimation', 'Анимация появления картинок'),
+  ]],
+  ['Положение счётчика раундов', [
+    toggle('hideRounds', 'Скрыть текстовый счётчик'),
+    range('roundX', 'Счётчик по горизонтали', 0, 100), range('roundY', 'Счётчик по вертикали', 0, 100),
+  ]],
+  ['Таймер', [
+    select('timerMode', 'Таймер', { auto: 'Только в режиме «На время»', on: 'Включён', off: 'Выключен' }),
+    toggle('hideTimer', 'Скрыть плашку таймера'),
+    ['timerMinutes', 'Минуты', 'number', { min: 0, max: 60 }],
+    ['timerSecondPart', 'Секунды', 'number', { min: 0, max: 59 }],
+    select('timerScope', 'Отсчёт времени', { game: 'На всю игру', round: 'На каждый раунд' }),
+    select('timerAction', 'Когда время вышло', {
+      finish: 'Завершить игру', continue: 'Продолжить без отсчёта', retry: 'Запустить отсчёт заново',
+      skip: 'Перейти к следующему раунду',
+    }),
+    range('timerSize', 'Размер плашки таймера', 60, 160),
+    range('timerX', 'Таймер по горизонтали', 0, 100), range('timerY', 'Таймер по вертикали', 0, 100),
+    color('timerFill', 'Цвет подложки таймера'), range('timerOpacity', 'Непрозрачность подложки таймера', 0, 100),
+    ['timerBackdrop', 'Изображение подложки таймера', 'image'],
+    toggle('timerBar', 'Показывать полоску оставшегося времени'), toggle('timerWarning', 'Менять цвет перед окончанием'),
+    color('timerWarningColor', 'Цвет при малом остатке времени'),
+  ]],
+  ...[['Шрифт символов', 'symbol'], ['Шрифт интерфейса', 'ui'], ...Object.entries(textStyleGroups).map(([key, title]) => [title, key])].map(([title, key]) => [title, [
+    ...(key in textStyleGroups ? [toggle(key + 'Enabled', 'Использовать отдельное оформление')] : []),
     font(key + 'Font'), [key + 'FontFile', 'Загрузить шрифт', 'font'],
     range(key + 'Size', 'Размер текста', 50, 160),
     color(key + 'Color', 'Цвет текста'), range(key + 'Weight', 'Насыщенность', 300, 900, '', 100),

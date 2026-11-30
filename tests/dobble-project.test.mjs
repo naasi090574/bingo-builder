@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activeFileIds, compactProject, createProject, defaults, formatCopy, usableSymbols } from '../dobble/project.mjs';
+import { activeFileIds, compactProject, createProject, defaults, ensureRoundPlan, formatCopy, usableSymbols } from '../dobble/project.mjs';
+import { DobbleGame } from '../dobble/engine.mjs';
 import { sections } from '../dobble/editor-fields.mjs';
 
 test('Dobble project keeps unique active blob references and discards removed files', () => {
@@ -51,4 +52,42 @@ test('editor file drop respects image, audio, and font accept rules', async () =
   assert.equal(acceptsFile({ name: 'песня.ogg', type: 'application/ogg' }, 'audio/*,.mp3,.ogg,.wav'), true);
   assert.equal(acceptsFile({ name: 'Шрифт.WOFF2', type: 'font/woff2' }, '.woff,.woff2,.ttf,.otf'), true);
   assert.equal(acceptsFile({ name: 'документ.pdf', type: 'application/pdf' }, 'image/*'), false);
+});
+
+test('achievement artwork stays available when progress is hidden or uses shared artwork', () => {
+  const project = createProject();
+  const shared = new Blob(['shared'], { type: 'image/webp' });
+  const individual = new Blob(['individual'], { type: 'image/webp' });
+  project.media = { shared, individual };
+  project.files.achievement = 'shared';
+  project.achievements = ['individual', null, 'individual'];
+  for (const mode of ['legacy', 'images', 'both', 'none']) {
+    project.settings.progressMode = mode;
+    assert.deepEqual(compactProject(project).media, { shared, individual });
+  }
+});
+
+test('manual Dobble projects persist their combinations independently from appearance', () => {
+  const project = createProject();
+  project.placement = 'manual';
+  project.settings.size = 2;
+  project.symbols = ['A', 'B', 'C', 'D'].map(id => ({ id, text: id, kind: 'letter' }));
+  project.symbols.push({ id: 'E', kind: 'image', file: 'picture' });
+  assert.equal(ensureRoundPlan(project), true);
+  const plan = project.roundPlan;
+  project.settings.cardSize = 65;
+  project.settings.matchColor = '#d55fa3';
+  assert.equal(ensureRoundPlan(project), false);
+  assert.equal(project.roundPlan, plan);
+
+  const game = new DobbleGame(project.symbols, {
+    ...project.settings, roundPlan: plan.rounds,
+    random() { assert.fail('A stored round plan must bypass generation'); },
+  });
+  for (const round of plan.rounds) {
+    assert.deepEqual(game.current, round);
+    assert.equal(game.select(0, game.match).kind, 'correct');
+    assert.equal(game.advance(), true);
+  }
+  assert.equal(game.state, 'finished');
 });

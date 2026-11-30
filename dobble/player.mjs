@@ -1,12 +1,29 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
 import { arrangeSlots, fitRotated, fitManual, fitManualCircle, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
-import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults } from './project.mjs';
+import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, textStyleGroups, roundPlanKey } from './project.mjs';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
 const $ = selector => document.querySelector(selector);
 const form = $('#settings');
 const arena = $('#arena');
 const table = $('#table');
+const viewport = $('#arena-viewport');
+// Layout uses the same logical canvas in every host. Only this transform follows the viewport.
+const stageWidth = 1120;
+const stageHeight = 630;
+let stageScale = 1;
+function scaleStage() {
+  if (viewport.hidden) return;
+  const width = viewport.clientWidth;
+  const height = embedded ? window.innerHeight : projectTest
+    ? Math.max(1, window.innerHeight - viewport.offsetTop - 16) : Infinity;
+  stageScale = Math.min(width / stageWidth, height / stageHeight) || 1;
+  viewport.style.height = stageHeight * stageScale + 'px';
+  arena.style.left = (width - stageWidth * stageScale) / 2 + 'px';
+  arena.style.transform = `scale(${stageScale})`;
+}
+new ResizeObserver(scaleStage).observe(viewport);
+window.addEventListener('resize', scaleStage);
 const feedback = $('#feedback');
 const next = $('#next');
 const setup = $('.setup');
@@ -14,11 +31,14 @@ const fields = form.elements;
 const params = new URLSearchParams(location.search);
 const editorPreview = params.has('preview') && window.parent !== window;
 const projectTest = params.has('test');
+const embedded = window.parent !== window;
+document.documentElement.toggleAttribute('data-embedded', embedded);
 const gameAssets = createMediaUrls();
 const audioPlayer = createSoundPlayer();
 let project;
 let sessionMuted = false;
 let projectContentKey;
+let projectClockKey;
 let sourceFiles = {};
 const customFonts = new Map();
 const fallbackCopy = { text: defaultCopy };
@@ -54,10 +74,35 @@ let options;
 let objectUrls = [];
 let autoTimer;
 let frameId;
+let resumeTimer;
+let timeoutNotice = false;
+let clockReady;
+const timer = $('#timer');
+const timerDigits = $('#timer-digits');
+const timerToggle = $('#timer-toggle');
+const timerProgress = $('#timer-progress');
 let idleId;
 let matched;
+let matchStartedAt = -Infinity;
+let earned = new Set();
+let previewHighlight;
+let previewAwards = false;
+let previewHighlightTimer;
+const achievements = $('#achievements');
+let achievementSlots = [];
+let achievementCount = 0;
 let shownRound;
 let cards;
+let roundKey;
+let previewRounds;
+let previewCursor;
+const roundLayout = () => project?.roundLayouts?.[roundKey] ??
+  (game.roundNumber === 1 ? project?.manualLayout : undefined) ?? {};
+function areaBounds(area) {
+  const { left, top } = area.getBoundingClientRect();
+  const style = getComputedStyle(area);
+  return { left, top, width: parseFloat(style.width), height: parseFloat(style.height) };
+}
 let layoutSelection;
 let drag;
 
@@ -65,12 +110,11 @@ const isManual = () => project?.placement === 'manual';
 const isEditingLayout = () => editorPreview && isManual();
 
 function layoutMessage(type, payload) {
-  if (editorPreview) parent.postMessage({ type: 'dobble:' + type, ...payload }, location.origin);
+  if (editorPreview) parent.postMessage({ type: 'dobble:' + type, roundKey, ...payload }, location.origin);
 }
 
 function fieldWarning(entry) {
-  return entry?.nodes.some((node, index, nodes) => node.geometry && nodes.slice(index + 1)
-    .some(other => other.geometry && overlapRatio(node.geometry, other.geometry) > .2)) ?? false;
+  return entry?.nodes.some(node => node.constrained) ?? false;
 }
 
 function circleInArea(area, bounds) {
@@ -78,14 +122,19 @@ function circleInArea(area, bounds) {
   const card = area.parentElement;
   const field = card.getBoundingClientRect();
   return {
-    x: field.left + field.width / 2 - bounds.left,
-    y: field.top + field.height / 2 - bounds.top,
-    radius: Math.max(0, Math.min(field.width, field.height) / 2 - card.clientLeft - 1),
+    x: (field.left + field.width / 2 - bounds.left) / stageScale,
+    y: (field.top + field.height / 2 - bounds.top) / stageScale,
+    radius: Math.max(0, Math.min(field.width, field.height) / (2 * stageScale) - card.clientLeft - 1),
   };
 }
 
+function useCircularSpace() {
+  return options.shape === 'circle' && options.innerSize >= 100 &&
+    options.paddingX <= defaults.paddingX && options.paddingY <= defaults.paddingY;
+}
+
 function positionSpace(area, bounds) {
-  const circle = circleInArea(area, bounds);
+  const circle = useCircularSpace() ? circleInArea(area, bounds) : null;
   return circle ? {
     x: circle.x - circle.radius, y: circle.y - circle.radius, width: circle.radius * 2, height: circle.radius * 2,
     space: 'circle',
@@ -104,7 +153,7 @@ function showLayoutSelection() {
   }
   const entry = cards[layoutSelection?.field];
   const node = entry?.nodes.find(item => item.id === layoutSelection?.id);
-  const position = node?.geometry ? relativePosition(positionSpace(entry.area, entry.area.getBoundingClientRect()),
+  const position = node?.geometry ? relativePosition(positionSpace(entry.area, areaBounds(entry.area)),
     node.geometry.x, node.geometry.y) : {};
   layoutMessage('layout-selection', {
     field: entry?.field ?? 0, id: node?.id ?? null, label: node?.button.getAttribute('aria-label'),
@@ -124,25 +173,39 @@ function attachLayoutDrag(button, area, field, id) {
     const node = cardDetails.get(area).find(item => item.id === id);
     if (!node?.geometry) return;
     selectLayout(field, id);
-    const bounds = area.getBoundingClientRect();
-    drag = { pointer: event.pointerId, field, id, button, area,
-      offsetX: event.clientX - bounds.left - node.geometry.x,
-      offsetY: event.clientY - bounds.top - node.geometry.y };
+    const bounds = areaBounds(area);
+    const offsetX = (event.clientX - bounds.left) / stageScale - node.geometry.x;
+    const offsetY = (event.clientY - bounds.top) / stageScale - node.geometry.y;
+    const handle = event.target.dataset.handle;
+    if (handle === 'reset') return;
+    drag = { pointer: event.pointerId, roundKey, button, offsetX, offsetY, handle,
+      x: node.geometry.x, y: node.geometry.y, adjustment: node.adjustment };
     button.setPointerCapture(event.pointerId);
   });
 
   button.addEventListener('pointermove', event => {
-    if (drag?.button !== button || drag.pointer !== event.pointerId || !isEditingLayout()) return;
-    const bounds = area.getBoundingClientRect();
+    if (drag?.button !== button || drag.pointer !== event.pointerId || drag.roundKey !== roundKey || !isEditingLayout()) return;
+    const bounds = areaBounds(area);
     if (!bounds.width || !bounds.height) return;
-    const value = relativePosition(positionSpace(area, bounds),
-      event.clientX - bounds.left - drag.offsetX, event.clientY - bounds.top - drag.offsetY);
+    const x = (event.clientX - bounds.left) / stageScale;
+    const y = (event.clientY - bounds.top) / stageScale;
+    let value;
+    if (drag.handle === 'size') {
+      const ratio = Math.hypot(x - drag.x, y - drag.y) / Math.max(1, Math.hypot(drag.offsetX, drag.offsetY));
+      value = { scale: Math.min(200, Math.max(25, Math.round((drag.adjustment?.scale ?? 100) * ratio))) };
+    } else if (drag.handle === 'rotate') {
+      const delta = (Math.atan2(y - drag.y, x - drag.x) - Math.atan2(drag.offsetY, drag.offsetX)) * 180 / Math.PI;
+      const angle = Math.round((drag.adjustment?.angle ?? 0) + delta);
+      value = { angle: ((angle + 180) % 360 + 360) % 360 - 180 };
+    } else {
+      value = relativePosition(positionSpace(area, bounds), x - drag.offsetX, y - drag.offsetY);
+    }
     moveLayoutSymbol(field, id, value);
   });
 
   const finish = event => {
     if (drag?.button !== button || drag.pointer !== event.pointerId) return;
-    if (drag.value) layoutMessage('layout-move', { field, id, value: drag.value });
+    if (drag.value) layoutMessage('layout-move', { roundKey: drag.roundKey, field, id, value: drag.value });
     drag = undefined;
   };
   button.addEventListener('pointerup', finish);
@@ -157,7 +220,7 @@ function attachLayoutDrag(button, area, field, id) {
     event.preventDefault();
     selectLayout(field, id);
     const step = event.shiftKey ? .05 : .015;
-    const space = positionSpace(area, area.getBoundingClientRect());
+    const space = positionSpace(area, areaBounds(area));
     moveLayoutSymbol(field, id, relativePosition(space,
       node.geometry.x + direction[0] * step * space.width, node.geometry.y + direction[1] * step * space.height));
   });
@@ -166,22 +229,20 @@ function attachLayoutDrag(button, area, field, id) {
 function moveLayoutSymbol(field, id, value) {
   const entry = cards[field];
   const node = entry.nodes.find(item => item.id === id);
-  const otherNodes = entry.nodes.filter(other => other !== node && other.geometry);
-  const collision = () => Math.max(0, ...otherNodes.map(other => overlapRatio(node.geometry, other.geometry)));
-  const before = collision();
-  const previous = project.manualLayout ?? {};
-  const saved = previous[field]?.find(item => item.id === id);
-  project.manualLayout = updateFieldAdjustment(previous, field, id, { ...saved, ...value });
-  renderLayout(entry.area);
-  if (options.shape !== 'circle' && collision() > Math.max(.35, before + .001)) {
-    project.manualLayout = previous;
+  const previous = roundLayout();
+  const save = value => { project.roundLayouts = { ...project.roundLayouts, [roundKey]: value }; };
+  const saved = node.adjustment;
+  save(updateFieldAdjustment(previous, field, id, { ...saved, ...value }));
+  if (Object.hasOwn(value, 'scale') || Object.hasOwn(value, 'angle')) {
     renderLayout(entry.area);
-    layoutMessage('layout-blocked', {});
+    drag.value = value;
+    showLayoutSelection();
     return;
   }
-  const bounds = entry.area.getBoundingClientRect();
+  renderLayout(entry.area);
+  const bounds = areaBounds(entry.area);
   const position = relativePosition(positionSpace(entry.area, bounds), node.geometry.x, node.geometry.y);
-  project.manualLayout = updateFieldAdjustment(previous, field, id, { ...saved, ...position });
+  save(updateFieldAdjustment(previous, field, id, { ...saved, ...position }));
   if (drag) drag.value = position;
   else layoutMessage('layout-move', { field, id, value: position });
   showLayoutSelection();
@@ -246,7 +307,7 @@ function readOptions(data, urls) {
 }
 
 function copy(key, values) {
-  return formatCopy(project ?? fallbackCopy, key, values);
+  return project?.hiddenText?.[key] ? '' : formatCopy(project ?? fallbackCopy, key, values);
 }
 
 function sound(event) {
@@ -286,39 +347,78 @@ function textAspect(symbol) {
 
 function renderLayout(area) {
   const nodes = cardDetails.get(area);
-  const bounds = area.getBoundingClientRect();
+  const bounds = areaBounds(area);
   const { width, height } = bounds;
+  if (!width || !height) return;
   const circle = isManual() ? circleInArea(area, bounds) : null;
   const field = Number(area.dataset.field);
-  const adjustments = new Map((isManual() ? project.manualLayout?.[field] ?? [] : []).map(item => [item.id, item]));
+  const adjustments = new Map((isManual() ? roundLayout()[field] ?? [] : []).map(item => [item.id, item]));
   const slots = arrangeSlots(nodes.length, width, height, options.symbolGap ?? 4);
-  slots.forEach((slot, i) => {
-    const { button, symbol, rotation, variance } = nodes[i];
-    const baseAngle = options.rotate ? rotation * (options.angle ?? 27) : 0;
-    const adjustment = adjustments.get(nodes[i].id);
-    const angle = baseAngle + (adjustment?.angle ?? 0);
+  const baseline = slots.map((slot, i) => {
+    const { symbol, rotation, variance } = nodes[i];
+    const angle = options.rotate ? rotation * (options.angle ?? 27) : 0;
     const scale = options.scale * (options.randomSize ? variance : 1);
     const aspect = symbol.src ? (symbol.text ? 1.15 : 1) : Math.max(.65, textAspect(symbol) * 1.12);
-    const baseline = { ...slot, ...fitRotated(slot.width, slot.height, aspect, baseAngle, scale) };
-    let fit = baseline;
-    if (isManual()) {
-      const manual = { scale: 100, ...adjustment };
-      fit = circle?.radius > 0 ? fitManualCircle(baseline, bounds, circle, angle, manual)
-        : fitManual(baseline, bounds, angle, manual);
+    const box = fitRotated(slot.width, slot.height, aspect, angle, scale);
+    const radians = angle * Math.PI / 180;
+    const sine = Math.abs(Math.sin(radians));
+    const cosine = Math.abs(Math.cos(radians));
+    return { ...box, x: slot.x, y: slot.y, angle,
+      halfWidth: (box.width * cosine + box.height * sine) / 2,
+      halfHeight: (box.width * sine + box.height * cosine) / 2,
+    };
+  });
+  const placed = [...baseline];
+  for (const [index, node] of nodes.entries()) {
+    const override = adjustments.get(node.id);
+    const adjustment = !isManual() || override?.reset ? undefined : override ?? project.layoutTemplate?.[field]?.[index];
+    node.adjustment = adjustment;
+    node.constrained = false;
+    if (!adjustment) continue;
+    const original = baseline[index];
+    const angle = original.angle + (adjustment.angle ?? 0);
+    const manual = { scale: 100, ...adjustment };
+    const circular = circle?.radius > 0 && useCircularSpace();
+    if (!circular && circle && manual.space === 'circle') {
+      if (manual.x !== undefined) manual.x = (circle.x - circle.radius + manual.x * circle.radius * 2) / width;
+      if (manual.y !== undefined) manual.y = (circle.y - circle.radius + manual.y * circle.radius * 2) / height;
     }
-    nodes[i].geometry = fit;
-    nodes[i].angle = angle;
+    const fitAt = scale => circular
+      ? fitManualCircle(original, bounds, circle, angle, { ...manual, scale })
+      : fitManual(original, bounds, angle, { ...manual, scale });
+    const available = fit => placed.every((other, i) => i === index || overlapRatio(fit, other) < .00001);
+    let fit = fitAt(manual.scale);
+    if (!available(fit)) {
+      node.constrained = true;
+      let low = Math.min(25, manual.scale);
+      let high = manual.scale;
+      fit = fitAt(low);
+      if (!available(fit)) continue;
+      for (let sample = 0; sample < 9; sample++) {
+        const scale = (low + high) / 2;
+        const candidate = fitAt(scale);
+        if (available(candidate)) { low = scale; fit = candidate; }
+        else high = scale;
+      }
+    }
+    placed[index] = { ...fit, angle };
+  }
+  for (const [index, { button, symbol }] of nodes.entries()) {
+    const fit = placed[index];
+    const { angle } = fit;
+    nodes[index].geometry = fit;
+    nodes[index].angle = angle;
     const spacing = options.symbolSpacing ?? 0;
     const letters = Math.max(1, symbol.text?.length ?? 1);
     const safeSpacing = Math.min(spacing, fit.width * .4 / Math.max(1, letters));
-    const fontSize = Math.min(fit.height * (symbol.src ? .25 : .84) * (options.symbolSize ?? 100) / 100,
+    const fontSize = Math.min(fit.height * Math.min(symbol.src ? .27 : .95, (symbol.src ? .25 : .84) * (options.symbolSize ?? 100) / 100),
       (fit.width - Math.max(0, safeSpacing * letters)) / (textAspect(symbol) * 1.06));
     button.style.setProperty('--angle', angle + 'deg');
     Object.assign(button.style, {
       left: fit.x + 'px', top: fit.y + 'px', width: fit.width + 'px', height: fit.height + 'px',
       fontSize: fontSize + 'px', letterSpacing: safeSpacing + 'px',
     });
-  });
+  }
 }
 
 function makeCard(ids, side, opponent = -1) {
@@ -338,7 +438,7 @@ function makeCard(ids, side, opponent = -1) {
   });
   card.append(area);
   slot.append(card);
-  const random = isManual() ? layoutRandom(JSON.stringify([ids, field, project.shuffle])) : Math.random;
+  const random = project ? layoutRandom(JSON.stringify([ids, field, project.shuffle])) : Math.random;
   const ordered = options.shuffle ? shuffle(ids, random) : [...ids].sort();
   const nodes = ordered.map(id => {
     const symbol = symbols.get(id);
@@ -361,15 +461,32 @@ function makeCard(ids, side, opponent = -1) {
       text.textContent = symbol.text;
       button.append(text);
     }
-    button.addEventListener('click', () => {
+    button.addEventListener('click', event => {
       if (isEditingLayout()) {
+        if (event.target.dataset.handle === 'reset') layoutMessage('layout-reset', { field, id });
         selectLayout(field, id);
         return;
       }
       sound('click');
       handle(game.select(side, id));
     });
-    if (editorPreview) attachLayoutDrag(button, area, field, id);
+    if (editorPreview) {
+      for (const [handle, corner, title] of [
+        ['size', 'nw', 'Изменить размер'], ['size', 'ne', 'Изменить размер'],
+        ['size', 'sw', 'Изменить размер'], ['size', 'se', 'Изменить размер'],
+        ['rotate', 'top', 'Повернуть'], ['reset', 'bottom', 'Сбросить символ'],
+      ]) {
+        const grip = document.createElement('span');
+        grip.className = 'symbol-grip ' + corner;
+        grip.dataset.handle = handle;
+        grip.title = title;
+        grip.setAttribute('aria-hidden', 'true');
+        if (handle === 'reset') grip.textContent = '↶';
+        if (handle === 'rotate') grip.textContent = '⟳';
+        button.append(grip);
+      }
+      attachLayoutDrag(button, area, field, id);
+    }
     area.append(button);
     return { id, symbol, button, rotation: random() * 2 - 1, variance: .65 + random() * .35 };
   });
@@ -381,6 +498,11 @@ function makeCard(ids, side, opponent = -1) {
 function renderTable() {
   resizeCards.disconnect();
   const { main, extras } = game.current;
+  roundKey = JSON.stringify([game.roundNumber, main, extras]);
+  if (editorPreview) {
+    const hasMaterial = usableSymbols(project).length >= minimumSymbols(options.size);
+    layoutMessage('preview-round', { number: game.roundNumber, total: game.total, hasMaterial });
+  }
   cards = [makeCard(main, 0), ...extras.map((ids, i) => makeCard(ids, 1, i))];
   const opponents = document.createElement('div');
   opponents.className = 'opponents';
@@ -389,10 +511,15 @@ function renderTable() {
   table.toggleAttribute('data-multiple', extras.length > 1);
   table.replaceChildren(cards[0].slot, opponents);
   refreshCards();
-  if (isEditingLayout()) {
-    layoutMessage('layout-fields', { fields: cards.map(entry => entry.card.getAttribute('aria-label')) });
-    selectLayout(Math.min(layoutSelection?.field ?? 0, cards.length - 1));
-  }
+  if (isEditingLayout()) describeLayoutFields();
+}
+
+function describeLayoutFields() {
+  layoutMessage('layout-fields', {
+    fields: cards.map(entry => entry.card.getAttribute('aria-label')),
+    slots: cards.map(entry => entry.nodes.map(node => node.id)),
+  });
+  selectLayout(Math.min(layoutSelection?.field ?? 0, cards.length - 1));
 }
 
 function refreshCards() {
@@ -402,6 +529,7 @@ function refreshCards() {
   const set = (element, values) => {
     for (const [name, value] of Object.entries(values)) element.style.setProperty('--' + name, value);
   };
+  arena.dataset.matchEffect = options.matchEffect;
   const transparent = options.transparent || options.backgroundMode === 'transparent';
   arena.toggleAttribute('data-transparent', transparent);
   document.documentElement.toggleAttribute('data-transparent', transparent);
@@ -411,12 +539,37 @@ function refreshCards() {
   arena.style.backgroundPosition = percent('bgX') + ' ' + percent('bgY');
   set(arena, {
     'game-color': options.gameColor, 'panel-color': options.panelColor, 'panel-opacity': percent('panelOpacity'),
+    'match-shadow': options.matchGlowEnabled && options.matchGlow
+      ? `drop-shadow(0 0 ${px('matchGlow')} var(--match-color))` : 'none',
+    'match-scale': options.matchZoomEnabled ? 1 + options.matchZoom / 100 : 1,
+    'match-duration': options.matchDuration + 'ms',
+    'round-x': options.roundX, 'round-y': options.roundY,
+    'timer-x': options.timerX, 'timer-y': options.timerY, 'timer-size': options.timerSize / 100,
+    'timer-fill': options.timerFill, 'timer-opacity': percent('timerOpacity'), 'timer-warning': options.timerWarningColor,
+    'timer-backdrop': options.timerBackdrop ? `url("${options.timerBackdrop}")` : 'none',
+    'mute-size': px('muteSize'), 'mute-color': options.muteColor, 'mute-x': percent('muteX'), 'mute-y': percent('muteY'),
     'button-color': options.buttonColor, 'button-text': options.buttonText, 'match-color': options.matchColor,
     'ui-font': fontFamily('ui'), 'ui-color': options.uiColor, 'ui-size': options.uiSize / 100, 'ui-weight': options.uiWeight,
     'ui-spacing': px('uiSpacing'), 'card-gap': px('cardGap'), 'card-size': options.cardSize / 100,
     'bar-width': percent('barWidth'), 'bar-side': options.barSide, 'controls-width': percent('controlsWidth'),
     'controls-side': options.controlsSide, 'image-scale': options.imageScale / 100,
   });
+  for (const [prefix, selector] of Object.entries({
+    roundText: '#round', timerText: '#timer-digits', instructionText: '#feedback', buttonLabel: '.controls', correctText: '#correct-feedback',
+  })) {
+    const target = $(selector);
+    if (options[prefix + 'Enabled']) {
+      set(target, {
+        'text-font': fontFamily(prefix), 'text-size': options[prefix + 'Size'] / 100,
+        'text-color': options[prefix + 'Color'], 'text-weight': options[prefix + 'Weight'],
+        'text-spacing': px(prefix + 'Spacing'),
+      });
+      target.setAttribute('data-own-text-style', '');
+    } else {
+      target.removeAttribute('data-own-text-style');
+      for (const name of ['font', 'size', 'color', 'weight', 'spacing']) target.style.removeProperty('--text-' + name);
+    }
+  }
   for (const number of [1, 2]) {
     const hero = $('#hero-' + number);
     const src = project ? gameAssets.get(project.files['hero' + number], sourceFiles) : '';
@@ -432,7 +585,7 @@ function refreshCards() {
     card.dataset.shape = options.shape;
     card.style.backgroundImage = options.backdrop ? `url("${options.backdrop}")` : '';
     const inner = (100 - options.innerSize) / 2;
-    const base = options.shape === 'circle' ? 14.65 : 0;
+    const base = options.shape === 'circle' ? 14.65 : options.shape === 'square' ? 0 : options.radius * (1 - Math.SQRT1_2);
     set(card, {
       'card-fill': options.noCardFill ? 'transparent' : `color-mix(in srgb, ${options.cardColor} ${options.cardOpacity}%, transparent)`,
       'card-border': options.cardBorder, 'border-width': options.noCardBorder ? '0px' : px('borderWidth'),
@@ -512,18 +665,86 @@ async function openTaskFor(trigger, symbol, explicit) {
   }
 }
 
+function renderAchievements() {
+  const visible = ['images', 'both'].includes(options.progressMode);
+  achievements.hidden = !visible;
+  if (!visible) return;
+  const vertical = options.achievementDirection === 'vertical';
+  const count = game.total;
+  const gap = Math.min(options.achievementGap, Math.floor(88 / Math.ceil(Math.sqrt(count))));
+  const maxWidth = 650;
+  const maxHeight = vertical ? 330 : 92;
+  let size = options.achievementSize;
+  let columns;
+  let rows;
+  do {
+    columns = Math.max(1, Math.floor((maxWidth + gap) / (size + gap)));
+    rows = Math.max(1, Math.floor((maxHeight + gap) / (size + gap)));
+    if (columns * rows >= count || size <= 3) break;
+    size--;
+  } while (true);
+  achievements.style.setProperty('--award-size', size + 'px');
+  achievements.style.setProperty('--award-gap', gap + 'px');
+  achievements.style.setProperty('--award-cols', vertical ? Math.ceil(count / rows) : Math.min(count, columns));
+  achievements.style.setProperty('--award-rows', vertical ? Math.min(rows, count) : Math.ceil(count / columns));
+  achievements.style.setProperty('--award-flow', vertical ? 'column' : 'row');
+  const width = (vertical ? Math.ceil(count / rows) : Math.min(count, columns)) * (size + gap) - gap;
+  const height = (vertical ? Math.min(rows, count) : Math.ceil(count / columns)) * (size + gap) - gap;
+  achievements.style.left = Math.min(stageWidth - width, Math.max(0, stageWidth * options.achievementX / 100 - width / 2)) + 'px';
+  achievements.style.top = Math.min(stageHeight - height, Math.max(0, stageHeight * options.achievementY / 100 - height / 2)) + 'px';
+  achievements.toggleAttribute('data-animated', options.achievementAnimation);
+  achievements.toggleAttribute('data-hide-empty', !options.achievementEmpty);
+  if (achievementCount !== count) {
+    achievementSlots = Array.from({ length: count }, () => document.createElement('span'));
+    achievements.replaceChildren(...achievementSlots);
+    achievementCount = count;
+  }
+  for (const [index, slot] of achievementSlots.entries()) {
+    const unlocked = earned.has(index + 1);
+    slot.toggleAttribute('data-earned', unlocked);
+    const id = options.achievementSource === 'individual' ? project?.achievements?.[index] : project?.files.achievement;
+    const src = unlocked || previewAwards ? gameAssets.get(id, sourceFiles) : '';
+    if (src && slot.firstElementChild?.getAttribute('src') !== src) {
+      const image = document.createElement('img');
+      image.alt = '';
+      image.decoding = 'async';
+      image.src = src;
+      slot.replaceChildren(image);
+    } else if (!src && slot.hasChildNodes()) slot.replaceChildren();
+  }
+  achievements.setAttribute('aria-label', 'Завершено раундов: ' + earned.size + ' из ' + count);
+}
+
+function setButtonCopy(button, key, fallback) {
+  const value = copy(key);
+  button.textContent = value || fallback;
+  button.setAttribute('aria-label', value || defaultCopy[key]);
+}
+
 function renderStatus() {
   const finished = game.state === 'finished';
   const editing = isEditingLayout();
-  const active = game.state === 'playing' && !editing;
+  const active = game.state === 'playing' && !editing && !game.blocked;
   const competition = game.mode === 'competition';
   const { player, roundNumber, total, opponent, scores } = game;
-  $('#round').textContent = copy('round', { round: roundNumber, total }) +
-    (game.mode === 'all' ? ' · ' + copy('opponents', { current: opponent + 1, total: game.current.extras.length }) : '');
-  $('#score').textContent = competition ? options.players.map((name, i) => `${name}: ${scores[i]}`).join(' · ') : copy('score', { score: scores[0] });
-  $('#round').hidden = options.hideRounds;
-  $('#score').hidden = options.hideScore;
-  $('#timer').hidden = game.mode !== 'timed' || options.hideTimer;
+  const roundCopy = copy('round', { round: roundNumber, total });
+  const opponentCopy = game.mode === 'all' ? copy('opponents', { current: opponent + 1, total: game.current.extras.length }) : '';
+  $('#round').textContent = [roundCopy, opponentCopy].filter(Boolean).join(' · ');
+  $('#score').textContent = competition ? options.players.map((name, i) => copy('playerScore', { name, score: scores[i] })).filter(Boolean).join(' · ') : '';
+  $('#round').hidden = options.hideRounds || ['images', 'none'].includes(options.progressMode) || !$('#round').textContent;
+  $('#score').hidden = options.hideScore || !competition || !$('#score').textContent;
+  renderAchievements();
+  timer.hidden = !game.clockEnabled || options.hideTimer || Boolean(project?.hiddenText?.timer);
+  timerProgress.hidden = !options.timerBar;
+  timerToggle.hidden = (game.state === 'finished' && !resumeTimer) || game.clockStopped !== undefined;
+  timerToggle.disabled = editorPreview || game.clockPending || (game.pauses.size > 0 && !resumeTimer);
+  timerToggle.textContent = resumeTimer ? '▶' : 'Ⅱ';
+  const timerToggleKey = resumeTimer ? 'timerResume' : 'timerPause';
+  const timerLabel = copy(timerToggleKey);
+  timerToggle.title = timerLabel;
+  timerToggle.setAttribute('aria-label', timerLabel || defaultCopy[timerToggleKey]);
+  timerToggle.setAttribute('aria-pressed', String(Boolean(resumeTimer)));
+  renderTimer();
   $('#confirm').hidden = !active || game.answer !== 'oral';
   $('#pass').hidden = !active || !competition || options.hidePass;
   const teacher = $('#teacher-task');
@@ -531,17 +752,25 @@ function renderStatus() {
   teacher.disabled = Boolean(taskOwner);
   next.hidden = editing || game.state !== 'answered';
   next.disabled = !game.canAdvance;
-  next.textContent = roundNumber === total && opponent + 1 === game.current.extras.length ? copy('finish') : copy('next');
+  setButtonCopy(next, roundNumber === total && opponent + 1 === game.current.extras.length ? 'finish' : 'next', '→');
   $('#restart').hidden = editing || !finished;
-  $('#confirm').textContent = copy('confirm');
-  $('#pass').textContent = copy('pass');
-  $('#restart').textContent = copy('restart');
+  setButtonCopy($('#confirm'), 'confirm', '✓');
+  setButtonCopy($('#pass'), 'pass', '↠');
+  setButtonCopy($('#restart'), 'restart', '↻');
+  setButtonCopy(teacher, 'teacherTask', '✎');
   $('#mute').hidden = !project || options.hideSound;
   arena.toggleAttribute('data-layout-editing', editing);
-  $('#mute').textContent = copy(sessionMuted ? 'unmute' : 'mute');
+  const muteKey = sessionMuted ? 'unmute' : 'mute';
+  $('#mute').setAttribute('aria-label', copy(muteKey) || defaultCopy[muteKey]);
+  $('#mute').title = copy(muteKey);
   $('#mute').setAttribute('aria-pressed', String(sessionMuted));
-  feedback.hidden = options.hideFeedback && !finished;
+  const correctFeedback = $('#correct-feedback');
   const correct = matched.get(opponent);
+  const solved = !editing && !finished && game.state === 'answered' && Boolean(correct);
+  feedback.hidden = editing || solved || options.hideFeedback;
+  correctFeedback.hidden = options.hideFeedback || !solved;
+  correctFeedback.textContent = solved ? copy('correct') : '';
+  const previewMatch = previewHighlight ? game.match : null;
   for (const [index, entry] of cards.entries()) {
     const side = Number(index !== 0);
     const current = index === opponent + 1;
@@ -550,12 +779,15 @@ function renderStatus() {
     for (const { id, button } of entry.nodes) {
       button.disabled = !editing && (!active || game.answer === 'oral' || (side === 1 && !current));
       button.setAttribute('aria-pressed', String((!side || current) && game.selection?.side === side && game.selection.id === id));
-      const highlighted = side === 0 ? correct === id : matched.get(index - 1) === id;
+      const highlighted = (side === 0 ? correct === id : matched.get(index - 1) === id) ||
+        (id === previewMatch && (!side || current));
       button.toggleAttribute('data-match', highlighted);
     }
   }
   if (editing) {
-    feedback.textContent = 'Выберите символ для настройки.';
+    feedback.textContent = '';
+  } else if (timeoutNotice && (!finished || !competition)) {
+    feedback.textContent = copy('timerExpired');
   } else if (finished) {
     const winner = game.result.winner;
     feedback.textContent = competition
@@ -568,6 +800,7 @@ function renderStatus() {
 
 function handle(result) {
   if (result.kind === 'ignored') return;
+  timeoutNotice = false;
   if (result.kind === 'wrong') {
     renderStatus();
     feedback.textContent = copy('wrong');
@@ -581,6 +814,8 @@ function handle(result) {
     }
   } else if (result.kind === 'correct') {
     matched.set(game.opponent, result.id);
+    matchStartedAt = performance.now();
+    if (matched.size === game.current.extras.length) earned.add(game.roundNumber);
     openTaskFor('match', symbols.get(result.id));
     feedback.textContent = copy('correct');
     sound('correct');
@@ -605,6 +840,7 @@ function advance() {
     renderStatus();
     return;
   }
+  timeoutNotice = false;
   if (game.roundNumber !== shownRound) enterRound();
   else renderStatus();
   if (game.state === 'finished') sound('win');
@@ -613,7 +849,12 @@ function advance() {
 function scheduleAdvance() {
   clearTimeout(autoTimer);
   renderStatus();
-  if (!isEditingLayout() && options.auto && game.canAdvance) autoTimer = setTimeout(advance, options.delay ?? 650);
+  if (!isEditingLayout() && options.auto && game.canAdvance) {
+    const hasEffect = options.matchEffect !== 'none' &&
+      (options.matchEffect !== 'glow' || options.matchGlowEnabled || options.matchZoomEnabled);
+    const effectRemaining = hasEffect ? options.matchDuration - (performance.now() - matchStartedAt) : 0;
+    autoTimer = setTimeout(advance, Math.max(options.delay ?? 650, effectRemaining));
+  }
 }
 
 function prefetch() {
@@ -635,19 +876,96 @@ const cancelDefer = window.cancelIdleCallback?.bind(window) ?? clearTimeout;
 function enterRound() {
   cancelDefer(idleId);
   shownRound = game.roundNumber;
+  timeoutNotice = false;
   matched = new Map();
+  matchStartedAt = -Infinity;
+  previewHighlight = false;
+  clearTimeout(previewHighlightTimer);
   renderTable();
   renderStatus();
   idleId = defer(() => { prefetch(); warmTask(); });
+  cancelAnimationFrame(frameId);
+  if (!editorPreview && game.clockEnabled) {
+    startClockWhenReady();
+    frameId = requestAnimationFrame(updateTimer);
+  }
+}
+
+function startClockWhenReady() {
+  if (!game.clockPending || game === clockReady?.game && shownRound === clockReady?.round) return;
+  const current = game;
+  const ready = { game, round: shownRound };
+  clockReady = ready;
+  const images = [...table.querySelectorAll('img')];
+  if (options.backdrop) {
+    const image = new Image();
+    image.src = options.backdrop;
+    images.push(image);
+  }
+  Promise.allSettled(images.map(image => image.decode())).then(() => {
+    requestAnimationFrame(() => {
+      if (clockReady !== ready || game !== current || shownRound !== ready.round) return;
+      clockReady = undefined;
+      current.startClock();
+      renderStatus();
+    });
+  });
+}
+
+function renderTimer() {
+  if (timer.hidden) return;
+  const seconds = Math.ceil(game.remaining / 1000);
+  const time = [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
+  const label = copy('timer', { seconds, time });
+  if (timerDigits.textContent !== label) {
+    timerDigits.textContent = label;
+    timerDigits.animate([{ opacity: .66 }, { opacity: 1 }], {
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160,
+    });
+  }
+  timer.toggleAttribute('data-warning', options.timerWarning && seconds <= Math.min(10, Math.max(1, Math.ceil(game.duration / 5000))));
+  const ratio = Math.round(Math.min(1, game.remaining / game.duration) * 200) / 200;
+  if (timerProgress.style.getPropertyValue('--remaining') !== String(ratio)) timerProgress.style.setProperty('--remaining', ratio);
 }
 
 function updateTimer() {
-  const label = copy('timer', { seconds: Math.ceil(game.remaining / 1000) });
-  const timer = $('#timer');
-  if (timer.textContent !== label) timer.textContent = label;
-  if (game.tick() === 'finished') { renderStatus(); sound('win'); }
-  else frameId = requestAnimationFrame(updateTimer);
+  game.tick();
+  const expired = Boolean(game.clockOutcome);
+  if (expired) {
+    game.clockOutcome = undefined;
+    clearTimeout(autoTimer);
+    if (game.roundNumber !== shownRound) {
+      enterRound();
+      timeoutNotice = true;
+      renderStatus();
+      return;
+    }
+    timeoutNotice = true;
+    if (game.state !== 'finished') {
+      startClockWhenReady();
+      scheduleAdvance();
+    }
+    renderStatus();
+  }
+  renderTimer();
+  if (game.state === 'finished') {
+    renderStatus();
+    if (expired) sound('win');
+  } else frameId = requestAnimationFrame(updateTimer);
 }
+
+timerToggle.addEventListener('click', () => {
+  if (!game || editorPreview) return;
+  if (resumeTimer) {
+    resumeTimer();
+    resumeTimer = undefined;
+    scheduleAdvance();
+  } else {
+    resumeTimer = game.pause();
+    clearTimeout(autoTimer);
+    renderStatus();
+  }
+});
 
 function start() {
   const data = new FormData(form);
@@ -655,7 +973,7 @@ function start() {
   try {
     const nextOptions = readOptions(data, urls);
     const material = collectSymbols(data, urls);
-    const instance = new DobbleGame(material, nextOptions);
+    const instance = new DobbleGame(material, { ...nextOptions, deferClock: true });
     clearTimeout(autoTimer);
     cancelAnimationFrame(frameId);
     cancelDefer(idleId);
@@ -666,14 +984,17 @@ function start() {
     objectUrls = urls;
     options = { ...defaults, paddingX: nextOptions.padding, paddingY: nextOptions.padding, ...nextOptions };
     game = instance;
+    resumeTimer = undefined;
+    earned = new Set();
     symbols = new Map(material.map(symbol => [symbol.id, symbol]));
     document.documentElement.toggleAttribute('data-transparent', options.transparent);
     arena.toggleAttribute('data-transparent', options.transparent);
+    viewport.hidden = false;
     arena.hidden = false;
+    scaleStage();
     setup.open = false;
     $('#error').value = '';
     enterRound();
-    if (game.mode === 'timed') updateTimer();
     arena.scrollIntoView({ block: 'nearest' });
   } catch (error) {
     urls.forEach(url => URL.revokeObjectURL(url));
@@ -737,12 +1058,18 @@ function applyProject(snapshot, replay = false) {
     return;
   }
   if (insufficient) material = [...material, ...demo.filter(item => item.kind === 'letter')];
-  const key = JSON.stringify([mode, size, rounds, opponents, seconds, answer, players, material, snapshot.placement === 'manual']);
-  const rearrange = project && project.shuffle !== snapshot.shuffle;
+  // The persisted shuffle revision and material IDs reproduce the same sequence on restart.
+  const seed = JSON.stringify(material.map(item => item.id));
+  const key = JSON.stringify([mode, size, rounds, opponents, answer, players, material, snapshot.roundRevision]);
+  const clockKey = [seconds, nextSettings.timerMode, nextSettings.timerScope, nextSettings.timerAction].join('|');
   const previousMuted = project?.settings.muted;
+  const wasManual = isManual();
   project = snapshot;
   options = { ...nextSettings, players, scale: nextSettings.scale / 100, shuffle: true,
-    auto: nextSettings.transition === 'auto', backdrop: gameAssets.get(snapshot.files.backdrop, sourceFiles) };
+    auto: nextSettings.transition === 'auto', backdrop: gameAssets.get(snapshot.files.backdrop, sourceFiles),
+    timerBackdrop: (nextSettings.timerMode === 'on' ||
+      (nextSettings.timerMode === 'auto' && mode === 'timed')) && !nextSettings.hideTimer
+      ? gameAssets.get(snapshot.files.timerBackdrop, sourceFiles) : '' };
   if (replay || previousMuted !== options.muted) sessionMuted = options.muted;
   if (sessionMuted) audioPlayer.stop();
   for (const [id, family] of customFonts) if (!activeFileIds(snapshot).has(id)) {
@@ -764,19 +1091,36 @@ function applyProject(snapshot, replay = false) {
     clearTimeout(autoTimer);
     cancelAnimationFrame(frameId);
     projectContentKey = key;
+    projectClockKey = clockKey;
     const clock = editorPreview ? () => 0 : undefined;
-    const random = isManual() ? layoutRandom(JSON.stringify(material.map(item => item.id))) : Math.random;
-    game = new DobbleGame(material, { ...options, now: clock, random });
+    const random = layoutRandom(snapshot.roundRevision ? JSON.stringify([seed, snapshot.roundRevision]) : seed);
+    const roundPlan = snapshot.roundPlan?.key === roundPlanKey(snapshot) ? snapshot.roundPlan.rounds : undefined;
+    game = new DobbleGame(material, { ...options, now: clock, random, roundPlan, deferClock: !editorPreview });
+    resumeTimer = undefined;
+    earned = new Set();
     symbols = new Map(material.map(item => [item.id, item]));
+    viewport.hidden = false;
     arena.hidden = false;
+    scaleStage();
+    if (editorPreview) {
+      previewRounds = [game.current];
+      previewCursor = 1;
+      const generator = game.generator;
+      game.generator = { next() {
+        const index = previewCursor++;
+        return (previewRounds[index] ??= generator.next());
+      } };
+    }
     enterRound();
-    if (mode === 'timed') updateTimer();
   } else {
-    if (rearrange && isManual()) renderTable();
-    else if (rearrange) for (const { nodes } of cards) nodes.splice(0, nodes.length, ...shuffle(nodes));
+    if (editorPreview && projectClockKey !== clockKey) {
+      projectClockKey = clockKey;
+      game.configureClock(options);
+    }
     refreshCards();
     renderStatus();
-    showLayoutSelection();
+    if (!wasManual && isEditingLayout()) describeLayoutFields();
+    else showLayoutSelection();
   }
 }
 
@@ -789,6 +1133,38 @@ if (editorPreview) {
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== parent) return;
     if (event.data?.type === 'dobble:ping') return announce();
+    if (event.data?.type === 'dobble:preview-step' && game) {
+      const number = event.data.number ?? (game.roundNumber + event.data.step);
+      if (!Number.isInteger(number) || number < 1 || number > game.total || number === game.roundNumber) return;
+      previewCursor = previewRounds.length;
+      while (number > previewRounds.length) game.generator.next();
+      clearTimeout(autoTimer);
+      taskWindow?.close();
+      game.current = previewRounds[number - 1];
+      previewCursor = number;
+      game.roundNumber = number;
+      game.prepared = null;
+      game.opponent = 0;
+      game.selection = null;
+      game.state = 'playing';
+      enterRound();
+      return;
+    }
+    if (event.data?.type === 'dobble:preview-awards' && game) {
+      previewAwards = event.data.shown === true;
+      renderAchievements();
+      return;
+    }
+    if (event.data?.type === 'dobble:preview-match' && game) {
+      clearTimeout(previewHighlightTimer);
+      previewHighlight = false;
+      renderStatus();
+      void arena.offsetWidth;
+      previewHighlight = true;
+      renderStatus();
+      previewHighlightTimer = setTimeout(() => { previewHighlight = false; renderStatus(); }, Math.max(1100, options.matchDuration + 200));
+      return;
+    }
     if (event.data?.type === 'dobble:layout-field' && isEditingLayout() && cards?.[event.data.field]) {
       selectLayout(event.data.field);
       return;
@@ -803,6 +1179,7 @@ if (editorPreview) {
     }
     if (event.data?.type !== 'dobble:preview') return;
     const snapshot = event.data.project;
+    if (!Object.hasOwn(snapshot, 'roundPlan')) snapshot.roundPlan = project?.roundPlan;
     const ids = activeFileIds(snapshot);
     sourceFiles = Object.fromEntries(Object.entries({ ...sourceFiles, ...snapshot.media }).filter(([id]) => ids.has(id)));
     gameAssets.prune(ids, url => decoded.delete(url));
