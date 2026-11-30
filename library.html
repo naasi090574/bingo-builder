@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мои игры</title>
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="library.css">
+<script defer src="cards.js"></script>
+<script defer src="settings.js"></script>
+<script defer src="projects.js"></script>
+<script defer src="publication-config.js"></script>
+<script defer src="publication-client.js?v=dobble"></script>
+  <script defer src="publication-owner.js"></script>
+<script type="module" src="library.mjs"></script>
+</head>
+<body>
+<header class="masthead"><div class="shell header-row"><a class="brand" href="./">Все конструкторы</a></div></header>
+<main class="shell game-library">
+<h1>Мои игры</h1>
+<div class="library-toolbar">
+  <label>Тип игры <select id="game-type" aria-label="Тип игры"><option value="">Все игры</option><option value="bingo">БИНГО</option><option value="dobble">Доббль</option></select></label>
+  <label>Поиск по названию <input id="game-search" type="search"></label>
+  <a href="bingo.html">Создать БИНГО</a>
+  <a href="dobble/editor.html?new=1">Создать Доббль</a>
+  <label class="import-label">Импорт Доббль <input id="import-dobble" type="file" accept=".dobble"></label>
+</div>
+<details id="cloud"><summary>Облако и публикация</summary>
+  <form id="cloud-login">
+    <label>Почта <input name="email" type="email" autocomplete="username" required></label>
+    <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Войти</button>
+  </form>
+  <button id="logout" type="button" hidden>Выйти</button>
+</details>
+<p id="library-status" role="status" aria-live="polite"></p>
+<div id="games" class="game-list"></div>
+<dialog id="edit-details"><form id="details-form">
+  <h2>Оформление проекта</h2>
+  <label>Название <input name="title" required maxlength="64"></label>
+  <label>Комментарий <textarea name="comment" rows="3"></textarea></label>
+  <label>Обложка <input name="cover" type="file" accept="image/*"></label>
+  <label><input name="removeCover" type="checkbox"> Удалить обложку</label>
+  <div class="library-toolbar"><button>Сохранить</button><button type="button" id="cancel-details">Отмена</button></div>
+</form></dialog>
+<dialog id="embed-details">
+  <h2>Встраивание в Genially</h2>
+  <label>Ссылка <input id="public-link" readonly></label>
+  <label>Код iframe <textarea id="public-code" readonly rows="3"></textarea></label>
+  <div class="library-toolbar">
+    <button id="copy-link" type="button">Копировать ссылку</button>
+    <button id="copy-code" type="button">Копировать код iframe</button>
+    <a id="open-public" target="_blank" rel="noopener">Открыть игру</a>
+    <form method="dialog"><button>Закрыть</button></form>
+  </div>
+</dialog>
+</main>
+</body>
+</html>

@@ -22,7 +22,8 @@
   <script defer src="project-validation.js"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
-  <script defer src="publication-client.js"></script>
+  <script defer src="publication-client.js?v=dobble"></script>
+  <script defer src="publication-owner.js"></script>
   <script defer src="editor.js"></script>
   <script defer src="appearance-editor.js"></script>
   <script defer src="avatar-editor.js"></script>
@@ -506,6 +507,7 @@
         <p id="sound-status" role="status"></p>
       </section>
       <section id="project-library" hidden aria-label="Мои игры">
+        <a href="library.html" class="library-button">Общая библиотека игр</a>
         <div class="project-file-actions library-actions">
           <label class="secondary image-picker">Импорт файла проекта
             <input id="import-project" type="file" accept=".json,application/json">

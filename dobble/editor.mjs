@@ -1,6 +1,6 @@
 import { minimumSymbols, symbolKinds } from './engine.mjs';
 import { createProject, defaults, defaultCopy, activeFileIds, compactProject, readProject, saveProject,
-  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan, finishSoundAssets } from './project.mjs';
+  soundEvents, soundChoices, initialSounds, usableSymbols, textStyleGroups, ensureRoundPlan, finishSoundAssets, dobbleId, newDobbleId } from './project.mjs';
 import { initTasksEditor } from './tasks-editor.mjs';
 import { sections } from './editor-fields.mjs';
 import { updateFieldAdjustment } from './layout.mjs';
@@ -37,6 +37,10 @@ const labels = {
   tie: 'Ничья', complete: 'Конец игры', skipped: 'Ход пропущен', teacherTask: 'Кнопка задания педагога',
 };
 const project = createProject();
+const editorParams = new URLSearchParams(location.search);
+const requestedId = editorParams.get('project');
+let projectKey = dobbleId.test(requestedId) ? requestedId : editorParams.has('new') ? newDobbleId() : 'draft';
+if (editorParams.has('new')) history.replaceState(null, '', '?project=' + projectKey);
 let taskEditor;
 const controls = new Map();
 const sentFiles = new Set();
@@ -139,6 +143,7 @@ function refreshInfo() {
 let draftRevision = 0;
 let savedRevision = 0;
 let pendingDraft;
+let replaceDraftKey;
 const autosaveStatus = $('#autosave-status');
 
 function saveDraft() {
@@ -149,7 +154,8 @@ function saveDraft() {
     try {
       while (savedRevision < draftRevision) {
         const revision = draftRevision;
-        await saveProject('draft', project);
+        await saveProject(projectKey, { ...project, modified: Date.now() }, { replaceKey: replaceDraftKey });
+        replaceDraftKey = undefined;
         savedRevision = revision;
       }
       autosaveStatus.textContent = 'Черновик сохранён';
@@ -653,7 +659,14 @@ taskEditor = initTasksEditor({
 });
 
 $('#save').addEventListener('click', async () => {
-  if (await saveDraft()) report('Настройки сохранены в этом браузере.');
+  await pendingDraft;
+  if (projectKey === 'draft') {
+    replaceDraftKey = projectKey;
+    projectKey = newDobbleId();
+    history.replaceState(null, '', '?project=' + projectKey);
+  }
+  ensureRoundPlan(project, true);
+  if (await saveDraft()) report('Игра сохранена в «Моих играх».');
 });
 $('#test').addEventListener('click', () => {
   const url = new URL('./', location.href);
@@ -864,7 +877,7 @@ window.addEventListener('message', event => {
 
 ping();
 try {
-  const saved = await readProject('draft');
+  const saved = await readProject(projectKey);
   if (saved?.version === 1) {
     Object.assign(project, saved, {
       settings: { ...defaults, ...saved.settings }, text: { ...defaultCopy, ...saved.text },

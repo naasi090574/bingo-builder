@@ -38,70 +38,17 @@ function checkedStorageUrl(value) {
   return url;
 }
 
-function publicationManifest(data) {
-  const files = [];
-  const index = new Map();
-  function pack(value) {
-    if (value instanceof Blob) {
-      if (!index.has(value)) {
-        index.set(value, files.length);
-        files.push(value);
-      }
-      const entry = { $asset: index.get(value) };
-      if (value instanceof File) {
-        entry.name = value.name;
-        entry.lastModified = value.lastModified;
-      }
-      return entry;
-    }
-    if (value instanceof Uint8ClampedArray) return { $pixels: Array.from(value) };
-    if (Array.isArray(value)) return value.map(pack);
-    if (value && typeof value === 'object') {
-      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, pack(item)]));
-    }
-    return value;
-  }
-  const packed = pack(data);
-  const assets = files.map(file => {
-    const mime = file.type.split(';')[0].toLowerCase();
-    // Some browsers report alternative MIME spellings for audio recordings.
-    const type = { 'audio/x-wav': 'audio/wav', 'audio/mp3': 'audio/mpeg',
-      'audio/x-m4a': 'audio/mp4', 'audio/x-flac': 'audio/flac' }[mime] ?? (mime || 'application/octet-stream');
-    return { size: file.size, type };
-  });
-  return { files, manifest: { format: 'bingo-publication', version: 1, data: packed, assets } };
+const publicationScriptUrl = globalThis.document?.currentScript?.src;
+async function uploadPublishedProject(...args) {
+  // Keep older cached versions of the Bingo editor compatible.
+  const url = new URL('publication-upload.mjs', publicationScriptUrl ?? location.href);
+  const { uploadPublishedProject: upload } = await import(url.href);
+  return upload(...args);
 }
 
-async function transferMedia(entries, transfer) {
-  const result = [];
-  for (let offset = 0; offset < entries.length; offset += 6) {
-    result.push(...await Promise.all(entries.slice(offset, offset + 6).map((entry, index) => transfer(entry, offset + index))));
-  }
-  return result;
+function invalidPublication() {
+  return new Error('Формат опубликованной игры не поддерживается.');
 }
-
-async function uploadPublishedProject(project, token, progress) {
-  const { files, manifest } = publicationManifest(project.data);
-  const command = fields => publicationRequest('/functions/v1/publish-game', {
-    token, body: { localId: project.id, ...fields },
-  });
-  const prepared = await command({ action: 'prepare', assets: manifest.assets });
-  let count = 0;
-  await transferMedia(files, async (file, index) => {
-    const body = new FormData();
-    body.append('cacheControl', '0');
-    body.append('', file.slice(0, file.size, manifest.assets[index].type));
-    const response = await fetch(checkedStorageUrl(prepared.uploads[index]), {
-      method: 'PUT', body, redirect: 'error', headers: { 'x-upsert': 'false' },
-    });
-    if (!response.ok) throw new Error('Не удалось загрузить один из медиафайлов.');
-    progress(++count, files.length);
-  });
-  return command({
-    action: 'commit', revision: prepared.revision, generation: prepared.publication.generation, manifest,
-  });
-}
-
 const publishedMedia = new WeakMap();
 
 async function openPublishedMediaCache() {
@@ -112,13 +59,13 @@ async function openPublishedMediaCache() {
   }
 }
 
-async function readPublishedProject(id, initialResponse) {
+async function readPublishedProject(id, initialResponse, { dobble = false, read : privateRead } = {}) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error('Неверная ссылка на игру.');
-  const read = () => publicationRequest(`/functions/v1/read-game?id=${encodeURIComponent(id)}`);
+  const read = privateRead ?? (() => publicationRequest(`/functions/v1/read-game?id=${encodeURIComponent(id)}`));
   const { manifest, urls } = await (initialResponse ?? read());
   if (manifest?.format !== 'bingo-publication' || manifest.version !== 1 ||
       !Array.isArray(manifest.assets) || !Array.isArray(urls) || urls.length !== manifest.assets.length ||
-      urls.length > 500) throw invalidProject();
+      urls.length > 500) throw invalidPublication();
 
   const signed = urls.map(checkedStorageUrl);
   const requests = new Map();
@@ -140,7 +87,7 @@ async function readPublishedProject(id, initialResponse) {
     // The object path contains the immutable revision. Never cache the manifest or signed query string.
     const path = url.pathname.split('/');
     const versioned = path.at(-3) === id && /^[a-f0-9-]{36}$/i.test(path.at(-2)) && path.at(-1) === String(index);
-    const storage = versioned && size <= 4 * 1024 * 1024 ? await cache : null;
+    const storage = !privateRead && versioned && size <= 4 * 1024 * 1024 ? await cache : null;
     const key = url.origin + url.pathname;
     const hit = await storage?.match(key).catch(() => null);
     if (hit?.headers.get('Content-Length') === String(size) &&
@@ -162,7 +109,7 @@ async function readPublishedProject(id, initialResponse) {
     }
     if (!response.ok) throw new Error('Не удалось загрузить медиа игры.');
     const blob = await response.blob();
-    if (blob.size !== size) throw invalidProject();
+    if (blob.size !== size) throw invalidPublication();
     const typed = blob.slice(0, size, type);
     if (storage) {
       storage.put(key, new Response(typed, { headers: {
@@ -180,13 +127,16 @@ async function readPublishedProject(id, initialResponse) {
     if (!value || typeof value !== 'object') return value;
     if (Object.hasOwn(value, '$asset')) {
       const blob = placeholders[value.$asset];
-      if (!Number.isInteger(value.$asset) || !blob) throw invalidProject();
+      if (!Number.isInteger(value.$asset) || !blob) throw invalidPublication();
       return blob;
     }
     if (Object.hasOwn(value, '$pixels')) return Uint8ClampedArray.from(value.$pixels);
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, unpack(item)]));
   }
-  const data = validateProjectData(unpack(manifest.data));
+  const decoded = unpack(manifest.data);
+  if (dobble !== (decoded?.gameType === 'dobble')) throw invalidPublication();
+  if (dobble && (decoded.version !== 1 || !Array.isArray(decoded.symbols) || !decoded.media || !decoded.settings)) throw invalidPublication();
+  const data = dobble ? decoded : validateProjectData(decoded);
   placeholders.forEach((blob, index) => publishedMedia.set(blob, () => load(index)));
   return data;
 }

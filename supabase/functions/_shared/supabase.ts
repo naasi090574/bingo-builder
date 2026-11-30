@@ -27,6 +27,15 @@ export function publicationServices() {
       const { data, error } = await client.auth.getUser(token);
       return error ? null : data.user;
     },
+    async listOwned(owner: string) {
+      const rows = [];
+      for (let offset = 0; ; offset += 100) {
+        const page = required(await table().select('id,local_id,published,updated_at,generation,game_type:manifest->data->>gameType,title:manifest->data->settings->>title,comment:manifest->data->settings->>teacher')
+          .eq('owner_id', owner).order('local_id').range(offset, offset + 99));
+        rows.push(...page);
+        if (page.length < 100) return rows;
+      }
+    },
     async findOwned(owner: string, id: string) {
       return unwrap(await table().select('*').eq('owner_id', owner).eq('local_id', id).maybeSingle());
     },

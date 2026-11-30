@@ -140,7 +140,8 @@ function restoreProject(draft) {
 }
 
 function makeProject(data, id = `project-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`) {
-  return { id, gameType: bingoProjectType, modified: Date.now(), data };
+  const prior = savedProjects.find(project => project.id === id);
+  return { id, gameType: bingoProjectType, modified: Date.now(), data, comment: prior?.comment, cover: prior?.cover };
 }
 
 async function openProjectDraft(draft, imported) {
@@ -364,6 +365,12 @@ const projectsLoaded = dobbleTaskAuthor ? Promise.resolve() : Promise.all([cardQ
       projectStatus.textContent = 'Черновик восстановлен.';
     }
     await refreshProjectLibrary();
+    const requested = new URLSearchParams(location.search).get('project');
+    const selected = savedProjects.find(project => project.id === requested);
+    if (selected && activeProjectId !== requested && discardProjectChanges()) {
+      await openProjectDraft(draftFor(selected.data, requested, false));
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
   }).catch(projectError).finally(() => {
     projectsReady = true;
     workspace.inert = false;

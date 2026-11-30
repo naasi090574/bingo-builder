@@ -67,6 +67,7 @@ async function showPublicationStatus() {
 
 function signOutPublisher(announce = true) {
   ownerToken = undefined;
+  rememberPublisherToken();
   publicationLogin.hidden = false;
   publicationActions.hidden = true;
   displayPublication(null);
@@ -94,6 +95,7 @@ publicationLogin.addEventListener('submit', event => {
       await publicationRequest('/functions/v1/publish-game', {
         token: ownerToken, body: { action: 'status', localId: publicationProject.value || 'no-saved-project' },
       });
+      rememberPublisherToken(ownerToken);
       publicationLogin.hidden = true;
       publicationActions.hidden = false;
       publicationStatus.textContent = 'Вход выполнен.';
@@ -150,3 +152,11 @@ try {
   publicationLogin.querySelector('button').disabled = true;
   publicationStatus.textContent = 'Подключите Supabase, чтобы публиковать игры.';
 }
+
+if (getPublisherToken()) publicationOperation(async () => {
+  ownerToken = getPublisherToken();
+  await publicationRequest('/functions/v1/publish-game', { token: ownerToken, body: { action: 'status', localId: 'session-check' } });
+  publicationLogin.hidden = true;
+  publicationActions.hidden = false;
+  await showPublicationStatus();
+});

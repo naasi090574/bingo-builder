@@ -167,3 +167,38 @@ test('the player checks current publication and fetches only requested assets by
   await assert.rejects(load(), /снята с публикации/);
   assert.equal(requests.length, 6);
 });
+
+test('Dobble cloud drafts stay private and separate from stable public snapshots', async () => {
+  const { write, read, uploads } = await fixture();
+  const id = 'dobble-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const draftId = 'draft-' + id;
+  const prepare = async localId => (await write({ action: 'prepare', localId, assets })).json();
+  const payload = title => ({ format: 'bingo-publication', version: 1, assets, data: {
+    gameType: 'dobble', version: 1, settings: { title, size: 5, rounds: 3 },
+    symbols: [], files: { cover: 'image' }, text: {}, sounds: {}, tasks: [], media: { image: { $asset: 0 } },
+  } });
+  const commit = async (localId, prepared, title) => {
+    uploads.add(prepared.uploads[0]);
+    return write({ action: 'commit', localId, revision: prepared.revision,
+      generation: prepared.publication.generation, manifest: payload(title) });
+  };
+  const draft = await prepare(draftId);
+  assert.equal((await commit(draftId, draft, 'Черновик')).status, 200);
+  assert.equal((await read(draft.publication.id)).status, 404);
+  for (const token of ['invalid', 'stranger']) {
+    for (const action of ['draft-read', 'draft-cover', 'draft-delete']) {
+      assert.ok([401, 403].includes((await write({ action, localId: draftId }, token)).status));
+    }
+  }
+  assert.equal((await (await write({ action: 'draft-read', localId: draftId })).json()).manifest.data.settings.title, 'Черновик');
+  assert.equal((await (await write({ action: 'draft-cover', localId: draftId })).json()).url, 'signed:' + draft.uploads[0]);
+  const publicGame = await prepare(id);
+  assert.equal((await commit(id, publicGame, 'Опубликована')).status, 200);
+  assert.equal((await write({ action: 'draft-read', localId: id })).status, 404);
+  const updateDraft = await prepare(draftId);
+  assert.equal((await commit(draftId, updateDraft, 'Обновлённый черновик')).status, 200);
+  assert.equal((await (await read(publicGame.publication.id)).json()).manifest.data.settings.title, 'Опубликована');
+  assert.equal((await write({ action: 'draft-delete', localId: draftId })).status, 200);
+  assert.equal((await write({ action: 'draft-read', localId: draftId })).status, 404);
+  assert.equal((await read(publicGame.publication.id)).status, 200);
+});

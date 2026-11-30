@@ -1,6 +1,6 @@
 import { DobbleGame, classicMinimum, generateClassicDeck, minimumSymbols, shuffle } from './engine.mjs';
 import { arrangeSlots, fitRotated, fitManual, fitManualCircle, layoutRandom, overlapRatio, updateFieldAdjustment } from './layout.mjs';
-import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, roundPlanKey, finishFileKeys, finishSoundAssets, readMedia } from './project.mjs';
+import { defaults, defaultCopy, fontFamilies, activeFileIds, formatCopy, readProject, usableSymbols, taskSettingsDefaults, roundPlanKey, finishFileKeys, finishSoundAssets, readMedia, taskMediaIds, dobbleId } from './project.mjs';
 import { createMediaUrls, createSoundPlayer } from './media.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -29,8 +29,9 @@ const next = $('#next');
 const setup = $('.setup');
 const fields = form.elements;
 const params = new URLSearchParams(location.search);
-const editorPreview = params.has('preview') && window.parent !== window;
-const projectTest = params.has('test');
+const publicationId = params.get('published');
+const editorPreview = !publicationId && params.has('preview') && window.parent !== window;
+const projectTest = !publicationId && params.has('test');
 const embedded = window.parent !== window;
 document.documentElement.toggleAttribute('data-embedded', embedded);
 const gameAssets = createMediaUrls();
@@ -50,6 +51,39 @@ let sessionMuted = false;
 let projectContentKey;
 let projectClockKey;
 let sourceFiles = {};
+let publicMedia;
+const mediaLoads = new Map();
+const pendingImages = new WeakMap();
+const publicDownloads = [];
+let activeDownloads = 0;
+function downloadPublicMedia(blob) {
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      activeDownloads++;
+      loadPublishedMedia(blob).then(resolve, reject).finally(() => {
+        activeDownloads--;
+        publicDownloads.shift()?.();
+      });
+    };
+    if (activeDownloads < 6) start();
+    else publicDownloads.push(start);
+  });
+}
+function loadPublicFiles(ids) {
+  if (!publicMedia) return Promise.resolve();
+  return Promise.all([...new Set(ids)].filter(id => publicMedia[id] && !sourceFiles[id]).map(id => {
+    if (!mediaLoads.has(id)) mediaLoads.set(id, downloadPublicMedia(publicMedia[id]).then(blob => {
+      sourceFiles[id] = blob;
+    }).finally(() => mediaLoads.delete(id)));
+    return mediaLoads.get(id);
+  }));
+}
+
+async function loadPublicSymbol(symbol) {
+  await loadPublicFiles([symbol.file]);
+  symbol.src = gameAssets.get(symbol.file, sourceFiles);
+  return symbol.src;
+}
 const customFonts = new Map();
 const fallbackCopy = { text: defaultCopy };
 const imageNames = {
@@ -330,7 +364,14 @@ function copy(key, values) {
 function sound(event) {
   const entry = project?.sounds[event];
   if (!entry || sessionMuted) return;
-  audioPlayer.play(entry.choice, gameAssets.get(entry.file, sourceFiles), entry.volume * options.volume / 10000).catch(() => {});
+  const current = game;
+  const play = () => {
+    if (sessionMuted || game !== current) return;
+    audioPlayer.play(entry.choice, gameAssets.get(entry.file, sourceFiles), entry.volume * options.volume / 10000).catch(() => {});
+  };
+  if (entry.choice === 'custom' && publicMedia?.[entry.file] && !sourceFiles[entry.file]) {
+    loadPublicFiles([entry.file]).then(play).catch(console.error);
+  } else play();
 }
 
 function fontFamily(prefix) {
@@ -472,7 +513,11 @@ function makeCard(ids, side, opponent = -1) {
       img.alt = '';
       img.draggable = false;
       img.decoding = 'async';
-      img.src = symbol.src;
+      if (symbol.src === 'pending') {
+        const load = loadPublicSymbol(symbol).then(url => { if (url) img.src = url; }).catch(console.error);
+        pendingImages.set(img, load);
+      }
+      else img.src = symbol.src;
       button.append(img);
     }
     if (symbol.text) {
@@ -673,6 +718,7 @@ async function openTaskFor(trigger, symbol, explicit) {
       if (trigger === 'teacher') message = 'Нет подходящего задания. Для речевого задания сначала найдите символ.';
       return;
     }
+    await loadPublicFiles(taskMediaIds(chosen));
     const window = await getTaskWindow();
     if (game === current) await window.open(chosen, symbol, Boolean(explicit));
   } catch {
@@ -881,10 +927,10 @@ function finishAudioSource() {
 
 function prepareFinale() {
   if (options.finishEffect !== 'none') finaleModule ??= import('./finish.mjs').catch(() => null);
-  if (!projectTest || !project) return Promise.resolve();
+  if ((!projectTest && !publicationId) || !project) return Promise.resolve();
   const missing = finishFileKeys.map(key => project.files[key]).filter(id => id && !sourceFiles[id]);
-  finaleFiles ??= readMedia(missing).then(files => {
-    Object.assign(sourceFiles, files);
+  finaleFiles ??= (publicationId ? loadPublicFiles(missing)
+    : readMedia(missing).then(files => Object.assign(sourceFiles, files))).then(() => {
     const image = gameAssets.get(project.files.finishArtwork, sourceFiles);
     if (image) {
       const preload = new Image();
@@ -992,7 +1038,12 @@ function prefetch() {
   const upcoming = game.prepareNext();
   if (!upcoming) return;
   for (const id of new Set([upcoming.main, ...upcoming.extras].flat())) {
-    const url = symbols.get(id).src;
+    const symbol = symbols.get(id);
+    if (symbol.src === 'pending') {
+      loadPublicSymbol(symbol).catch(console.error);
+      continue;
+    }
+    const url = symbol.src;
     if (url && !decoded.has(url)) {
       const image = new Image();
       image.src = url;
@@ -1017,6 +1068,10 @@ function enterRound() {
     prefetch();
     warmTask();
     if (!editorPreview) prepareFinale();
+    if (publicationId) {
+      const upcoming = project.achievements?.[game.roundNumber - 1];
+      loadPublicFiles([upcoming]).then(renderAchievements).catch(console.error);
+    }
   });
   cancelAnimationFrame(frameId);
   if (!editorPreview && game.clockEnabled) {
@@ -1036,7 +1091,7 @@ function startClockWhenReady() {
     image.src = options.backdrop;
     images.push(image);
   }
-  Promise.allSettled(images.map(image => image.decode())).then(() => {
+  Promise.allSettled(images.map(async image => { await pendingImages.get(image); await image.decode(); })).then(() => {
     requestAnimationFrame(() => {
       if (clockReady !== ready || game !== current || shownRound !== ready.round) return;
       clockReady = undefined;
@@ -1189,7 +1244,7 @@ function applyProject(snapshot, replay = false) {
   const { mode, size, rounds, opponents, seconds, answer, first, second } = nextSettings;
   const players = [first.trim() || 'Игрок 1', second.trim() || 'Игрок 2'];
   let material = usableSymbols(snapshot)
-    .map(item => ({ ...item, src: gameAssets.get(item.file, sourceFiles) }));
+    .map(item => ({ ...item, src: gameAssets.get(item.file, sourceFiles) || (publicationId && item.file ? 'pending' : '') }));
   const insufficient = material.length < minimumSymbols(size);
   if (insufficient && !editorPreview) {
     $('#project-error').textContent = 'Недостаточно игровых символов.';
@@ -1266,9 +1321,10 @@ function applyProject(snapshot, replay = false) {
   }
 }
 
-if (editorPreview || projectTest) {
+if (editorPreview || projectTest || publicationId) {
   setup.hidden = true;
-  document.documentElement.dataset.player = editorPreview ? 'preview' : 'project';
+  if (publicationId) $('.heading').hidden = true;
+  document.documentElement.dataset.player = editorPreview ? 'preview' : publicationId ? 'published' : 'project';
 }
 if (editorPreview) {
   const announce = () => parent.postMessage({ type: 'dobble:ready' }, location.origin);
@@ -1333,6 +1389,30 @@ if (editorPreview) {
     if (previewFinale) paintFinale();
   });
   announce();
+} else if (publicationId) {
+  try {
+    const { validateDobble } = await import('./validation.mjs');
+    const loaded = validateDobble(await readPublishedProject(publicationId, undefined, { dobble: true }), { publish: true });
+    if (roundPlanKey(loaded) !== loaded.roundPlan.key) throw new Error('Не удалось восстановить раунды.');
+    publicMedia = loaded.media;
+    const first = loaded.roundPlan.rounds[0];
+    const firstIds = new Set([first.main, ...first.extras].flat());
+    const immediate = loaded.symbols.filter(item => firstIds.has(item.id)).map(item => item.file);
+    const settings = { ...defaults, ...loaded.settings };
+    const files = loaded.files;
+    const fonts = ['ui', 'symbol', 'roundText', 'timerText', 'timerButtonText', 'instructionText', 'buttonLabel', 'correctText']
+      .filter(prefix => settings[prefix + 'Font'] === 'custom' && (['ui', 'symbol'].includes(prefix) || settings[prefix + 'Enabled']));
+    await loadPublicFiles([...immediate, ...fonts.map(prefix => files[prefix + 'FontFile']),
+      settings.backgroundMode === 'image' ? files.gameBackground : null, files.backdrop, files.hero1, files.hero2,
+      !embedded ? files.cover : null, settings.timerMode !== 'off' && !settings.hideTimer ? files.timerBackdrop : null]);
+    applyProject(loaded, true);
+    defer(() => loadPublicFiles([
+      ...Object.values(loaded.sounds).filter(sound => sound.choice === 'custom').map(sound => sound.file),
+      settings.achievementSource === 'shared' ? files.achievement : null,
+    ]).then(renderAchievements).catch(console.error));
+  } catch (error) {
+    $('#project-error').textContent = error.message;
+  }
 } else if (projectTest) {
   try {
     const loaded = await readProject(params.get('test') === '1' ? 'test' : params.get('test'), { deferFinish: true });

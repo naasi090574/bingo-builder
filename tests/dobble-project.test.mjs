@@ -101,3 +101,19 @@ test('the player can defer finale media without deferring an image shared with t
   assert.deepEqual([...activeFileIds(project, true)], ['same-mascot']);
   assert.deepEqual([...activeFileIds(project)], ['same-mascot', 'congratulations', 'handwriting']);
 });
+
+test('binary Dobble backup restores media and hand-adjusted rounds', async () => {
+  const { exportDobble, importDobble } = await import('../dobble/backup.mjs');
+  const project = createProject();
+  const file = new Blob([Uint8Array.of(9, 8, 7)], { type: 'image/png' });
+  const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+  project.files.cover = id;
+  project.media[id] = file;
+  project.roundLayouts.example = { 0: [{ id: 'symbol', x: 0.6, y: 0.45, angle: 15 }] };
+  const backup = exportDobble(project);
+  const restored = await importDobble(backup);
+  assert.deepEqual(restored.roundLayouts, project.roundLayouts);
+  assert.deepEqual(new Uint8Array(await restored.media[id].arrayBuffer()), Uint8Array.of(9, 8, 7));
+  await assert.rejects(importDobble(new Blob([backup.slice(0, -1), Uint8Array.of(6)])));
+});

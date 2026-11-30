@@ -122,8 +122,8 @@ export function roundPlanKey(project) {
   return JSON.stringify([usableSymbols(project).map(item => item.id), size, rounds, mode === 'all' ? opponents : 1, project.roundRevision ?? 0]);
 }
 
-export function ensureRoundPlan(project) {
-  if (project.placement !== 'manual') return false;
+export function ensureRoundPlan(project, force = false) {
+  if (!force && project.placement !== 'manual') return false;
   const material = usableSymbols(project);
   if (material.length < minimumSymbols(project.settings.size)) return false;
   const key = roundPlanKey(project);
@@ -193,21 +193,57 @@ export function readMedia(ids) {
   });
 }
 
-export function saveProject(key, project) {
+export function saveProject(key, project, { replaceKey } = {}) {
   const { media: files, ...metadata } = compactProject(project);
   return projectStore('readwrite', (projects, media) => {
     projects.put(metadata, key);
+    if (replaceKey && replaceKey !== key) projects.delete(replaceKey);
     for (const [id, file] of Object.entries(files)) {
       const existing = media.getKey(id);
       existing.onsuccess = () => { if (existing.result === undefined) media.put(file, id); };
     }
-    const all = projects.getAll();
-    all.onsuccess = () => {
-      const used = new Set(all.result.flatMap(item => [...activeFileIds(item)]));
-      const keys = media.getAllKeys();
-      keys.onsuccess = () => {
-        for (const id of keys.result) if (!used.has(id)) media.delete(id);
-      };
+    collectUnusedMedia(projects, media);
+  });
+}
+
+function collectUnusedMedia(projects, media) {
+  const all = projects.getAll();
+  all.onsuccess = () => {
+    const used = new Set(all.result.flatMap(item => [...activeFileIds(item)]));
+    const keys = media.getAllKeys();
+    keys.onsuccess = () => {
+      for (const id of keys.result) if (!used.has(id)) media.delete(id);
     };
+  };
+}
+
+export const dobbleId = /^dobble-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export const newDobbleId = () => 'dobble-' + crypto.randomUUID();
+
+export async function listDobbleProjects() {
+  const records = await projectStore('readonly', (projects, _, result) => {
+    const request = projects.getAllKeys();
+    request.onsuccess = () => {
+      const list = [];
+      result(list);
+      for (const id of request.result.filter(key => dobbleId.test(key) || key === 'draft')) {
+        const entry = projects.get(id);
+        entry.onsuccess = () => {
+          const value = entry.result;
+          if (id !== 'draft' || value.symbols.length || Object.keys(value.files).length || value.tasks.length) {
+            list.push({ id, title: value.settings.title, comment: value.settings.teacher,
+              modified: value.modified, cover: value.files.cover });
+          }
+        };
+      }
+    };
+  });
+  return records;
+}
+
+export function removeDobbleProject(id) {
+  return projectStore('readwrite', (projects, media) => {
+    projects.delete(id);
+    collectUnusedMedia(projects, media);
   });
 }

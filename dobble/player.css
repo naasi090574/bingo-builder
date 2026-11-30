@@ -380,3 +380,5 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
   height: .65em;
   background: #69627b;
 }
+
+html[data-player="published"] .heading { display: none; }

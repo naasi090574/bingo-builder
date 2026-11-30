@@ -1,0 +1,24 @@
+.game-library { padding-block: 2rem 4rem; }
+.game-library h1 { margin-bottom: 1.25rem; }
+.library-toolbar, #cloud form, .game-actions {
+  display: flex; flex-wrap: wrap; gap: .7rem; align-items: end;
+}
+.game-library label { display: grid; gap: .2rem; }
+.game-library input, .game-library textarea, .game-library select, .game-library button {
+  font: inherit; padding: .48rem .65rem; border: 1px solid #d8cbea; border-radius: .45rem;
+}
+.game-library button, .game-actions a {
+  display: inline-block; background: #f1eafa; color: #3e216b; padding: .48rem .65rem;
+  border: 1px solid #d8cbea; border-radius: .45rem; cursor: pointer; text-decoration: none;
+}
+.game-library button:disabled { cursor: wait; opacity: .55; }
+#cloud { margin-block: 1.2rem; }
+#cloud form { margin-block: .5rem; }
+.game-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1rem; }
+.game-record { display: grid; align-content: start; gap: .55rem; padding: 1rem; background: white; border: 1px solid #e3d9ef; border-radius: .9rem; }
+.game-record h2, .game-record p { margin: 0; overflow-wrap: anywhere; }
+.game-record img { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #f5f0fa; border-radius: .55rem; }
+.game-record small { color: #57446b; }
+.game-library dialog { width: min(36rem, 94vw); border: 1px solid #d7c9e8; border-radius: 1rem; padding: 1.2rem; }
+.game-library dialog label { margin-block: .65rem; }
+.game-library dialog::backdrop { background: #26163d70; }
