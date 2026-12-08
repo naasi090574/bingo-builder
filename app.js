@@ -636,10 +636,11 @@ function applyProjectGame(data) {
 
 async function applyPublishedProject(data) {
   const { appearance, avatars, sounds } = data;
-  const [background, gameAvatars] = await Promise.all([
-    appearance.values.backgroundMode === 'image' ? loadPublishedMedia(appearance.background).catch(() => null) : null,
-    Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null))),
-  ]);
+  const openingBackground = appearance.values.backgroundMode === 'image' ?
+    loadPublishedMedia(appearance.background).catch(() => null) : Promise.resolve(null);
+  const background = await openingBackground;
+  applyAppearance({ values: appearance.values, image: background, imageVersion: 1 });
+  const gameAvatars = await Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null)));
   applyProjectGame({ ...data, appearance: { ...appearance, background }, avatars: gameAvatars });
   if (!sounds.muted && sounds.master) {
     for (const event of ['start', 'draw']) {

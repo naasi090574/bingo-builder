@@ -123,7 +123,7 @@ test('the player checks current publication and fetches only requested assets by
   let revision = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   let published = true;
   const context = vm.createContext({
-    Blob, Response, URL, URLSearchParams, ArrayBuffer, Uint8ClampedArray,
+    Blob, Response, URL, URLSearchParams, ArrayBuffer, Uint8ClampedArray, AbortController, setTimeout, clearTimeout,
     location: { pathname: '/index.html', search: '' }, caches: { open: async () => storage },
     publicationConfig: { url: 'https://mock.test', publishableKey: 'sb_publishable_test' },
     validateProjectData: data => data, invalidProject: () => Error('invalid'),
@@ -201,4 +201,43 @@ test('Dobble cloud drafts stay private and separate from stable public snapshots
   assert.equal((await write({ action: 'draft-delete', localId: draftId })).status, 200);
   assert.equal((await write({ action: 'draft-read', localId: draftId })).status, 404);
   assert.equal((await read(publicGame.publication.id)).status, 200);
+});
+
+test('public loading retries once and reports malformed JSON separately', async () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  let calls = 0;
+  let invalid = false;
+  const context = vm.createContext({
+    Blob, Response, URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    location: { pathname: '/index.html', search: '' },
+    publicationConfig: { url: 'https://mock.test', publishableKey: 'sb_publishable_test' },
+    fetch: async () => {
+      calls++;
+      if (invalid) return new Response('<html>Network gateway</html>');
+      return calls === 1 ? new Response(null, { status: 503 }) : Response.json({ manifest: true });
+    },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'publication-client.js'), 'utf8'), context);
+  const load = () => vm.runInContext('publicationRequest("/functions/v1/read-game?id=test")', context);
+  assert.equal((await load()).manifest, true);
+  assert.equal(calls, 2);
+  invalid = true;
+  await assert.rejects(load(), /нечитаемый ответ/);
+  assert.equal(calls, 3);
+});
+
+test('Pages fallback starts after a cloud failure and respects an authoritative removal', async () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const context = vm.createContext({
+    URLSearchParams, setTimeout, clearTimeout, location: { pathname: '/index.html', search: '' },
+    backup: { game: 'backup' }, online: { game: 'online' }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'publication-client.js'), 'utf8'), context);
+  assert.equal((await vm.runInContext('selectPublishedSource(Promise.resolve(online), Promise.resolve(backup))', context)).game, 'online');
+  assert.equal((await vm.runInContext('selectPublishedSource(Promise.reject(new Error("network")), Promise.resolve(backup))', context)).game, 'backup');
+  await assert.rejects(vm.runInContext('selectPublishedSource(Promise.reject(Object.assign(new Error("gone"), {status:404})), Promise.resolve(backup))', context), /gone/);
 });
