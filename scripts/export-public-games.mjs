@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 
 const [destination] = process.argv.slice(2);
 const { BINGO_PAGES_EXPORT_TOKEN: token, BINGO_PAGES_BASE: base, GITHUB_SHA: commit } = process.env;
-if (!destination || !token || !base || !commit) throw new Error('Параметры экспорта не настроены.');
+if (!destination || !base || !commit) throw new Error('Параметры экспорта не настроены.');
 const pages = new URL('./public-releases/', base);
 const config = runInNewContext((await readFile(new URL('../publication-config.js', import.meta.url), 'utf8')) + '\npublicationConfig');
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -31,10 +31,24 @@ async function request(url, options = {}, absent = false) {
   }
 }
 
+function workflowIdentity() {
+  const { ACTIONS_ID_TOKEN_REQUEST_URL: url, ACTIONS_ID_TOKEN_REQUEST_TOKEN: authorization } = process.env;
+  if (!url || !authorization) throw new Error('В задаче сборки не включён GitHub OIDC.');
+  const endpoint = new URL(url);
+  endpoint.searchParams.set('audience', 'bingo-pages-publication-index');
+  return request(endpoint, { headers: { Authorization: `Bearer ${authorization}` } })
+    .then(({ value }) => {
+      if (typeof value !== 'string') throw new Error('GitHub не выдал токен сборки.');
+      return value;
+    });
+}
+
 async function currentIndex() {
-  const index = await request(new URL('/rest/v1/rpc/bingo_pages_index', config.url), {
+  const index = token ? await request(new URL('/rest/v1/rpc/bingo_pages_index', config.url), {
     method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_token: token })
+  }) : await request(new URL('/functions/v1/pages-publication-index', config.url), {
+    headers: { ...headers, Authorization: `Bearer ${await workflowIdentity()}` }
   });
   if (!Array.isArray(index) || index.some(row => !uuid.test(row.id) || !uuid.test(row.revision))) throw new Error('Неверный список публикаций.');
   return index.sort((a, b) => a.id.localeCompare(b.id));

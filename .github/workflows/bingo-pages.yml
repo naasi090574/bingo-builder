@@ -15,6 +15,9 @@ permissions:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     outputs:
       changed: ${{ steps.export.outputs.changed }}
@@ -28,7 +31,6 @@ jobs:
       - name: Export active publications
         id: export
         env:
-          BINGO_PAGES_EXPORT_TOKEN: ${{ secrets.BINGO_PAGES_EXPORT_TOKEN }}
           BINGO_PAGES_BASE: https://naasi090574.github.io/bingo-builder/
         run: |
           first="$(mktemp -d)"
@@ -63,6 +65,9 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
 
   verify:
+    permissions:
+      contents: read
+      id-token: write
     needs: [build, deploy]
     if: needs.build.outputs.changed == 'true'
     runs-on: ubuntu-latest
@@ -70,7 +75,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Verify published manifest and files
         env:
-          BINGO_PAGES_EXPORT_TOKEN: ${{ secrets.BINGO_PAGES_EXPORT_TOKEN }}
           BINGO_PAGES_BASE: https://naasi090574.github.io/bingo-builder/
         run: |
           for attempt in 1 2 3; do

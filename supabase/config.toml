@@ -6,3 +6,7 @@ verify_jwt = false
 
 [functions.read-game]
 verify_jwt = false
+
+[functions.pages-publication-index]
+# This function verifies short-lived GitHub OIDC JWTs in its handler.
+verify_jwt = false
