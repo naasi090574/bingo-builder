@@ -13,15 +13,46 @@ function publicationEndpoint(path) {
   return new URL(path, origin);
 }
 
-async function publicationRequest(path, { token, body } = {}) {
+const transientPublicationStatuses = new Set([408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+
+async function readPublicWithRetry(run, timeout) {
+  for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      return await run(controller.signal);
+    } catch (error) {
+      const network = error.name === 'TypeError' || error.name === 'AbortError' || error.name === 'TimeoutError';
+      if (attempt || (!network && !transientPublicationStatuses.has(error.status))) {
+        if (network) throw new Error('Не удалось подключиться к сервису игры. Повторите загрузку.');
+        throw error;
+      }
+    } finally { clearTimeout(timer); }
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+}
+
+function publicationRequest(path, options = {}) {
+  const request = signal => requestPublication(path, options, signal);
+  return path.startsWith('/functions/v1/read-game?') && !options.token && !options.body ?
+    readPublicWithRetry(request, 9000) : request();
+}
+
+async function requestPublication(path, { token, body }, signal) {
   const headers = { apikey: publicationConfig.publishableKey };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetch(publicationEndpoint(path), {
     method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store',
-    redirect: 'error',
+    redirect: 'error', signal,
   });
-  const result = await response.json().catch(() => ({}));
+  const result = await response.json().catch(error => {
+    if (error.name === 'AbortError' || error.name === 'TypeError') throw error;
+    if (response.ok && path.startsWith('/functions/v1/read-game?')) {
+      throw new Error('Сервис вернул нечитаемый ответ с описанием игры.');
+    }
+    return {};
+  });
   if (!response.ok) {
     const message = path.startsWith('/auth/') ? 'Не удалось войти. Проверьте адрес и пароль.'
       : result.error || 'Сервис публикации временно недоступен.';
@@ -93,9 +124,19 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
     if (hit?.headers.get('Content-Length') === String(size) &&
         Date.now() - Number(hit.headers.get('X-Bingo-Cached')) < 7 * 86400_000) return hit.blob();
 
-    const fetchFile = () => fetch(signed[index], { redirect: 'error' });
-    let response = await fetchFile();
-    if ([400, 401, 403].includes(response.status)) {
+    const fetchFile = async () => {
+      const download = async signal => {
+        const response = await fetch(signed[index], { redirect: 'error', signal });
+        if (!response.ok) throw Object.assign(new Error('Не удалось загрузить медиа игры.'), { status: response.status });
+        return response.blob();
+      };
+      return privateRead ? download() : readPublicWithRetry(download, 20000);
+    };
+    let blob;
+    try {
+      blob = await fetchFile();
+    } catch (error) {
+      if (![400, 401, 403].includes(error.status)) throw error;
       refresh ??= read().then(({ urls: updated }) => {
         if (!Array.isArray(updated) || updated.length !== signed.length) throw new Error('Версия игры изменилась. Обновите страницу.');
         const fresh = updated.map(checkedStorageUrl);
@@ -105,11 +146,9 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
         signed.splice(0, signed.length, ...fresh);
       }).finally(() => { refresh = null; });
       await refresh;
-      response = await fetchFile();
+      blob = await fetchFile();
     }
-    if (!response.ok) throw new Error('Не удалось загрузить медиа игры.');
-    const blob = await response.blob();
-    if (blob.size !== size) throw invalidPublication();
+    if (blob.size !== size) throw new Error('Медиафайл загрузился не полностью. Повторите загрузку.');
     const typed = blob.slice(0, size, type);
     if (storage) {
       storage.put(key, new Response(typed, { headers: {
@@ -134,7 +173,10 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, unpack(item)]));
   }
   const decoded = unpack(manifest.data);
-  if (dobble !== (decoded?.gameType === 'dobble')) throw invalidPublication();
+  if (dobble !== (decoded?.gameType === 'dobble')) {
+    throw new Error(dobble ? 'Ссылка открыта в ДОББЛЕ, но публикация относится к БИНГО.' :
+      'Ссылка открыта в БИНГО, но публикация относится к ДОББЛЮ.');
+  }
   if (dobble && (decoded.version !== 1 || !Array.isArray(decoded.symbols) || !decoded.media || !decoded.settings)) throw invalidPublication();
   const data = dobble ? decoded : validateProjectData(decoded);
   placeholders.forEach((blob, index) => publishedMedia.set(blob, () => load(index)));
