@@ -4,6 +4,14 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
+process.on('uncaughtException', error => {
+  const reported = /^(?:Параметры экспорта|В задаче сборки|GitHub не выдал|Неверный список|Неизвестный формат|В Pages|Версия публикации|Неверная контрольная|Резервный файл|Количество файлов|Адрес файла|Файл получен|Публикации изменились|Манифест игры:|Игровой файл:|Индекс OIDC:|Сетевой запрос:)/.test(error.message) ? error.message :
+    error instanceof SyntaxError ? 'Сервис вернул ответ, который не является JSON.' :
+    'Непредвиденная ошибка экспорта.';
+  console.error(`::error title=Экспорт публикаций::${reported.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+  process.exitCode = 1;
+});
+
 const [destination] = process.argv.slice(2);
 const { BINGO_PAGES_EXPORT_TOKEN: token, BINGO_PAGES_BASE: base, GITHUB_SHA: commit } = process.env;
 if (!destination || !base || !commit) throw new Error('Параметры экспорта не настроены.');
@@ -24,7 +32,12 @@ async function request(url, options = {}, absent = false) {
       return options.bytes ? Buffer.from(await result.arrayBuffer()) : await result.json();
     } catch (error) {
       if (attempt || (error.status && error.status < 500 && ![408, 429].includes(error.status))) {
-        throw new Error(error.status ? error.message : 'Не удалось получить данные публикации.');
+        const stage = url.pathname.includes('/read-game') ? 'Манифест игры' :
+          url.pathname.includes('/storage/') ? 'Игровой файл' :
+          url.pathname.includes('/pages-publication-index') ? 'Индекс OIDC' : 'Сетевой запрос';
+        const reason = error.status ? `HTTP ${error.status}` :
+          error instanceof SyntaxError ? 'ответ не является JSON' : 'ошибка соединения или тайм-аут';
+        throw new Error(`${stage}: ${reason}.`);
       }
       await new Promise(resolve => setTimeout(resolve, 500));
     }
