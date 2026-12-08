@@ -22,12 +22,29 @@ const hashPattern = /^[a-f0-9]{64}$/;
 const hash = data => createHash('sha256').update(data).digest('hex');
 const headers = { apikey: config.publishableKey };
 let storageBytes = 0, pagesBytes = 0;
+let nextStorageRequest = 0;
+const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 async function request(url, options = {}, absent = false) {
+  const storage = url.pathname.startsWith('/storage/v1/object/sign/');
   for (let attempt = 0; ; attempt++) {
+    if (storage) {
+      // Pace the shared Storage gateway across all concurrent workers.
+      const start = Math.max(Date.now(), nextStorageRequest);
+      nextStorageRequest = start + 450;
+      if (start > Date.now()) await wait(start - Date.now());
+    }
     try {
       const result = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(25000) });
       if (absent && result.status === 404) return null;
+      if (storage && result.status === 429 && attempt < 3) {
+        const retryAfter = Number(result.headers.get('retry-after')) || 60;
+        const resume = Date.now() + Math.min(120, Math.max(5, retryAfter)) * 1000;
+        nextStorageRequest = Math.max(nextStorageRequest, resume);
+        await result.body?.cancel();
+        await wait(resume - Date.now());
+        continue;
+      }
       if (!result.ok) throw Object.assign(new Error(`Запрос завершился с HTTP ${result.status}.`), { status: result.status });
       return options.bytes ? Buffer.from(await result.arrayBuffer()) : await result.json();
     } catch (error) {
@@ -39,7 +56,7 @@ async function request(url, options = {}, absent = false) {
           error instanceof SyntaxError ? 'ответ не является JSON' : 'ошибка соединения или тайм-аут';
         throw new Error(`${stage}: ${reason}.`);
       }
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await wait(500);
     }
   }
 }
