@@ -391,3 +391,21 @@ html[data-embedded] #arena-viewport { margin-bottom: 0; }
 }
 
 html[data-player="published"] .heading { display: none; }
+
+.arena[data-loading-field] > * { visibility: hidden; }
+.arena[data-loading-field][aria-busy=true]::after {
+  content: '';
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff9;
+  border-top-color: #5331a5;
+  border-radius: 50%;
+  animation: dobble-loading .8s linear infinite;
+}
+@keyframes dobble-loading { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .arena[data-loading-field][aria-busy=true]::after { animation: none; }
+}

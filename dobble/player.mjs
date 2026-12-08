@@ -608,6 +608,16 @@ function positionFields() {
   arena.toggleAttribute('data-fields-shifted', Boolean(fieldOffsetX || fieldOffsetY));
 }
 
+function paintArenaBackground(settings, background) {
+  const transparent = settings.transparent || settings.backgroundMode === 'transparent';
+  arena.toggleAttribute('data-transparent', transparent);
+  document.documentElement.toggleAttribute('data-transparent', transparent);
+  arena.style.setProperty('--game-color', settings.gameColor);
+  arena.style.backgroundImage = settings.backgroundMode === 'image' && background ? `url("${background}")` : '';
+  arena.style.backgroundSize = settings.bgSize + '% auto';
+  arena.style.backgroundPosition = settings.bgX + '% ' + settings.bgY + '%';
+}
+
 function refreshCards() {
   if (!cards) return;
   const percent = key => options[key] + '%';
@@ -617,13 +627,7 @@ function refreshCards() {
   };
   arena.dataset.matchEffect = options.matchEffect;
   arena.toggleAttribute('data-large-fields', options.cardSize > 100);
-  const transparent = options.transparent || options.backgroundMode === 'transparent';
-  arena.toggleAttribute('data-transparent', transparent);
-  document.documentElement.toggleAttribute('data-transparent', transparent);
-  const background = project ? gameAssets.get(project.files.gameBackground, sourceFiles) : '';
-  arena.style.backgroundImage = options.backgroundMode === 'image' && background ? `url("${background}")` : '';
-  arena.style.backgroundSize = percent('bgSize') + ' auto';
-  arena.style.backgroundPosition = percent('bgX') + ' ' + percent('bgY');
+  paintArenaBackground(options, project && gameAssets.get(project.files.gameBackground, sourceFiles));
   set(arena, {
     'game-color': options.gameColor, 'panel-color': options.panelColor, 'panel-opacity': percent('panelOpacity'),
     'match-shadow': options.matchGlowEnabled && options.matchGlow
@@ -1437,17 +1441,31 @@ if (editorPreview) {
     const immediate = loaded.symbols.filter(item => firstIds.has(item.id)).map(item => item.file);
     const settings = { ...defaults, ...loaded.settings };
     const files = loaded.files;
+    setup.hidden = true;
+    viewport.hidden = arena.hidden = false;
+    arena.dataset.loadingField = '';
+    arena.setAttribute('aria-busy', 'true');
+    scaleStage();
+    const backgroundId = settings.backgroundMode === 'image' ? files.gameBackground : null;
+    const startingBackground = loadPublicFiles([backgroundId]).then(() => {
+      paintArenaBackground(settings, gameAssets.get(backgroundId, sourceFiles));
+    });
+    paintArenaBackground(settings, '');
+
     const fonts = ['ui', 'symbol', 'roundText', 'timerText', 'timerButtonText', 'instructionText', 'buttonLabel', 'correctText']
       .filter(prefix => settings[prefix + 'Font'] === 'custom' && (['ui', 'symbol'].includes(prefix) || settings[prefix + 'Enabled']));
-    await loadPublicFiles([...immediate, ...fonts.map(prefix => files[prefix + 'FontFile']),
-      settings.backgroundMode === 'image' ? files.gameBackground : null, files.backdrop, files.hero1, files.hero2,
-      !embedded ? files.cover : null, settings.timerMode !== 'off' && !settings.hideTimer ? files.timerBackdrop : null]);
+    await Promise.all([startingBackground, loadPublicFiles([...immediate, ...fonts.map(prefix => files[prefix + 'FontFile']),
+      files.backdrop, files.hero1, files.hero2, !embedded ? files.cover : null,
+      settings.timerMode !== 'off' && !settings.hideTimer ? files.timerBackdrop : null])]);
+    delete arena.dataset.loadingField;
+    arena.removeAttribute('aria-busy');
     applyProject(loaded, true);
     defer(() => loadPublicFiles([
       ...Object.values(loaded.sounds).filter(sound => sound.choice === 'custom').map(sound => sound.file),
       settings.achievementSource === 'shared' ? files.achievement : null,
     ]).then(renderAchievements).catch(console.error));
   } catch (error) {
+    arena.removeAttribute('aria-busy');
     $('#project-error').textContent = error.message;
   }
 } else if (projectTest) {

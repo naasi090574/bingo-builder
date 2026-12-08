@@ -90,15 +90,73 @@ async function openPublishedMediaCache() {
   }
 }
 
+async function readPagesPublication(id) {
+  if (!publicationScriptUrl) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const response = await fetch(new URL(`public-releases/${id}.json`, publicationScriptUrl), {
+      cache: 'no-cache', redirect: 'error', signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const value = await response.json();
+    if (!(Date.parse(value.expiresAt) > Date.now()) ||
+        !/^[a-f0-9-]{36}$/.test(value.revision) ||
+        value.manifest?.format !== 'bingo-publication' || value.manifest.version !== 1 ||
+        !Array.isArray(value.manifest.assets) || !Array.isArray(value.hashes) ||
+        value.hashes.length !== value.manifest.assets.length ||
+        value.hashes.some(hash => !/^[a-f0-9]{64}$/.test(hash))) return null;
+    return value;
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
+
+async function selectPublishedSource(primary, pages) {
+  const alternate = pages.then(async backup => {
+    if (!backup) return primary;
+    let timer;
+    try {
+      return await Promise.race([
+        primary.catch(error => { if (error.status === 404) throw error; return backup; }),
+        new Promise(resolve => { timer = setTimeout(() => resolve(backup), 700); })
+      ]);
+    } finally { clearTimeout(timer); }
+  });
+  return Promise.race([primary.catch(error => {
+    if (error.status === 404) throw error;
+    return alternate;
+  }), alternate]);
+}
+
+async function readPagesMedia(hash, { size, type }) {
+  return readPublicWithRetry(async signal => {
+    const response = await fetch(new URL(`public-releases/media/${hash}.bin`, publicationScriptUrl), { signal, redirect: 'error' });
+    if (!response.ok) throw Object.assign(new Error('Резервный файл недоступен.'), { status: response.status });
+    const blob = await response.blob();
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+    const value = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+    if (digest.length !== 32 || value !== hash || blob.size !== size) throw new Error('Резервный файл не прошёл проверку.');
+    return blob.slice(0, size, type);
+  }, 10000);
+}
+
 async function readPublishedProject(id, initialResponse, { dobble = false, read : privateRead } = {}) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error('Неверная ссылка на игру.');
   const read = privateRead ?? (() => publicationRequest(`/functions/v1/read-game?id=${encodeURIComponent(id)}`));
-  const { manifest, urls } = await (initialResponse ?? read());
+  const pages = privateRead ? Promise.resolve(null) : readPagesPublication(id);
+  const primary = Promise.resolve(initialResponse ?? read()).then(result => {
+    if (result?.manifest?.format !== 'bingo-publication' || result.manifest.version !== 1 ||
+        !Array.isArray(result.manifest.assets) || !Array.isArray(result.urls) ||
+        result.urls.length !== result.manifest.assets.length) throw invalidPublication();
+    return result;
+  });
+  const source = privateRead ? await primary : await selectPublishedSource(primary, pages);
+  const { manifest, urls, hashes } = source;
   if (manifest?.format !== 'bingo-publication' || manifest.version !== 1 ||
-      !Array.isArray(manifest.assets) || !Array.isArray(urls) || urls.length !== manifest.assets.length ||
-      urls.length > 500) throw invalidPublication();
+      !Array.isArray(manifest.assets) || (!hashes && (!Array.isArray(urls) || urls.length !== manifest.assets.length)) ||
+      manifest.assets.length > 500) throw invalidPublication();
 
-  const signed = urls.map(checkedStorageUrl);
+  let signed = urls?.map(checkedStorageUrl);
   const requests = new Map();
   const placeholders = manifest.assets.map(asset => new Blob([], { type: asset.type }));
   const cache = openPublishedMediaCache();
@@ -113,11 +171,28 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
   }
 
   async function download(index) {
-    const { size, type } = manifest.assets[index];
+    const asset = manifest.assets[index];
+    const { size, type } = asset;
+    if (hashes) {
+      try { return await readPagesMedia(hashes[index], asset); }
+      catch (error) {
+        const live = await primary;
+        signed ??= live.urls.map(checkedStorageUrl);
+        if (signed[index]?.pathname.split('/').at(-2) !== source.revision) throw error;
+      }
+    }
     const url = signed[index];
     // The object path contains the immutable revision. Never cache the manifest or signed query string.
     const path = url.pathname.split('/');
     const versioned = path.at(-3) === id && /^[a-f0-9-]{36}$/i.test(path.at(-2)) && path.at(-1) === String(index);
+    const backup = !hashes && !privateRead && versioned ? await pages : null;
+    const backupAsset = backup?.manifest.assets[index];
+    const pagesHash = backup?.revision === path.at(-2) && backupAsset?.size === size && backupAsset.type === type ?
+      backup.hashes[index] : null;
+    if (pagesHash) {
+      try { return await readPagesMedia(pagesHash, asset); }
+      catch { /* Continue with validated links from the active cloud publication. */ }
+    }
     const storage = !privateRead && versioned && size <= 4 * 1024 * 1024 ? await cache : null;
     const key = url.origin + url.pathname;
     const hit = await storage?.match(key).catch(() => null);
@@ -159,6 +234,7 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
       }).catch(() => {});
     }
     return typed;
+
   }
 
   function unpack(value) {

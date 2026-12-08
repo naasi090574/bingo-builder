@@ -227,3 +227,17 @@ test('public loading retries once and reports malformed JSON separately', async 
   await assert.rejects(load(), /нечитаемый ответ/);
   assert.equal(calls, 3);
 });
+
+test('Pages fallback starts after a cloud failure and respects an authoritative removal', async () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const context = vm.createContext({
+    URLSearchParams, setTimeout, clearTimeout, location: { pathname: '/index.html', search: '' },
+    backup: { game: 'backup' }, online: { game: 'online' }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'publication-client.js'), 'utf8'), context);
+  assert.equal((await vm.runInContext('selectPublishedSource(Promise.resolve(online), Promise.resolve(backup))', context)).game, 'online');
+  assert.equal((await vm.runInContext('selectPublishedSource(Promise.reject(new Error("network")), Promise.resolve(backup))', context)).game, 'backup');
+  await assert.rejects(vm.runInContext('selectPublishedSource(Promise.reject(Object.assign(new Error("gone"), {status:404})), Promise.resolve(backup))', context), /gone/);
+});
