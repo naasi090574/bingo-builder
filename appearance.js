@@ -33,6 +33,19 @@ const labelStyles = {
 };
 
 const gameLabelKeys = ['title', 'player', 'victory', 'drawTitle', 'text', 'button'];
+const ruleFields = {
+  BoxFill: ['Цвет фона', '#182235'],
+  BoxOpacity: ['Непрозрачность фона', '100', 100, '%'],
+  BoxBorder: ['Цвет рамки', '#34425a'],
+  BoxThickness: ['Толщина рамки', '1', 12],
+  BoxBorderOpacity: ['Непрозрачность рамки', '100', 100, '%'],
+  BoxRadius: ['Скругление углов', '6', 80],
+  BoxArrow: ['Цвет стрелочки', '#f6f8ff'],
+  BoxShadow: ['Цвет тени списка', '#000000'],
+  BoxShadowOpacity: ['Непрозрачность тени списка', '0', 100, '%'],
+  BoxBlur: ['Размытие тени списка', '8', 50],
+  BoxOffset: ['Смещение тени вниз', '3', 32],
+};
 const gameLabelEffects = {
   Spacing: { label: 'Межбуквенный интервал', initial: '0', min: -2, max: 10, step: .5 },
   Weight: { label: 'Начертание', initial: 'auto', choices: { auto: 'По умолчанию', normal: 'Обычное', bold: 'Жирное' } },

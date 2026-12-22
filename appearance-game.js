@@ -142,7 +142,7 @@ function applyArtwork(images, version) {
 const layoutShell = document.querySelector('.shell');
 const layoutControls = Object.entries({
   draw: '#draw', reset: '#reset', sound: '.game-controls .game-sound',
-  label: '.game-rules label', rule: '#victory-rule',
+  label: '.game-rules label', rule: '#rule-control',
 }).map(([key, selector]) => ({ key, node: document.querySelector(selector) }));
 const avatarControls = [1, 2].map(player => {
   const node = document.createElement('img');
@@ -188,6 +188,12 @@ function placeControls() {
     }
     node.style.removeProperty('transform');
     const position = positions[key];
+    if (key === 'rule') {
+      const { width, height } = captionSize(position);
+      const slot = node.parentElement.getBoundingClientRect();
+      node.style.width = Math.min(area.width, slot.width * width) + 'px';
+      node.style.height = Math.min(area.height, Math.max(16, slot.height * height)) + 'px';
+    }
     node.classList.toggle('placed-control', Boolean(position));
     if (position) {
       const rect = node.getBoundingClientRect();
@@ -217,7 +223,7 @@ function selectPreviewElement(key, node, movable = false) {
   } : null;
   document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
   node.classList.add('preview-selected');
-  const hit = captionObjects.get(key)?.handle;
+  const hit = key === 'rule' ? layoutControls.find(control => control.key === key).handle : captionObjects.get(key)?.handle;
   if (hit) hit.classList.add('preview-selected');
   appearanceSource.postMessage({ type: 'bingo:select', key, position, session: editSession,
     caption: window.captionInfo?.(key) }, appearanceOrigin());
@@ -314,8 +320,11 @@ function layoutHandle({ node, key }) {
   const handle = document.createElement('div');
   handle.className = 'layout-handle';
   document.body.append(handle);
-  if (captionInfo(key)?.art || captionInfo(key)?.badge) {
-    for (const corner of ['nw','ne','sw','se']) {
+  if (key === 'rule' || captionInfo(key)?.art || captionInfo(key)?.badge) {
+    if (key === 'rule') handle.classList.add('rule-hit');
+    const grips = ['nw','ne','sw','se'];
+    if (key === 'rule') grips.push('e','s');
+    for (const corner of grips) {
       const grip = document.createElement('span');
       grip.dataset.corner = corner;
       handle.append(grip);
@@ -358,10 +367,10 @@ function layoutHandle({ node, key }) {
       const dx = event.clientX - drag.point.x;
       const dy = event.clientY - drag.point.y;
       const resize = value => Math.max(.1, Math.min(5, value));
-      if (drag.free && captionInfo(key)?.picture) {
+      if (key === 'rule' || (drag.free && captionInfo(key)?.picture)) {
         positions[drag.slot] = { ...positions[drag.slot], free: true,
-          width: resize(drag.width * dx / (-drag.x || 1)),
-          height: resize(drag.height * dy / (-drag.y || 1)) };
+          width: drag.corner === 's' ? drag.width : resize(drag.width * dx / (-drag.x || 1)),
+          height: drag.corner === 'e' ? drag.height : resize(drag.height * dy / (-drag.y || 1)) };
         move(drag.point.x, drag.point.y, drag.scale);
       } else {
         const ratio = -(dx * drag.x + dy * drag.y) / Math.max(1, drag.x ** 2 + drag.y ** 2);

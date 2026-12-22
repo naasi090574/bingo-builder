@@ -124,7 +124,7 @@ positionFields.oninput = event => {
   const next = { ...selectedPosition };
   if (axis) next[axis] = Number(event.target.value) / 100;
   else next.free = !event.target.checked;
-  if (!next.free && (axis === 'width' || axis === 'height' || !axis)) {
+  if (selectedControl !== 'rule' && !next.free && (axis === 'width' || axis === 'height' || !axis)) {
     next.width = next.height = next[axis || 'width'] ?? 1;
   }
   controlLayout = { ...controlLayout };

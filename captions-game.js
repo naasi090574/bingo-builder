@@ -5,6 +5,11 @@
 const captionObjects = new Map();
 document.addEventListener('click', event => {
   if (!document.body.classList.contains('title-shortcut')) return;
+  if (event.target.closest('#rule-label')) {
+    event.preventDefault();
+    appearanceSource.postMessage({ type: 'bingo:edit-caption', key: 'label' }, appearanceOrigin());
+    return;
+  }
   const target = event.target.closest('.field-caption[data-graphic], #game-title, .board-heading h2, .badge, .placeholder');
   if (!target || target.classList.contains('caption-source')) return;
   const player = target.closest('.player-1') ? 1 : 2;
@@ -116,13 +121,13 @@ function nativeCaption(key, node, info) {
     node.dataset.customCaption = 'yes';
   }
   if (key === 'rule') {
-    for (const option of node.options) {
+    for (const option of victoryRule.options) {
       const mode = option.value || (game?.mode ?? settings.victory);
       if (!option.value && ['line','full'].includes(mode)) continue;
-      const current = option.selected && captionPreview?.key === key && captionPreview.variant || mode;
-      const text = data?.['text_' + current] ?? victoryLabels[current];
+      const text = data?.['text_' + mode] ?? victoryLabels[mode];
       if (text !== undefined && option.textContent !== text) option.textContent = text;
     }
+    syncRuleControl(data, captionPreview?.key === key && captionPreview.variant);
   } else {
     const text = captionText(data, info);
     if (node.textContent !== text) node.textContent = text;
@@ -165,7 +170,7 @@ function placeFieldCaptions() {
   if (!area.width || !area.height) return;
   captionCatalog.clear();
   nativeCaption('label', document.querySelector('.game-rules label'), { name: 'Условие победы', text: originalRuleLabel });
-  nativeCaption('rule', victoryRule, { name: 'Список условий победы', variants: victoryLabels, variant: game?.mode ?? settings.victory });
+  nativeCaption('rule', ruleControl, { name: 'Список условий победы', variants: victoryLabels, variant: game?.mode ?? settings.victory });
   if (!customized && !editingLayout) captionCatalog.clear();
   const active = new Set();
   function add(id, source, name, type, options = {}) {

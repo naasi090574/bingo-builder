@@ -552,6 +552,7 @@ function renderVictoryRule(mode) {
   victoryRule.options[0].textContent = custom ? victoryLabels[mode] : '';
   victoryRule.value = custom ? '' : mode;
   victoryRule.title = victoryLabels[mode];
+  syncRuleControl(captionData.rule);
 }
 
 victoryRule.addEventListener('change', () => {

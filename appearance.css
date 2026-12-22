@@ -32,7 +32,80 @@ body[data-background="transparent"] {
   font-size: var(--label-victory-size, .875rem);
   color: var(--label-victory-color, var(--muted));
 }
-.game-rules select { color: var(--label-victory-color, var(--text)); }
+/* Only these two slots participate in header layout. The visible controls
+   can grow, move and open without resizing the board row. */
+.rule-slot, .rule-label-slot { position: relative; flex: none; }
+.rule-slot { width: 336px; height: 30.75px; }
+.rule-label-slot { max-width: 45%; font-weight: var(--label-victory-weight, 500); }
+.rule-label-slot::before { content: 'Условие победы'; white-space: nowrap; visibility: hidden; }
+.game-rules .rule-label-slot label, .game-rules #rule-control {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  max-inline-size: none;
+  max-width: none;
+  width: max-content;
+}
+.game-rules #rule-control {
+  width: 336px;
+  height: 30.75px;
+  color: var(--label-victory-color, var(--text));
+  z-index: 7;
+  text-align: left;
+}
+#rule-button, #rule-options {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  text-align: inherit;
+  border: var(--BoxThickness, 1px) solid color-mix(in srgb, var(--BoxBorder, #34425a) var(--BoxBorderOpacity, 100%), transparent);
+  border-radius: var(--BoxRadius, 6px);
+  background: color-mix(in srgb, var(--BoxFill, var(--panel)) var(--BoxOpacity, 100%), transparent) padding-box;
+  box-shadow: 0 var(--BoxOffset, 3px) var(--BoxBlur, 8px) color-mix(in srgb, var(--BoxShadow, black) var(--BoxShadowOpacity, 0%), transparent);
+}
+#rule-button {
+  height: 100%;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+}
+#rule-button span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#rule-button::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid var(--BoxArrow, currentColor);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#rule-button[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+#rule-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+#rule-options.above { top: auto; bottom: calc(100% + 4px); }
+#rule-options [role="option"] {
+  cursor: pointer;
+  padding: .4em 8px;
+  border-radius: max(0px, var(--BoxRadius, 6px) - 3px);
+  overflow-wrap: anywhere;
+}
+#rule-options [aria-selected="true"] { box-shadow: inset 3px 0 var(--BoxArrow); }
+#rule-options .highlight { background: color-mix(in srgb, currentColor 16%, transparent); }
+.editing-preview #rule-control.preview-selected { outline: none; }
+.editing-preview .rule-hit.preview-selected { z-index: 14; }
+.editing-preview .rule-hit.preview-selected [data-corner="e"] { top: calc(50% - 7px); cursor: ew-resize; }
+.editing-preview .rule-hit.preview-selected [data-corner="s"] { left: calc(50% - 7px); cursor: ns-resize; }
+.art-panel.separate-panel-art .intro:has(#rule-button[aria-expanded="true"]) { z-index: 9; }
 #draw-title {
   font-family: var(--label-drawTitle-font, inherit);
   font-size: var(--label-drawTitle-size, clamp(1rem, 1.6vw, 1.35rem));
@@ -192,7 +265,7 @@ body[data-background="transparent"] {
   font-weight: var(--label-player-weight, 700);
 }
 
-.game-rules label, .game-rules select {
+.game-rules label, #rule-control {
   letter-spacing: var(--fit-spacing, var(--label-victory-spacing, 0));
   -webkit-text-stroke: var(--fit-stroke-width, var(--label-victory-stroke-width, 0)) var(--label-victory-stroke-color, transparent);
   paint-order: stroke fill;

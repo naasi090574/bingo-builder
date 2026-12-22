@@ -3,7 +3,7 @@
 // Preserve room for the boards and the drawn card when several labels are enlarged at once.
 const labelFitTargets = [
   ['#game-title', 0.18], ['.board-heading h2', 0.16], ['.winner-badge, .has-avatar .badge', 0.10],
-  ['.game-rules label', 0.12], ['.game-rules select', 0.09],
+  ['.game-rules label', 0.12],
   ['#draw-title', 0.15], ['#status', 0.23], ['#draw', 0.13], ['#reset', 0.11], ['.placeholder', 0.09],
 ];
 const labelFitLandscape = matchMedia('(min-aspect-ratio: 17/10)');
@@ -26,14 +26,13 @@ function fitGameLabels() {
   if (!labelFitLandscape.matches) return;
 
   for (const { element, limit } of targets) {
-    const select = element instanceof HTMLSelectElement;
-    const singleLine = select || element.matches('.game-rules label, .has-avatar h2, .has-avatar .badge');
-    labelProbe.textContent = select ? element.selectedOptions[0]?.text : element.textContent;
+    const singleLine = element.matches('.game-rules label, .has-avatar h2, .has-avatar .badge');
+    labelProbe.textContent = element.textContent;
     if (!labelProbe.textContent) continue;
     const style = getComputedStyle(element);
     const size = parseFloat(style.fontSize);
     const inset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-    const width = element.clientWidth - inset - (select ? size : 0);
+    const width = element.clientWidth - inset;
     if (!(size > 0 && width > 0)) continue;
     const lineHeight = parseFloat(style.lineHeight) / size || 1.2;
     const spacing = parseFloat(style.letterSpacing) || 0;
@@ -49,7 +48,7 @@ function fitGameLabels() {
       labelProbe.style.letterSpacing = `${spacing * fontSize / size}px`;
       labelProbe.style.lineHeight = String(lineHeight);
       const bounds = labelProbe.getBoundingClientRect();
-      return bounds.height <= height && (!singleLine || bounds.width <= width + (select ? size - fontSize : 0));
+      return bounds.height <= height && (!singleLine || bounds.width <= width);
     };
     if (fits(size)) continue;
     let low = 4;
@@ -89,7 +88,7 @@ function fitDrawPanel() {
   const gutter = 4;
   const minX = leftBoard ? leftBoard.getBoundingClientRect().right + gutter : gutter;
   const maxX = rightBoard ? rightBoard.getBoundingClientRect().left - gutter : innerWidth - gutter;
-  const selectBottom = document.querySelector('#victory-rule').getBoundingClientRect().bottom;
+  const selectBottom = document.querySelector('.rule-slot').getBoundingClientRect().bottom;
   const minY = Math.min(0, selectBottom + 4 - bounds.top);
   const controlsSpace = centerBounds.bottom - bounds.bottom;
   const screenBottom = document.documentElement.clientHeight - 2 - controlsSpace;
@@ -107,7 +106,7 @@ function fitDrawPanel() {
 function fitBoardAvatars() {
   const slots = [...document.querySelectorAll('.board-avatar-slot')];
   if (!slots.length) return;
-  const obstacles = [...document.querySelectorAll('#game-title[aria-hidden="false"], .game-rules label, #victory-rule, .draw-center')]
+  const obstacles = [...document.querySelectorAll('#game-title[aria-hidden="false"], .rule-label-slot, .rule-slot, .draw-center')]
     .map(element => element.getBoundingClientRect());
   const staggered = Math.abs(
     (document.querySelector('.player-1')?.offsetTop ?? 0) -

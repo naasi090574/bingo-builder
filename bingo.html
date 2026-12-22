@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бинго — редактор игры</title>
   <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="editor.css?v=caption-png">
+  <link rel="stylesheet" href="editor.css?v=rule-menu">
   <link rel="stylesheet" href="cards-editor.css">
   <link rel="stylesheet" href="tasks-editor.css">
   <link rel="stylesheet" href="tokens.css">
@@ -18,7 +18,7 @@
   <script defer src="tasks.js"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
-  <script defer src="appearance.js?v=caption-png"></script>
+  <script defer src="appearance.js?v=rule-menu"></script>
   <script defer src="project-validation.js"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
@@ -26,9 +26,9 @@
   <script defer src="publication-owner.js"></script>
   <script defer src="game-stage.js"></script>
   <script defer src="editor.js"></script>
-  <script defer src="appearance-editor.js?v=caption-png"></script>
-  <script defer src="appearance-inspector.js?v=caption-png"></script>
-  <script defer src="captions-editor.js?v=caption-png"></script>
+  <script defer src="appearance-editor.js?v=rule-menu"></script>
+  <script defer src="appearance-inspector.js?v=rule-menu"></script>
+  <script defer src="captions-editor.js?v=rule-menu"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
   <script defer src="tasks-editor.js"></script>
@@ -199,6 +199,7 @@
           <div id="caption-formats"></div>
           <button type="button" class="secondary" id="caption-switch" hidden></button>
           <div class="appearance-fields" id="caption-fields" hidden>
+            <div class="appearance-fields" id="rule-fields" hidden></div>
             <label>Текст надписи<textarea rows="2" data-field="text" maxlength="500"></textarea></label>
             <small id="caption-hint" hidden>Вместо {игрок} игра подставит имя игрока.</small>
             <label class="choice-checkbox"><input type="checkbox" data-field="hidden">Скрыть надпись</label>
@@ -684,7 +685,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html?v=caption-png#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=rule-menu#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>

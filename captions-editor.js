@@ -1,6 +1,15 @@
 'use strict';
 
 const captionFields = document.querySelector('#caption-fields');
+const rulePanel = document.querySelector('#rule-fields');
+for (const [field, [label, initial, max, unit]] of Object.entries(ruleFields)) {
+  const id = 'rule-' + field;
+  const control = max
+    ? `<output for="${id}"></output><input type="range" min="0" max="${max}" data-unit="${unit || ' пкс'}"`
+    : '<input type="color"';
+  const kind = max ? 'range-setting' : 'color-setting';
+  rulePanel.insertAdjacentHTML('beforeend', `<label class="${kind}"><span>${label}</span> ${control} id="${id}" data-field="${field}" value="${initial}"></label>`);
+}
 const formats = document.querySelector('#caption-formats');
 const dimensions = document.querySelector('#image-dimensions');
 const badgeScope = document.querySelector('#badge-scope');
@@ -92,6 +101,17 @@ function openCaptionFields(key, info) {
   }
   selectedCaption = info;
   captionList.value = key;
+  const rule = key === 'rule';
+  rulePanel.hidden = !rule;
+  document.querySelector('#keep-ratio').parentElement.hidden = rule;
+  if (rule) {
+    dimensions.hidden = false;
+    for (const [field, [, fallback]] of Object.entries(ruleFields)) {
+      const input = captionInput(field);
+      input.value = fieldCaptions.rule?.[field] ?? fallback;
+      if (input.type === 'range') input.previousElementSibling.value = input.value + input.dataset.unit;
+    }
+  }
   badgeScope.hidden = !info.badge;
   if (info.art) {
     const group = formats.querySelector('[data-graphic="' + info.art + '"]');

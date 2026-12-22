@@ -7,7 +7,7 @@
   <!-- The editor and game.html both render this document in the same 1280 × 720 viewport. -->
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="appearance.css?v=caption-png">
+  <link rel="stylesheet" href="appearance.css?v=rule-menu">
   <link rel="stylesheet" href="preview.css">
   <link data-task-component="typography" rel="stylesheet" href="task-typography.css">
   <link id="component-styles" rel="stylesheet" href="tokens.css">
@@ -23,13 +23,14 @@
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js"></script>
-  <script defer src="appearance.js?v=caption-png"></script>
+  <script defer src="appearance.js?v=rule-menu"></script>
   <script defer src="project-validation.js"></script>
-  <script defer src="label-fit.js"></script>
-  <script defer src="appearance-game.js?v=caption-png"></script>
-  <script defer src="captions-game.js?v=caption-png"></script>
+  <script defer src="label-fit.js?v=rule-menu"></script>
+  <script defer src="appearance-game.js?v=rule-menu"></script>
+  <script defer src="captions-game.js?v=rule-menu"></script>
+  <script defer src="rule-game.js"></script>
   <script defer src="game-components.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=rule-menu"></script>
 </head>
 <body id="preview">
   <div class="shell">
@@ -37,8 +38,18 @@
       <div class="intro">
         <h1 id="game-title">Бинго</h1>
         <div class="game-rules">
-          <label for="victory-rule">Условие победы</label>
-          <select id="victory-rule" disabled>
+          <div class="rule-label-slot"><label for="rule-button" id="rule-label">Условие победы</label></div>
+          <div class="rule-slot">
+            <div id="rule-control">
+              <button type="button" id="rule-button" role="combobox" aria-labelledby="rule-label"
+                aria-controls="rule-options" aria-expanded="false" disabled><span></span></button>
+              <div id="rule-options" role="listbox" aria-labelledby="rule-label" hidden>
+                <div role="option" id="rule-line" data-mode="line"></div>
+                <div role="option" id="rule-full" data-mode="full"></div>
+              </div>
+            </div>
+          </div>
+          <select id="victory-rule" disabled hidden>
             <option value="" disabled hidden></option>
             <option value="line">Линия в любом направлении</option>
             <option value="full">Всё поле</option>
