@@ -18,7 +18,7 @@
   <script defer src="tasks.js?v=precision"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
-  <script defer src="appearance.js?v=corner2"></script>
+  <script defer src="appearance.js?v=radio1"></script>
   <script defer src="project-validation.js?v=precision"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
@@ -26,12 +26,12 @@
   <script defer src="publication-owner.js"></script>
   <script defer src="game-stage.js"></script>
   <script defer src="editor.js"></script>
-  <script defer src="appearance-editor.js?v=corner2"></script>
-  <script defer src="appearance-inspector.js?v=corner2"></script>
-  <script defer src="captions-editor.js?v=corner2"></script>
+  <script defer src="appearance-editor.js?v=radio1"></script>
+  <script defer src="appearance-inspector.js?v=radio1"></script>
+  <script defer src="captions-editor.js?v=radio1"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
-  <script defer src="tasks-editor.js?v=corner2"></script>
+  <script defer src="tasks-editor.js?v=radio1"></script>
   <script defer src="choice-editor.js"></script>
   <script defer src="sorting-editor.js"></script>
   <script defer src="pairs-editor.js"></script>
@@ -40,10 +40,10 @@
   <script defer src="magic-editor.js?v=precision"></script>
   <script defer src="reveal-editor.js"></script>
   <script defer src="count-editor.js?v=precision"></script>
-  <script defer src="double-editor.js?v=corner2"></script>
+  <script defer src="double-editor.js?v=radio1"></script>
   <script defer src="tokens-editor.js"></script>
   <script defer src="sounds-editor.js"></script>
-  <script defer src="precision-editor.js?v=corner2"></script>
+  <script defer src="precision-editor.js?v=radio1"></script>
   <script defer src="projects-editor.js"></script>
   <script defer src="publication-editor.js"></script>
 </head>
@@ -201,25 +201,7 @@
           <button type="button" class="secondary" id="caption-switch" hidden></button>
           <div class="appearance-fields" id="caption-fields" hidden>
             <div class="appearance-fields" id="rule-fields" hidden>
-              <strong>Закрытая плашка</strong>
-              <label>Выравнивание текста
-                <select data-field="BoxAlign">
-                  <option value="left">Слева</option>
-                  <option value="center" selected>По центру</option>
-                  <option value="right">Справа</option>
-                </select>
-              </label>
-              <label>Рамка плашки
-                <select data-field="BoxFrame">
-                  <option value="on">Включена</option>
-                  <option value="off">Без рамки</option>
-                </select>
-              </label>
-            </div>
-            <div class="appearance-fields" id="menu-fields" hidden>
-              <strong>Раскрытый список</strong>
-              <button type="button" class="secondary" id="preview-menu">Показать список</button>
-              <button type="button" class="secondary" id="ginger-menu">Пряничная палитра</button>
+              <strong>Переключатели условий победы</strong>
             </div>
             <label>Текст надписи<textarea rows="2" data-field="text" maxlength="500"></textarea></label>
             <small id="caption-hint" hidden>Вместо {игрок} игра подставит имя игрока.</small>
@@ -706,7 +688,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html?v=corner2#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=radio1#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>

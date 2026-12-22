@@ -23,7 +23,7 @@ let captionTheme = {};
 let lastCaptionMenu = '';
 let captionSession;
 let captionPreview;
-const originalRuleLabel = document.querySelector('.game-rules label').textContent;
+const originalRuleLabel = document.querySelector('#rule-label').textContent;
 const messageTexts = {
   draw: '{игрок}, достань карточку.', clearDraw: 'Достань карточку.',
   miss: 'Совпадения нет. Ход переходит игроку «{игрок}».',
@@ -117,17 +117,11 @@ function nativeCaption(key, node, info) {
   if (data) {
     style.setProperty('--caption-original-weight', getComputedStyle(node).fontWeight);
     applyCaptionStyle(node, data, info.defaults);
-    if (data.hidden) style.visibility = 'hidden';
+    if (data.hidden && key !== 'rule') style.visibility = 'hidden';
     node.dataset.customCaption = 'yes';
   }
   if (key === 'rule') {
-    for (const option of victoryRule.options) {
-      const mode = option.value || (game?.mode ?? settings.victory);
-      if (!option.value && ['line','full'].includes(mode)) continue;
-      const text = data?.['text_' + mode] ?? victoryLabels[mode];
-      if (text !== undefined && option.textContent !== text) option.textContent = text;
-    }
-    syncRuleControl(data, captionPreview?.key === key && captionPreview.variant);
+    syncRuleControl(data);
   } else {
     const text = captionText(data, info);
     if (node.textContent !== text) node.textContent = text;
@@ -169,8 +163,8 @@ function placeFieldCaptions() {
   const area = layoutShell.getBoundingClientRect();
   if (!area.width || !area.height) return;
   captionCatalog.clear();
-  nativeCaption('label', document.querySelector('.game-rules label'), { name: 'Условие победы', text: originalRuleLabel });
-  nativeCaption('rule', ruleControl, { name: 'Список условий победы', variants: victoryLabels, variant: game?.mode ?? settings.victory });
+  nativeCaption('label', document.querySelector('#rule-label'), { name: 'Условие победы', text: originalRuleLabel });
+  nativeCaption('rule', ruleChoices, { name: 'Варианты условия победы', hidden:false, variants: {full:victoryLabels.full, line:victoryLabels.line}, variant: game?.mode === 'full' ? 'full' : 'line' });
   if (!customized && !editingLayout) captionCatalog.clear();
   const active = new Set();
   function add(id, source, name, type, options = {}) {

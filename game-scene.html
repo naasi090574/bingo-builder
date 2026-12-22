@@ -7,7 +7,7 @@
   <!-- The editor and game.html both render this document in the same 1280 × 720 viewport. -->
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="appearance.css?v=corner2">
+  <link rel="stylesheet" href="appearance.css?v=radio1">
   <link rel="stylesheet" href="preview.css">
   <link data-task-component="typography" rel="stylesheet" href="task-typography.css">
   <link id="component-styles" rel="stylesheet" href="tokens.css">
@@ -23,14 +23,14 @@
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js"></script>
-  <script defer src="appearance.js?v=corner2"></script>
+  <script defer src="appearance.js?v=radio1"></script>
   <script defer src="project-validation.js?v=precision"></script>
-  <script defer src="label-fit.js?v=corner2"></script>
-  <script defer src="appearance-game.js?v=corner2"></script>
-  <script defer src="captions-game.js?v=precision"></script>
-  <script defer src="rule-game.js?v=corner2"></script>
+  <script defer src="label-fit.js?v=radio1"></script>
+  <script defer src="appearance-game.js?v=radio1"></script>
+  <script defer src="captions-game.js?v=radio1"></script>
+  <script defer src="rule-game.js?v=radio1"></script>
   <script defer src="game-components.js"></script>
-  <script defer src="app.js?v=precision"></script>
+  <script defer src="app.js?v=radio1"></script>
 </head>
 <body id="preview">
   <div class="scene-art" aria-hidden="true"></div>
@@ -39,22 +39,16 @@
       <div class="intro">
         <h1 id="game-title">Бинго</h1>
         <div class="game-rules">
-          <div class="rule-label-slot"><label for="rule-button" id="rule-label">Условие победы</label></div>
           <div class="rule-slot">
-            <div id="rule-control">
-              <button type="button" id="rule-button" role="combobox" aria-labelledby="rule-label"
-                aria-controls="rule-options" aria-expanded="false" disabled><span></span></button>
-              <div id="rule-options" popover="manual" role="listbox" aria-labelledby="rule-label" hidden>
-                <div role="option" id="rule-line" data-mode="line"></div>
-                <div role="option" id="rule-full" data-mode="full"></div>
+            <div id="rule-control" role="radiogroup" aria-labelledby="rule-label">
+              <div class="rule-label-slot"><label id="rule-label">Условие победы</label></div>
+              <div id="rule-choices">
+                <label class="rule-row"><input type="radio" name="win-mode" id="rule-full" value="full"><span>Всё поле</span></label>
+                <label class="rule-row"><input type="radio" name="win-mode" id="rule-line" value="line"><span>Линия в любом направлении</span></label>
               </div>
             </div>
           </div>
-          <select id="victory-rule" disabled hidden>
-            <option value="" disabled hidden></option>
-            <option value="line">Линия в любом направлении</option>
-            <option value="full">Всё поле</option>
-          </select>
+          <input type="hidden" id="victory-rule" disabled>
         </div>
       </div>
       <div class="table">

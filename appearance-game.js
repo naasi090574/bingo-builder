@@ -142,7 +142,7 @@ function applyArtwork(images, version) {
 const layoutShell = document.querySelector('.shell');
 const layoutControls = Object.entries({
   draw: '#draw', reset: '#reset', sound: '.game-controls .game-sound',
-  label: '.game-rules label', rule: '#rule-control',
+  rule: '#rule-control',
 }).map(([key, selector]) => ({ key, node: document.querySelector(selector) }));
 const avatarControls = [1, 2].map(player => {
   const node = document.createElement('img');
@@ -254,12 +254,6 @@ function placeControls() {
     }
     node.style.removeProperty('transform');
     const position = positions[layoutKey(key)];
-    if (key === 'rule') {
-      const { width, height } = captionSize(position);
-      const slot = node.parentElement.getBoundingClientRect();
-      node.style.width = Math.min(area.width, slot.width * width) + 'px';
-      node.style.height = Math.min(area.height, Math.max(16, slot.height * height)) + 'px';
-    }
     node.classList.toggle('placed-control', Boolean(position));
     if (position) {
       const rect = node.getBoundingClientRect();
@@ -382,8 +376,6 @@ panelTools.addEventListener('lostpointercapture', event => {
 });
 
 function interceptPreview(event) {
-  if (event.target.closest('#rule-options')) return;
-  if (editingLayout && event.type === 'pointerdown') closeRules();
   if (!editingLayout || event.target.closest('.layout-handle, [data-art-drag]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -418,7 +410,6 @@ function layoutHandle({ node, key }) {
   {
     if (key === 'rule') handle.classList.add('rule-hit');
     const grips = ['nw','ne','sw','se'];
-    if (key === 'rule') grips.push('e','s');
     for (const corner of grips) {
       const grip = document.createElement('span');
       grip.dataset.corner = corner;
@@ -468,7 +459,7 @@ function layoutHandle({ node, key }) {
       const dx = deltaX - drag.x;
       const dy = deltaY - drag.y;
       const resize = value => Math.max(.1, Math.min(5, value));
-      if (key === 'rule' || (drag.free && captionInfo(key)?.picture)) {
+      if (drag.free && captionInfo(key)?.picture) {
         positions[drag.slot] = { ...positions[drag.slot], free: true,
           width: drag.corner === 's' ? drag.width : resize(drag.width * dx / (-drag.x || 1)),
           height: drag.corner === 'e' ? drag.height : resize(drag.height * dy / (-drag.y || 1)) };
@@ -499,7 +490,7 @@ function applyLayout(layout, editing, session) {
   }
   positions = {};
   for (const [key, p] of Object.entries(layout ?? {})) {
-    if ((key.startsWith('caption:') || key.startsWith('part:') || /^avatar[12]Round$/.test(key)) && p && [p.x, p.y, p.scale].every(Number.isFinite)
+    if ((key === 'label' || key.startsWith('caption:') || key.startsWith('part:') || /^avatar[12]Round$/.test(key)) && p && [p.x, p.y, p.scale].every(Number.isFinite)
         && p.scale >= .3 && p.scale <= 5) positions[key] = { ...p };
   }
   editingLayout = Boolean(editing && appearanceSource);
@@ -508,7 +499,8 @@ function applyLayout(layout, editing, session) {
   editSession = session;
   layoutObserver.disconnect();
   for (const control of layoutControls) {
-    const p = layout?.[control.key];
+    // Older projects could position just the heading. Use that anchor when no list was placed.
+    const p = layout?.[control.key] ?? (control.key === 'rule' ? positions.label : undefined);
     if (p && [p.x, p.y, p.scale].every(Number.isFinite) && p.scale >= .3 && p.scale <= 5) {
       positions[control.key] = { ...p };
     }
@@ -629,6 +621,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const node = document.querySelectorAll(partSelectors.get(type))[index];
         clearPart();
         if (node) selectPart(type,node);
+        return;
+      }
+      if (event.data.key === 'label') {
+        selectPreviewElement('label',document.querySelector('#rule-label'));
         return;
       }
       const control = [...boardPortraits,...layoutControls].find(item => item.key === event.data.key);

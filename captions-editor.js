@@ -2,39 +2,13 @@
 
 const captionFields = document.querySelector('#caption-fields');
 const rulePanel = document.querySelector('#rule-fields');
-const menuPanel = document.querySelector('#menu-fields');
-const menuPreview = document.querySelector('#preview-menu');
-menuPreview.onclick = () => sendCaptionAction('toggle-menu', 'rule');
-window.addEventListener('message', ({source,origin,data}) => {
-  if (source !== frame.contentWindow || origin !== window.origin || data?.type !== 'bingo:menu-state') return;
-  menuPreview.textContent = data.open ? 'Скрыть список' : 'Показать список';
-});
-document.querySelector('#ginger-menu').onclick = () => {
-  const palette = { MenuFill: '#fffaf1', MenuOpacity: '100', MenuBorder: '#c38b50',
-    MenuThickness: '1', MenuText: '#78451f', MenuArrow: '#78451f', MenuSelected: '#f2dcbd', MenuRadius: '12' };
-  for (const [field, value] of Object.entries(palette)) {
-    const input = captionInput(field);
-    input.value = value;
-    if (input.type === 'range') input.previousElementSibling.value = value + input.dataset.unit;
-  }
-  fieldCaptions = { ...fieldCaptions, rule: { ...fieldCaptions.rule, ...palette } };
-  updateAppearance();
-  sendCaptionAction('show-menu', 'rule');
-};
-function syncRuleBorder() {
-  const off = captionInput('BoxFrame').value === 'off';
-  for (const field of ['BoxBorder', 'BoxThickness', 'BoxBorderOpacity']) {
-    captionInput(field).closest('label').hidden = off;
-  }
-}
-for (const [field, [label, initial, max, unit]] of Object.entries(ruleFields)) {
+for (const [field, [label, initial, max, unit, min = 0]] of Object.entries(ruleFields)) {
   const id = 'rule-' + field;
   const control = max
-    ? `<output for="${id}"></output><input type="range" min="0" max="${max}" data-unit="${unit || ' пкс'}"`
+    ? `<output for="${id}"></output><input type="range" min="${min}" max="${max}" data-unit="${unit || ' пкс'}"`
     : '<input type="color"';
   const kind = max ? 'range-setting' : 'color-setting';
-  const panel = field.startsWith('Menu') ? menuPanel : rulePanel;
-  panel.insertAdjacentHTML('beforeend', `<label class="${kind}"><span>${label}</span> ${control} id="${id}" data-field="${field}" value="${initial}"></label>`);
+  rulePanel.insertAdjacentHTML('beforeend', `<label class="${kind}"><span>${label}</span> ${control} id="${id}" data-field="${field}" value="${initial}"></label>`);
 }
 const formats = document.querySelector('#caption-formats');
 const dimensions = document.querySelector('#image-dimensions');
@@ -128,15 +102,16 @@ function openCaptionFields(key, info) {
   selectedCaption = info;
   captionList.value = key;
   const rule = key === 'rule';
-  rulePanel.hidden = menuPanel.hidden = !rule;
+  rulePanel.hidden = !rule;
+  if (rule || key === 'label') {
+    captionSwitch.hidden = false;
+    captionSwitch.textContent = rule ? 'Оформление заголовка' : 'Переключатели и положение блока';
+    captionSwitch.onclick = () => sendCaptionAction('reselect', rule ? 'label' : 'rule');
+  }
   if (rule) captionFields.before(positionFields);
   else if (positionFields.nextElementSibling === captionFields) captionFields.after(positionFields);
   document.querySelector('#keep-ratio').parentElement.hidden = rule;
   if (rule) {
-    dimensions.hidden = false;
-    captionInput('BoxAlign').value = fieldCaptions.rule?.BoxAlign ?? 'center';
-    captionInput('BoxFrame').value = fieldCaptions.rule?.BoxFrame ?? 'on';
-    syncRuleBorder();
     for (const [field, [, fallback]] of Object.entries(ruleFields)) {
       const input = captionInput(field);
       input.value = fieldCaptions.rule?.[field] ?? fallback;
@@ -169,6 +144,7 @@ function openCaptionFields(key, info) {
     const field = input.dataset.field;
     input.value = data[field] ?? info.defaults[field];
   }
+  captionInput('hidden').parentElement.hidden = rule;
   captionInput('hidden').checked = data.hidden ?? !!info.imageOnly;
   syncCaptionText();
   updateCaptionEffects();
@@ -186,7 +162,6 @@ captionFields.oninput = event => {
   const input = event.target;
   const field = input.dataset.field;
   if (!field || !selectedCaption) return;
-  if (field === 'BoxFrame') syncRuleBorder();
   const name = field === 'text' ? captionTextKey() : field;
   const next = { ...fieldCaptions[selectedControl], [name]: input.type === 'checkbox' ? input.checked : input.value };
   if (field === 'text' && input.value) captionInput('hidden').checked = false;

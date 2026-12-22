@@ -548,9 +548,7 @@ document.querySelector('#reset').addEventListener('click', () => {
 });
 initGameSounds();
 function renderVictoryRule(mode) {
-  const custom = mode !== 'line' && mode !== 'full';
-  victoryRule.options[0].textContent = custom ? victoryLabels[mode] : '';
-  victoryRule.value = custom ? '' : mode;
+  victoryRule.value = mode;
   victoryRule.title = victoryLabels[mode];
   syncRuleControl(captionData.rule);
 }

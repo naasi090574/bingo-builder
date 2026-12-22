@@ -34,25 +34,11 @@ const labelStyles = {
 
 const gameLabelKeys = ['title', 'player', 'victory', 'drawTitle', 'text', 'button'];
 const ruleFields = {
-  BoxFill: ['Цвет подложки', '#182235'],
-  BoxOpacity: ['Непрозрачность подложки', '100', 100, '%'],
-  BoxBorder: ['Цвет рамки', '#34425a'],
-  BoxThickness: ['Толщина рамки', '1', 12],
-  BoxBorderOpacity: ['Непрозрачность рамки', '100', 100, '%'],
-  BoxRadius: ['Скругление углов', '6', 80],
-  BoxArrow: ['Цвет стрелочки', '#f6f8ff'],
-  BoxShadow: ['Цвет тени списка', '#000000'],
-  BoxShadowOpacity: ['Непрозрачность тени списка', '0', 100, '%'],
-  BoxBlur: ['Размытие тени списка', '8', 50],
-  BoxOffset: ['Смещение тени вниз', '3', 32],
-  MenuFill: ['Фон списка', '#182235'],
-  MenuOpacity: ['Непрозрачность фона', '100', 100, '%'],
-  MenuBorder: ['Цвет рамки', '#34425a'],
-  MenuThickness: ['Толщина рамки', '1', 12],
-  MenuRadius: ['Скругление углов', '6', 80],
-  MenuText: ['Цвет текста', '#f6f8ff'],
-  MenuArrow: ['Стрелочка при раскрытии', '#f6f8ff'],
-  MenuSelected: ['Выбранный пункт', '#354b69'],
+  RadioSize: ['Размер переключателей', '14', 80, ' пкс', 6],
+  RadioBorder: ['Цвет рамки переключателей', '#adb9ce'],
+  RadioActive: ['Цвет активного переключателя', '#6bf4c1'],
+  RadioGap: ['От переключателя до текста', '7', 80],
+  RowGap: ['Расстояние между строками', '2', 80],
 };
 const gameLabelEffects = {
   Spacing: { label: 'Межбуквенный интервал', initial: '0', min: -2, max: 10, step: .5 },

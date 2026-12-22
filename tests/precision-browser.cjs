@@ -57,7 +57,7 @@ require('node:test')('Exact values across Bingo editor panels, modal tasks and s
     await exact('[data-coordinate=x]','53,8');
     await exact('[data-coordinate=scale]','106,1');
     await page.locator('#caption-list').selectOption('rule');
-    await exact('#rule-BoxThickness','2,4');
+    await exact('#rule-RowGap','2,4');
     await exact('#caption-textSize','17,3');
     await open('tokens');
     await exact('#token-size-0','69,3');
@@ -107,7 +107,7 @@ require('node:test')('Exact values across Bingo editor panels, modal tasks and s
       const {values,layout,captions}=data.appearance;
       const title=layout['caption:titleImage'];
       return [values.avatarSize,values.boardDim,values.titleSpacing,values.titleSize,values.drawPanelOffsetX,values.cellRadius,
-        captions.rule.BoxThickness,captions.rule.Size,data.tokens.players[0].size,data.sounds.master,data.sounds.events.draw.volume,
+        captions.rule.RowGap,captions.rule.Size,data.tokens.players[0].size,data.sounds.master,data.sounds.events.draw.volume,
         ...[title.width,title.height,title.scale,title.x].map(v=>Math.round(v*1000)/10)];
     });
     assert.deepEqual(saved,['61.7','41.3','-0.7','35.6','-3.4','7.3','2.4','17.3',69.3,44.3,41.6,121.4,83.6,106.1,53.8]);

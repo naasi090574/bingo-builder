@@ -11,7 +11,7 @@ let savedGroups;
 
 const selectionNames = {
   draw: 'Кнопка «Открыть»', reset: 'Кнопка «Начать заново»', sound: 'Кнопка звука',
-  label: 'Надпись «Условие победы»', rule: 'Список условий победы',
+  label: 'Надпись «Условие победы»', rule: 'Варианты условия победы',
   avatar1: 'Аватарка первого игрока', avatar2: 'Аватарка второго игрока',
   background: 'Фон игры', panel: 'Центральный блок', slot: 'Область карточки',
   board: 'Игровое поле', cell: 'Игровая ячейка', taskWindow: 'Окно задания',
@@ -140,6 +140,7 @@ positionFields.oninput = event => {
 document.querySelector('#reset-position').onclick = () => {
   controlLayout = { ...controlLayout };
   delete controlLayout[selectedPlacement()];
+  if (selectedControl === 'rule') delete controlLayout.label;
   if (selectedCaption?.badge) delete controlLayout[selectedControl + 'Anchor'];
   updateAppearance();
   refreshGraphicSelection();

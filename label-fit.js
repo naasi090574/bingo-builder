@@ -3,7 +3,7 @@
 // Preserve room for the boards and the drawn card when several labels are enlarged at once.
 const labelFitTargets = [
   ['#game-title', 0.18], ['.board-heading h2', 0.16], ['.winner-badge, .has-avatar .badge', 0.10],
-  ['.game-rules label', 0.12],
+  ['#rule-label', 0.12],
   ['#draw-title', 0.15], ['#status', 0.23], ['#draw', 0.13], ['#reset', 0.11], ['.placeholder', 0.09],
 ];
 const labelFitLandscape = matchMedia('(min-aspect-ratio: 17/10)');
@@ -26,7 +26,7 @@ function fitGameLabels() {
   if (!labelFitLandscape.matches) return;
 
   for (const { element, limit } of targets) {
-    const singleLine = element.matches('.game-rules label, .has-avatar h2, .has-avatar .badge');
+    const singleLine = element.matches('#rule-label, .has-avatar h2, .has-avatar .badge');
     labelProbe.textContent = element.textContent;
     if (!labelProbe.textContent) continue;
     const style = getComputedStyle(element);
@@ -106,7 +106,7 @@ function fitDrawPanel() {
 function fitBoardAvatars() {
   const slots = [...document.querySelectorAll('.board-avatar-slot')];
   if (!slots.length) return;
-  const obstacles = [...document.querySelectorAll('#game-title[aria-hidden="false"], .rule-label-slot, .rule-slot, .draw-center')]
+  const obstacles = [...document.querySelectorAll('#game-title[aria-hidden="false"], .rule-slot, .draw-center')]
     .map(element => element.getBoundingClientRect());
   const staggered = Math.abs(
     (document.querySelector('.player-1')?.offsetTop ?? 0) -

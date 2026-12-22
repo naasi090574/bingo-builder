@@ -5,7 +5,7 @@ const { resolve, sep } = require('node:path');
 const root = resolve(__dirname, '..');
 const id = '12345678-1234-1234-1234-123456789abc';
 const base = process.env.BINGO_SITE || 'https://bingo.test/';
-require('node:test')('Victory menu, all board sizes, custom font, placement and embedded publication', async () => {
+require('node:test')('Victory radios, all board sizes, custom font, placement and embedded publication', async () => {
   const browser = await chromium.launch({ channel:'msedge' });
   try {
     const context = await browser.newContext({viewport:{width:1600,height:960}});
@@ -36,60 +36,46 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
     const geometry = frame => frame.evaluate(async ()=>{
       await document.fonts.ready;
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-      return [...document.querySelectorAll('.board,.cell,.board-avatar,.board-heading h2,.badge,.draw-panel,.draw-slot,#game-title,#rule-label')]
+      return [...document.querySelectorAll('.board,.cell,.board-avatar,.board-heading h2,.badge,.draw-panel,.draw-slot,#game-title')]
         .map(n=>{const {x,y,width,height}=n.getBoundingClientRect();return [x,y,width,height]});
     });
-    const button = frame => frame.locator('#rule-button');
-    const box = frame => button(frame).evaluate(n=>{
+    const box=frame=>frame.locator('#rule-control').evaluate(n=>{
       const {x,y,width,height}=n.getBoundingClientRect();
       return [x,y,width,height].map(v=>Math.round(v*1000)/1000);
     });
-    const style = frame => button(frame).evaluate(n=>{
-      const css=getComputedStyle(n);
-      return [css.fontFamily,css.fontSize,css.color,css.fontWeight,css.letterSpacing,css.backgroundColor,
-        css.borderColor,css.borderWidth,css.borderRadius,css.boxShadow,getComputedStyle(n,'::after').borderRightColor,css.textAlign];
+    const style=frame=>frame.evaluate(()=>{
+      const a=getComputedStyle(ruleChoices),b=getComputedStyle(ruleRadios[0]);
+      return [a.fontFamily,a.fontSize,a.letterSpacing,a.color,a.rowGap,b.width,b.borderColor,
+        getComputedStyle(ruleRadios[0].parentNode).columnGap,a.getPropertyValue('--RadioActive')];
     });
-    async function checkCenter(frame) {
-      const centered=await button(frame).evaluate(n=>{
-        const rect=n.getBoundingClientRect(), span=n.firstElementChild;
-        const line=span.getBoundingClientRect();
-        const range=document.createRange();
-        range.selectNodeContents(span);
-        const text=range.getBoundingClientRect();
-        const arrow=getComputedStyle(n,'::after');
-        return getComputedStyle(span).textAlign==='center' &&
-          Math.abs(line.top+line.bottom-rect.top-rect.bottom)<.1 &&
-          Math.abs(text.left+text.right-rect.left-rect.right)<1 &&
-          arrow.position==='absolute' && parseFloat(arrow.right)<=10;
-      });
-      assert.equal(centered,true);
-    }
     async function switchModes(frame) {
-      const initial=await geometry(frame), rect=await box(frame);
+      const group=()=>frame.locator('#rule-label,.rule-row,.rule-row input').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+      const initial=await geometry(frame), rect=await box(frame), parts=await group();
       for(const mode of ['full','line']){
-        await button(frame).click();
-        await frame.locator('#rule-options').waitFor();
-        assert.deepEqual(await geometry(frame),initial);
-        assert.equal(await frame.evaluate(()=>{
-          const a=getComputedStyle(ruleButton),b=getComputedStyle(ruleOptions);
-          return b.textAlign==='center' && b.borderColor==='rgb(195, 139, 80)' && b.borderRadius==='12px' &&
-            getComputedStyle(ruleItems.find(n=>n.getAttribute('aria-selected')==='true')).backgroundColor==='rgb(242, 220, 189)' &&
-            ['fontFamily','fontSize','fontWeight','letterSpacing'].every(k=>a[k]===b[k]);
-        }),true);
-        await frame.locator('#rule-'+mode).click();
+        const radio=frame.locator('#rule-'+mode);
+        await (mode==='full'?frame.locator('#rule-full + span'):radio).click();
         await frame.waitForFunction(m=>game.mode===m,mode);
+        assert.equal(await radio.isChecked(),true);
+        assert.equal(await frame.locator('.rule-row input:checked').count(),1);
         assert.deepEqual(await geometry(frame),initial);
         assert.deepEqual(await box(frame),rect);
+        assert.deepEqual(await group(),parts);
       }
     }
     for (const n of [0,1]) await loc('[data-player-avatar="'+n+'"] input').setInputFiles(resolve(root,'assets/apple.png'));
     await game().waitForFunction(()=>document.querySelectorAll('.board-avatar').length===2);
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    await page.evaluate(()=>{form.elements.victory.value='vertical';applySettings();});
+    await game().waitForFunction(()=>game.mode==='vertical' && ruleRadios.every(n=>!n.checked));
+    await game().locator('#rule-full + span').click();
+    await game().waitForFunction(()=>game.mode==='full' && ruleRadios[0].checked);
+    await page.evaluate(()=>{form.elements.victory.value='line';applySettings();});
+    await game().waitForFunction(()=>game.mode==='line' && ruleRadios[1].checked);
     await game().locator('#rule-label').click();
     await page.waitForFunction(()=>selectedControl==='label');
     assert.equal(await loc('#rule-fields').isVisible(),false);
     const untouched=await geometry(game());
-    for(const key of ['label','avatar1','avatar2','reset','sound','draw']){
+    for(const key of ['avatar1','avatar2','reset','sound','draw']){
       const handle=scene.locator('.layout-handle[data-control="'+key+'"]');
       await handle.click({position:{x:4,y:4}});
       await page.waitForFunction(k=>selectedControl===k,key);
@@ -118,48 +104,28 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
     assert.deepEqual(await geometry(game()),untouched);
     await scene.locator('.rule-hit').click();
     await loc('#rule-fields').waitFor();
+    await loc('#caption-switch').click();
+    await page.waitForFunction(()=>selectedControl==='label');
+    await loc('#caption-switch').click();
+    await page.waitForFunction(()=>selectedControl==='rule');
     const before=await geometry(game());
     const field = name=>loc('#caption-fields [data-field="'+name+'"]');
-    await checkCenter(game());
-    await loc('#caption-variant').selectOption('full');
-    await game().waitForFunction(()=>ruleButton.title===victoryLabels.full);
-    await checkCenter(game());
-    await loc('#caption-variant').selectOption('line');
-    const original=await box(game());
-    for (const alignment of ['left','right']) {
-      await field('BoxAlign').selectOption(alignment);
-      await game().waitForFunction(a=>getComputedStyle(ruleButton.firstElementChild).textAlign===a,alignment);
-      assert.deepEqual(await box(game()),original);
-    }
-    await field('BoxFrame').selectOption('off');
-    await game().waitForFunction(()=>getComputedStyle(ruleButton).borderStyle==='none');
-    assert.deepEqual(await box(game()),original);
-    await field('BoxFrame').selectOption('on');
-    await loc('#ginger-menu').click();
-    await scene.locator('#rule-options').waitFor();
-    await game().waitForFunction(()=>getComputedStyle(ruleOptions).borderColor==='rgb(195, 139, 80)' && getComputedStyle(ruleItems[0]).textAlign==='center');
-    await scene.locator('.rule-hit').click();
-    await scene.locator('#rule-options').waitFor({state:'hidden'});
-    await loc('#preview-menu').click();
-    await scene.locator('#rule-options').waitFor();
-    await loc('#preview-menu').click();
-    await scene.locator('#rule-options').waitFor({state:'hidden'});
+    assert.equal(await scene.locator('.rule-row:visible').count(),2);
+    assert.ok(await game().evaluate(()=> {
+      const [a,b]=ruleRadios.map(n=>n.getBoundingClientRect());
+      return a.x===b.x && a.bottom<b.top && document.querySelector('#rule-label').getBoundingClientRect().bottom<=a.top;
+    }));
     const chooser=page.waitForEvent('filechooser');
     await loc('#caption-upload').click();
     await (await chooser).setFiles(resolve(root,'assets/fonts/Sol-Kol.ttf'));
     await page.waitForFunction(()=>fieldCaptions.rule?.Font?.startsWith('bingoFont'));
     await field('Weight').selectOption('bold');
-    for(const [name,value] of Object.entries({Size:'21',Spacing:'1',Color:'#fffabc',BoxFill:'#331155',BoxOpacity:'86',
-      BoxBorder:'#fab123',BoxBorderOpacity:'70',BoxThickness:'3',BoxRadius:'13',BoxArrow:'#12fabc',
-      BoxShadowOpacity:'66',BoxShadow:'#110022',BoxBlur:'7',BoxOffset:'4'})) await field(name).fill(value);
-    const manualWidth=loc('[data-coordinate=width] + .range-value input');
-    await manualWidth.fill('120,3');
-    await manualWidth.press('Enter');
-    await loc('[data-coordinate=height]').fill('150.5');
-    await game().waitForFunction(()=>positions.rule?.height===1.505 && positions.rule.width===1.203);
-    assert.deepEqual(await geometry(game()),before);
-    const previous=await box(game());
-    assert.ok(previous[2]>400 && previous[3]>45);
+    for(const [name,value] of Object.entries({Size:'21',Spacing:'1',Color:'#fffabc',
+      RadioSize:'18.5',RadioActive:'#12fabc',RadioBorder:'#fab123',RadioGap:'8.5',RowGap:'3.5'})) await field(name).fill(value);
+    const manual=loc('[data-coordinate=scale] + .range-value input');
+    await manual.fill('105,5');
+    await manual.press('Enter');
+    await game().waitForFunction(()=>positions.rule?.scale===1.055);
     const grip=scene.locator('.rule-hit [data-corner=se]');
     const drag = async (target,dx,dy)=>{
       await target.hover();
@@ -169,24 +135,14 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
       await page.mouse.up();
     };
     await drag(grip,20,6);
-    await page.waitForFunction(()=>controlLayout.rule.width>1.203 && controlLayout.rule.height>1.505);
-    const resized=await box(game());
-    await drag(scene.locator('.rule-hit [data-corner=e]'),12,0);
-    const wider=await box(game());
-    assert.ok(wider[2]>resized[2] && wider[3]===resized[3]);
-    await drag(scene.locator('.rule-hit [data-corner=s]'),0,8);
-    const taller=await box(game());
-    assert.ok(taller[2]===wider[2] && taller[3]>wider[3]);
+    await page.waitForFunction(()=>controlLayout.rule.scale>1.055);
     await drag(scene.locator('.rule-hit'),90,10);
     await page.waitForFunction(()=>controlLayout.rule.x>.6);
     assert.deepEqual(await geometry(game()),before);
     const expected=await style(game()), moved=await box(game());
     assert.match(expected[0],/bingoFont/);
     assert.equal(expected[1],'21px');
-    assert.equal(expected[7],'3px');
-    assert.equal(expected[8],'13px');
-    assert.equal(expected[10],'rgb(18, 250, 188)');
-    assert.equal(expected[11],'right');
+    assert.deepEqual(expected.slice(2),['1px','rgb(255, 250, 188)','3.5px','18.5px','rgb(250, 177, 35)','8.5px','#12fabc']);
     await loc('#play-layout').check();
     await game().waitForFunction(()=>!editingLayout);
     assert.deepEqual(await geometry(game()),before);
@@ -203,9 +159,7 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
       assert.deepEqual(await geometry(game()),sizes.get(n));
       await switchModes(game());
     }
-    await button(game()).press('Enter');
-    await button(game()).press('ArrowDown');
-    await button(game()).press('Enter');
+    await game().locator('#rule-line').press('ArrowUp');
     await game().waitForFunction(()=>game.mode==='full');
     await page.evaluate(()=>draftWrite);
     await page.reload();
