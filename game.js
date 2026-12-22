@@ -39,6 +39,7 @@ class BingoGame {
     this.taskOrder = content.taskOrder;
     this.tasksEnabled = content.tasksEnabled !== false;
     this.passOnMiss = content.missedDraw === 'pass';
+    this.clearCardOnTurn = content.clearCardOnTurn === true;
     const cards = groupCardImages(content.cards);
     const pool = uniqueCards(cards);
     if (pool.length < this.size ** 2) throw new RangeError(cardShortage(pool.length, this.size));
@@ -74,8 +75,18 @@ class BingoGame {
     );
   }
 
+  get waitingForPass() {
+    return this.clearCardOnTurn && this.lastMiss !== null;
+  }
+
+  finishMiss() {
+    if (!this.waitingForPass) return;
+    this.lastMiss = null;
+    this.player = 1 - this.player;
+  }
+
   get canDraw() {
-    return !this.pending && !this.outcome && (!this.drawn || !this.hasOpenCard(this.drawn));
+    return !this.waitingForPass && !this.pending && !this.outcome && (!this.drawn || !this.hasOpenCard(this.drawn));
   }
 
   draw() {
@@ -95,7 +106,7 @@ class BingoGame {
     this.lastMiss = null;
     if (this.passOnMiss && !this.hasOpenCard(card)) {
       this.lastMiss = card;
-      this.player = 1 - player;
+      if (!this.waitingForPass) this.player = 1 - player;
     } else {
       this.drawn = card;
     }

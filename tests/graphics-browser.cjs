@@ -62,6 +62,47 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       await waitImg(game(),key,w);
       await loc('#image-dimensions').waitFor();
     }
+    async function checkMiss(frame) {
+      const result=await frame.evaluate(async()=>{
+        const card=game.boards[0][0].card;
+        game.boards[0][0].marked=true;
+        game.decks[0]=[card];
+        const state=()=>[game.player,drawButton.disabled,status.dataset.message,
+          drawSlot.dataset.captionCard===card.id,!!drawSlot.querySelector('.placeholder'),
+          ...[...boards.children].map(b=>b.classList.contains('active'))];
+        const start=performance.now();
+        drawButton.click();
+        const initial=state();
+        drawButton.click();
+        const blocked=game.draw()===null;
+        await new Promise(resolve=>setTimeout(resolve,2400));
+        const during=state();
+        const missText=captionObjects.get('caption:status')?.node.textContent;
+        while(game.waitingForPass && performance.now()-start<5000) await new Promise(r=>setTimeout(r,20));
+        return {initial,blocked,during,missText,after:state(),elapsed:performance.now()-start};
+      });
+      assert.deepEqual(result.initial,[0,true,'clearMiss',true,false,true,false]);
+      assert.equal(result.blocked,true);
+      assert.equal(result.missText,'Проверка промаха');
+      assert.deepEqual(result.during,result.initial);
+      assert.ok(result.elapsed>=2995 && result.elapsed<5000);
+      assert.deepEqual(result.after,[1,false,'clearDraw',false,true,false,true]);
+      await waitImg(frame,'placeholder',103);
+      await waitImg(frame,'badge1',441);
+      await waitImg(frame,'badge2',432);
+      await frame.waitForFunction(()=>captionObjects.get('caption:status')?.node.textContent==='Проверка начала хода');
+      await frame.evaluate(()=>{
+        game.tasksEnabled=false;
+        game.decks[1]=[game.boards[1][0].card];
+        drawButton.click();
+        document.querySelector('.player-2 .cell').click();
+      });
+      await frame.waitForFunction(()=>game.boards[1][0].marked && game.player===0 &&
+        status.dataset.message==='clearDraw' && captionObjects.get('caption:status')?.node.textContent==='Проверка начала хода');
+      await waitImg(frame,'placeholder',103);
+      await frame.evaluate(()=>restart());
+      await waitImg(frame,'badge1',431);
+    }
     await select('player1');
     const before=await geometry(game());
     await upload('player1','player1',401);
@@ -113,6 +154,16 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     await waitImg(game(),'badge2',442);
     assert.equal(await scene.locator('.layout-handle,.preview-selected').count(),0);
     assert.deepEqual(await geometry(game()),before);
+    await page.evaluate(()=>{
+      fieldCaptions['caption:status']={text_clearMiss:'Проверка промаха',text_clearDraw:'Проверка начала хода'};
+      updateAppearance();
+      form.elements.missedDraw.value='pass';
+      form.elements.clearCardOnTurn.checked=true;
+      applySettings();
+      projectChanged();
+    });
+    await game().waitForFunction(()=>game.clearCardOnTurn && game.passOnMiss);
+    await checkMiss(game());
     await page.evaluate(()=>draftWrite);
     await page.reload();
     await page.waitForFunction(()=>projectsReady);
@@ -149,6 +200,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     const live=embed.frame({url:/game-scene/});
     for(const [key,w] of [['player1',401],['player2',402],['badge1',431],['badge2',442]]) await waitImg(live,key,w);
     assert.deepEqual(await geometry(live),before);
+    await checkMiss(live);
     await live.evaluate(()=>{
       game.tasksEnabled=false;
       game.decks[0]=[game.boards[0][0].card];
@@ -163,6 +215,8 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     }),[true,false,[false,'Ожидает ход'],[true,'Сейчас ходит']]);
     await waitImg(live,'badge1',441);
     await waitImg(live,'badge2',432);
+    await waitImg(live,'placeholder',103);
+    assert.deepEqual(await live.evaluate(()=>[status.dataset.message, game.boards[0][0].marked,game.lastMiss]),['clearDraw',true,null]);
     const marker=await live.locator(img('badge1')).evaluate(node=>node.getBoundingClientRect().x + node.getBoundingClientRect().width/2);
     assert.ok(Math.abs(marker-256)<.1);
     assert.deepEqual(await geometry(live),before);

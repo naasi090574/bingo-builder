@@ -44,6 +44,7 @@ let taskReady = false;
 let gameTasks = initialTaskLibrary();
 let receivedTaskUpdate = false;
 let game;
+let missTimer;
 let gameLibraryReady = false;
 let cardLibrary = initialCardLibrary();
 let gameImageUrls = [];
@@ -246,7 +247,7 @@ function render(newMark) {
   placeholder.className = 'placeholder';
   placeholder.setAttribute('aria-hidden', 'true');
   placeholder.textContent = '?';
-  const displayedCard = game.drawn ?? (settings.clearCardOnTurn ? null : game.lastMiss);
+  const displayedCard = game.drawn ?? game.lastMiss;
   drawSlot.dataset.captionCard = displayedCard?.id ?? '';
   drawSlot.replaceChildren(displayedCard ? cardContent(displayedCard) : placeholder);
   drawButton.disabled = !game.canDraw;
@@ -443,6 +444,7 @@ function choose(button, player, index) {
 }
 
 function restart() {
+  clearTimeout(missTimer);
   resetGameSounds();
   if (task.open && !previewingTask) task.close();
   for (const url of gameImageUrls) URL.revokeObjectURL(url);
@@ -469,7 +471,7 @@ function restart() {
     return { ...card, image };
   });
   game = new BingoGame({
-    ...bingoContent, cards, tasks: gameTasks, size, taskOrder: order, missedDraw, tasksEnabled,
+    ...bingoContent, cards, tasks: gameTasks, size, taskOrder: order, missedDraw, tasksEnabled, clearCardOnTurn: settings.clearCardOnTurn,
     placements: libraryBoards(cardLibrary, size),
   }, victory);
   render();
@@ -480,6 +482,16 @@ drawButton.addEventListener('click', () => {
   if (!game?.draw()) return;
   startGameSounds('draw', ...(player !== game.player ? ['turn'] : []));
   renderAfterMove(player);
+  if (game.waitingForPass) {
+    const current = game;
+    missTimer = setTimeout(() => {
+      if (game !== current || !current.waitingForPass || current.outcome) return;
+      current.finishMiss();
+      playGameSounds('turn');
+      renderAfterMove(player);
+    }, 3000);
+    return;
+  }
   prefetchPublishedTask();
   if (!game.canDraw) boards.querySelector('.active .cell:not(:disabled)')?.focus();
 });
@@ -539,6 +551,8 @@ victoryRule.addEventListener('change', () => {
   game.setVictoryMode(victoryRule.value);
   renderVictoryRule(game.mode);
   if (game.outcome) {
+    clearTimeout(missTimer);
+    game.finishMiss();
     if (game.outcome.winner !== null && game.outcome.winner !== previousOutcome?.winner) playGameSounds('win');
   }
   render();
