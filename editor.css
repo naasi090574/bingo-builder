@@ -296,3 +296,42 @@ h1 { font-size: clamp(1.7rem, 2.8vw, 2.4rem); line-height: 1.12; letter-spacing:
 #selection :is(.caption-art, #image-dimensions) input[type=checkbox] { width:18px; min-height:18px; margin:0; accent-color:var(--accent); }
 #caption-variant-label, #badge-scope, .caption-format { margin-top: 12px; }
 .caption-art small { color: var(--muted); }
+body label.precise-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+body label.precise-setting > output { display: none; }
+body label.precise-setting > span:not(.range-value) { grid-column: 1 / -1; }
+body label.precise-setting > input[type="range"] {
+  grid-area: 2 / 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.precise-setting .range-value {
+  grid-area: 2 / 2;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: .82rem;
+  font-weight: 450;
+  color: var(--muted);
+}
+body .precise-setting .range-value input {
+  box-sizing: border-box;
+  width: 4.5rem;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 6px;
+  margin: 0;
+  border: 1px solid #c9c2da;
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

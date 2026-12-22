@@ -50,7 +50,7 @@ function captionDefaults(type, node) {
   const base = labelStyles[type];
   const defaults = {
     Font: captionTheme[type + 'Font'] ?? 'system',
-    Size: Math.round(parseFloat(style.fontSize) * 16 / parseFloat(getComputedStyle(document.documentElement).fontSize)),
+    Size: Math.round(parseFloat(style.fontSize) * 160 / parseFloat(getComputedStyle(document.documentElement).fontSize)) / 10,
     Color: captionTheme[labelColorKey(type, base)] || base.color,
   };
   if (style.color.startsWith('rgb(')) {

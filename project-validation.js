@@ -44,7 +44,7 @@ function validateProjectData(data) {
       && task.items.length >= 2,
     pairs: task => list(task.pairs, pair => list(pair, textEntry) && pair.length === 2) && task.pairs.length >= 2,
     count: task => ['sequential', 'random'].includes(task.roundOrder) && typeof task.showNumber === 'boolean' &&
-      Number.isInteger(task.imageSize) && task.imageSize >= 25 && task.imageSize <= 100 &&
+      Number.isFinite(task.imageSize) && task.imageSize >= 25 && task.imageSize <= 100 &&
       list(task.rounds, round => round && imageEntry(round.media) &&
         [round.start, round.target].every(quantity => Number.isInteger(quantity) && quantity >= 1 && quantity <= 10)) &&
       task.rounds.length > 0,

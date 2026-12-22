@@ -16,6 +16,26 @@ for (const file of ['content.js', 'settings.js', 'cards.js', 'tasks.js', 'appear
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file });
 }
 
+test('decimal image sizes and durations survive a project round-trip, counts stay integral', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const media = { name:'image.png', image:new Blob(['image'],{type:'image/png'}) };
+    const common = { ...data.tasks[0], roundOrder:'sequential' };
+    data.tasks = [
+      { ...common, type:'count', showNumber:false, imageSize:64.7, rounds:[{media,start:2,target:3}] },
+      { ...common, type:'magic', after:'Готово', rounds:[{media,mode:'grow',beforeSize:31.2,afterSize:78.9}] },
+      { ...common, type:'missing', rounds:[{...newMissingRound(),images:[media,media],timing:'automatic',seconds:2.6}] },
+    ];
+    const [count, magic, missing] = (await importProjectFile(await exportProjectFile(data))).tasks;
+    assert.equal(count.imageSize,64.7);
+    assert.equal(magic.rounds[0].beforeSize,31.2);
+    assert.equal(magic.rounds[0].afterSize,78.9);
+    assert.equal(missing.rounds[0].seconds,2.6);
+    data.tasks[0].rounds[0].target=3.5;
+    await assert.rejects(importProjectFile(await exportProjectFile(data)));
+  })()`, context);
+});
+
 test('project files preserve image and audio bytes, names, settings and manual placements', async () => {
   await vm.runInContext(`(async () => {
     const data = freshProjectData();

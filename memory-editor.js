@@ -97,4 +97,5 @@ memoryOrder.addEventListener('change', () => { taskDraft.chainOrder = memoryOrde
 memorySize.addEventListener('input', () => {
   taskDraft.imageSize = Number(memorySize.value);
   memorySizeValue.value = `${memorySize.value}%`;
+  updateTaskAppearancePreview();
 });

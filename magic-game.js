@@ -74,6 +74,25 @@ function mountMagicTask(task, container, checkButton, mediaUrl, setReady, onAnsw
     update(false);
   }
 
+  picture.updateSizes = sizes => {
+    const current = rounds[index];
+    const previousCount = current.count;
+    task.rounds.forEach((round, i) => {
+      const size = sizes[i];
+      if (!size) return;
+      if (Number.isInteger(size.count) && size.count >= 2 && size.count <= 24) round.count = size.count;
+      for (const key of ['beforeSize', 'afterSize']) {
+        if (Number.isFinite(size[key]) && size[key] >= 15 && size[key] <= 100) round[key] = size[key];
+      }
+    });
+    if (previousCount !== current.count) {
+      picture.replaceChildren(scene(current, false), scene(current, true), sparks);
+    } else if (!magicUsesCopies(current.mode)) {
+      picture.querySelector('.magic-before-scene').style.setProperty('--magic-size', current.beforeSize + '%');
+      picture.querySelector('.magic-after-scene').style.setProperty('--magic-size', current.afterSize + '%');
+    }
+  };
+
   picture.addEventListener('click', () => {
     if (picture.getAttribute('aria-disabled') === 'true') return;
     update(true);

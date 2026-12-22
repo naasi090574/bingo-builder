@@ -67,7 +67,7 @@ function validMagicRound(round) {
   if (!round || !Object.hasOwn(magicModes, round.mode) || !round.media) return false;
   if (magicUsesCopies(round.mode)) return Number.isInteger(round.count) && round.count >= 2 && round.count <= 24;
   const { beforeSize, afterSize } = round;
-  return [beforeSize, afterSize].every(size => Number.isInteger(size) && size >= 15 && size <= 100) &&
+  return [beforeSize, afterSize].every(size => Number.isFinite(size) && size >= 15 && size <= 100) &&
     (round.mode === 'shrink' ? beforeSize > afterSize : beforeSize < afterSize);
 }
 
@@ -118,7 +118,7 @@ function validMissingRound(round) {
       round[field] === undefined || typeof round[field] === 'string') &&
     Number.isInteger(round.count) && round.count >= 1 && round.count < round.images.length &&
     ['random', 'fixed'].includes(round.selection) && ['manual', 'automatic'].includes(round.timing) &&
-    Number.isInteger(round.seconds) && round.seconds >= 1 && round.seconds <= 600 &&
+    Number.isFinite(round.seconds) && round.seconds >= 1 && round.seconds <= 600 &&
     typeof round.holes === 'boolean' && typeof round.shuffle === 'boolean' &&
     (round.selection !== 'fixed' || round.images.filter(image => image?.disappear).length === round.count));
 }

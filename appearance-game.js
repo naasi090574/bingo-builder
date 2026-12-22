@@ -279,7 +279,7 @@ panelTools.addEventListener('pointermove', event => {
   const values = {};
   function change(key, delta) {
     const [property, min, max] = appearanceScales[key];
-    const value = Math.max(min, Math.min(max, Math.round(start[key] + delta)));
+    const value = Math.max(min, Math.min(max, Math.round((start[key] + delta) * 10) / 10));
     values[key] = value;
     document.body.style.setProperty(property, value + '%');
   }
@@ -353,7 +353,8 @@ function layoutHandle({ node, key }) {
   handle.onpointerdown = event => {
     if (event.button !== 0) return;
     event.preventDefault();
-    selectPreviewElement(key, node, true);
+    // Rebuilding an already open inspector can scroll the iframe mid-drag.
+    if (!node.classList.contains('preview-selected')) selectPreviewElement(key, node, true);
     const point = center();
     const slot = placementKey(key, captionInfo(key));
     drag = { x: point.x - event.clientX, y: point.y - event.clientY, point, slot,
@@ -387,7 +388,7 @@ function layoutHandle({ node, key }) {
     const point = center();
     const scale = (positions[placementKey(key, captionInfo(key))]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
     move(point.x, point.y, Math.max(.3, Math.min(5, scale)));
-    selectPreviewElement(key, node, true);
+    if (!node.classList.contains('preview-selected')) selectPreviewElement(key, node, true);
     save();
   };
   return handle;

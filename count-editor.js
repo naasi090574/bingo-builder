@@ -121,6 +121,6 @@ countShowNumber.addEventListener('change', () => {
 countImageSize.addEventListener('input', () => {
   taskDraft.imageSize = Number(countImageSize.value);
   countImageSizeValue.value = `${countImageSize.value}%`;
-  refreshCountDraftPreview();
+  updateTaskAppearancePreview();
 });
 taskForm.elements.text.addEventListener('input', refreshCountDraftPreview);

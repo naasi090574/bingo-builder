@@ -35,7 +35,7 @@ function displayPosition(position) {
   for (const input of positionFields.querySelectorAll('[data-coordinate]')) {
     const percent = Math.round((position[input.dataset.coordinate] ?? 1) * 1000) / 10;
     input.value = percent;
-    input.previousSibling.textContent = input.previousSibling.textContent.split(',')[0] + ', ' + percent + '%';
+    positionValueSync.get(input)?.();
   }
 }
 

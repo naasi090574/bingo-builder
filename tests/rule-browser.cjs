@@ -113,9 +113,11 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
     for(const [name,value] of Object.entries({Size:'21',Spacing:'1',Color:'#fffabc',BoxFill:'#331155',BoxOpacity:'86',
       BoxBorder:'#fab123',BoxBorderOpacity:'70',BoxThickness:'3',BoxRadius:'13',BoxArrow:'#12fabc',
       BoxShadowOpacity:'66',BoxShadow:'#110022',BoxBlur:'7',BoxOffset:'4'})) await field(name).fill(value);
-    await loc('[data-coordinate=width]').fill('120');
-    await loc('[data-coordinate=height]').fill('150');
-    await game().waitForFunction(()=>positions.rule?.height===1.5);
+    const manualWidth=loc('[data-coordinate=width] + .range-value input');
+    await manualWidth.fill('120,3');
+    await manualWidth.press('Enter');
+    await loc('[data-coordinate=height]').fill('150.5');
+    await game().waitForFunction(()=>positions.rule?.height===1.505 && positions.rule.width===1.203);
     assert.deepEqual(await geometry(game()),before);
     const previous=await box(game());
     assert.ok(previous[2]>400 && previous[3]>45);
@@ -128,7 +130,7 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
       await page.mouse.up();
     };
     await drag(grip,20,6);
-    await page.waitForFunction(()=>controlLayout.rule.width>1.2 && controlLayout.rule.height>1.5);
+    await page.waitForFunction(()=>controlLayout.rule.width>1.203 && controlLayout.rule.height>1.505);
     const resized=await box(game());
     await drag(scene.locator('.rule-hit [data-corner=e]'),12,0);
     const wider=await box(game());

@@ -139,6 +139,7 @@ const visualTaskFields = Object.entries(taskAppearanceGroups).map(([key, [title,
     if (control.type === 'range') {
       control.min = min;
       control.max = max;
+      control.dataset.unit = unit || '';
       output.htmlFor = control.id;
       row.append(output);
     }
@@ -270,8 +271,11 @@ function sendRoundTaskPreview(content, open = true) {
   frame.contentWindow.postMessage({ type: 'bingo:round-task-draft', task: content, open }, appearanceOrigin());
 }
 
-function previewTaskAppearance({ id, typography, design, useGeneralAppearance }) {
-  frame.contentWindow.postMessage({ type: 'bingo:preview-task-appearance', id, typography, design, useGeneralAppearance }, appearanceOrigin());
+function previewTaskAppearance({ id, type, typography, design, useGeneralAppearance, imageSize, rounds }) {
+  const magicSizes = type === 'magic' ? rounds.map(({ count, beforeSize, afterSize }) =>
+    ({ count, beforeSize, afterSize })) : undefined;
+  frame.contentWindow.postMessage({ type: 'bingo:preview-task-appearance', id, typography, design,
+    useGeneralAppearance, imageSize, magicSizes }, appearanceOrigin());
 }
 
 function notifyTaskViews() {
@@ -400,6 +404,7 @@ function renderMissingRoundFields(round) {
   document.querySelector('#missing-holes-field').hidden = mode === 'appear';
   for (const [name, field] of Object.entries(missingRoundFields)) {
     if (field.type === 'checkbox') field.checked = round[name];
+    else if (name === 'seconds') field.value = String(round.seconds).replace('.', ',');
     else field.value = round[name] ?? '';
   }
   missingSecondsField.hidden = round.timing !== 'automatic';
@@ -409,6 +414,12 @@ function renderMissingRoundFields(round) {
 for (const [name, field] of Object.entries(missingRoundFields)) {
   field.addEventListener(field.tagName === 'TEXTAREA' ? 'input' : 'change', () => {
     const round = currentTaskDraftMedia();
+    if (name === 'seconds') {
+      const seconds = readDecimal(field.value);
+      if (seconds !== null) round.seconds = Math.min(600, Math.max(1, Math.round(seconds * 10) / 10));
+      field.value = String(round.seconds).replace('.', ',');
+      return;
+    }
     round[name] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value;
     if (name === 'mode' && !round.mode) delete round.mode;
     if (name === 'timing' || name === 'mode') renderMissingRoundFields(round);

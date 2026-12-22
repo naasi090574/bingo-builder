@@ -23,14 +23,18 @@ function magicRange(round, field, name, min, max, unit = '') {
   slider.type = 'range';
   slider.min = min;
   slider.max = max;
+  slider.dataset.whole = String(field === 'count');
+  slider.step = field === 'count' ? '1' : '0.1';
   slider.value = round[field];
   const output = document.createElement('output');
   output.value = slider.value + unit;
   slider.addEventListener('input', () => {
     round[field] = Number(slider.value);
     output.value = slider.value + unit;
+    updateTaskAppearancePreview();
   });
   label.append(slider, output);
+  bindRangeValue(slider);
   return label;
 }
 

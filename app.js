@@ -636,6 +636,12 @@ window.addEventListener('message', event => {
   if (event.data?.type === 'bingo:preview-task-appearance' && task.open &&
       displayedTaskId && event.data.id === displayedTaskId) {
     applyIndividualTaskAppearance(event.data);
+    const { imageSize, magicSizes } = event.data;
+    if (Number.isFinite(imageSize)) {
+      task.querySelector('.memory-stage')?.style.setProperty('--memory-image-scale', imageSize / 100);
+      task.querySelector('.count-objects')?.style.setProperty('--count-image-size', imageSize + '%');
+    }
+    if (previewingTask && Array.isArray(magicSizes)) task.querySelector('.magic-picture')?.updateSizes?.(magicSizes);
   }
   if (event.data?.type === 'bingo:round-task-draft' &&
       (task.open ? previewingTask && (event.data.open || displayedTaskId === event.data.task.id) : event.data.open)) {

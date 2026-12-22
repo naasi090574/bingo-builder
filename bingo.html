@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бинго — редактор игры</title>
   <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="editor.css?v=rule-menu">
+  <link rel="stylesheet" href="editor.css?v=precision">
   <link rel="stylesheet" href="cards-editor.css">
   <link rel="stylesheet" href="tasks-editor.css">
   <link rel="stylesheet" href="tokens.css">
@@ -15,11 +15,11 @@
   <script defer src="cards.js"></script>
   <script defer src="tokens.js"></script>
   <script defer src="sounds.js"></script>
-  <script defer src="tasks.js"></script>
+  <script defer src="tasks.js?v=precision"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="appearance.js?v=rule-align"></script>
-  <script defer src="project-validation.js"></script>
+  <script defer src="project-validation.js?v=precision"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
   <script defer src="publication-client.js?v=dobble"></script>
@@ -27,22 +27,23 @@
   <script defer src="game-stage.js"></script>
   <script defer src="editor.js"></script>
   <script defer src="appearance-editor.js?v=rule-menu"></script>
-  <script defer src="appearance-inspector.js?v=rule-menu"></script>
+  <script defer src="appearance-inspector.js?v=precision"></script>
   <script defer src="captions-editor.js?v=rule-align"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
-  <script defer src="tasks-editor.js"></script>
+  <script defer src="tasks-editor.js?v=precision"></script>
   <script defer src="choice-editor.js"></script>
   <script defer src="sorting-editor.js"></script>
   <script defer src="pairs-editor.js"></script>
   <script defer src="sequence-editor.js"></script>
-  <script defer src="memory-editor.js"></script>
-  <script defer src="magic-editor.js"></script>
+  <script defer src="memory-editor.js?v=precision"></script>
+  <script defer src="magic-editor.js?v=precision"></script>
   <script defer src="reveal-editor.js"></script>
-  <script defer src="count-editor.js"></script>
+  <script defer src="count-editor.js?v=precision"></script>
   <script defer src="double-editor.js"></script>
   <script defer src="tokens-editor.js"></script>
   <script defer src="sounds-editor.js"></script>
+  <script defer src="precision-editor.js"></script>
   <script defer src="projects-editor.js"></script>
   <script defer src="publication-editor.js"></script>
 </head>
@@ -225,12 +226,12 @@
           <div class="appearance-fields" id="position-fields" hidden>
             <div id="image-dimensions" hidden>
               <label class="choice-checkbox"><input type="checkbox" id="keep-ratio" checked>Сохранять пропорции</label>
-              <label>Ширина, %<input type="range" min="10" max="500" data-coordinate="width"></label>
-              <label>Высота, %<input type="range" min="10" max="500" data-coordinate="height"></label>
+              <label>Ширина<input type="range" min="10" max="500" data-coordinate="width"></label>
+              <label>Высота<input type="range" min="10" max="500" data-coordinate="height"></label>
             </div>
-            <label>Масштаб, %<input type="range" min="30" max="500" data-coordinate="scale"></label>
-            <label>По горизонтали, %<input type="range" min="0" max="100" step=".1" data-coordinate="x"></label>
-            <label>По вертикали, %<input type="range" min="0" max="100" step=".1" data-coordinate="y"></label>
+            <label>Масштаб<input type="range" min="30" max="500" data-coordinate="scale"></label>
+            <label>По горизонтали<input type="range" min="0" max="100" step=".1" data-coordinate="x"></label>
+            <label>По вертикали<input type="range" min="0" max="100" step=".1" data-coordinate="y"></label>
             <button type="button" class="secondary" id="reset-position">Сбросить размер и положение</button>
           </div>
         </div>
@@ -699,7 +700,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html?v=rule-align#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=precision#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>
@@ -769,7 +770,7 @@
         <label>Режим запоминания
           <select id="missing-timing"><option value="manual">По кнопке «Я запомнил!»</option><option value="automatic">Автоматический</option></select>
         </label>
-        <label id="missing-seconds-field">Время запоминания, сек<input id="missing-seconds" type="number" min="1" max="600" step="1"></label>
+          <label id="missing-seconds-field">Время запоминания, сек<input id="missing-seconds" type="text" inputmode="decimal" title="От 1 до 600 секунд"></label>
         <label class="choice-checkbox" id="missing-holes-field"><input id="missing-holes" type="checkbox">Оставлять пустые ячейки</label>
         <label class="choice-checkbox"><input id="missing-shuffle" type="checkbox">Перемешивать картинки перед раундом</label>
       </section>
