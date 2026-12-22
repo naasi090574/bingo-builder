@@ -43,9 +43,6 @@ let interactiveTask = false;
 let taskReady = false;
 let gameTasks = initialTaskLibrary();
 let receivedTaskUpdate = false;
-const turnNotice = document.querySelector('#turn-notice');
-const nextPlayer = document.querySelector('#next-player');
-let turnTimer;
 let game;
 let gameLibraryReady = false;
 let cardLibrary = initialCardLibrary();
@@ -183,7 +180,7 @@ function applyAvatars(avatars) {
 function renderBoard(cells, player, newMark) {
   const { outcome } = game;
   const currentPlayer = outcome?.winner ?? game.player;
-  const active = turnNotice.hidden && currentPlayer === player;
+  const active = currentPlayer === player;
   const won = outcome?.winner === player;
   const tied = outcome?.winner === null;
   const board = boards.children[player] ?? document.createElement('section');
@@ -252,7 +249,7 @@ function render(newMark) {
   const displayedCard = game.drawn ?? (settings.clearCardOnTurn ? null : game.lastMiss);
   drawSlot.dataset.captionCard = displayedCard?.id ?? '';
   drawSlot.replaceChildren(displayedCard ? cardContent(displayedCard) : placeholder);
-  drawButton.disabled = !turnNotice.hidden || !game.canDraw;
+  drawButton.disabled = !game.canDraw;
   if (game.outcome) {
     const { winner } = game.outcome;
     status.dataset.message = winner === null ? 'tie' : 'win';
@@ -273,23 +270,8 @@ function render(newMark) {
 }
 
 function renderAfterMove(previousPlayer, newMark) {
-  if (game.outcome || previousPlayer === game.player) {
-    render(newMark);
-    return;
-  }
-  if (settings.clearCardOnTurn) {
-    render(newMark);
-    drawButton.focus();
-    return;
-  }
-  nextPlayer.textContent = `Ходит ${playerNames[game.player]}`;
-  turnNotice.hidden = false;
   render(newMark);
-  turnTimer = setTimeout(() => {
-    turnNotice.hidden = true;
-    render();
-    drawButton.focus();
-  }, 1500);
+  if (!game.outcome && previousPlayer !== game.player) drawButton.focus();
 }
 
 function searchMessage(wrong = false) {
@@ -462,8 +444,6 @@ function choose(button, player, index) {
 
 function restart() {
   resetGameSounds();
-  clearTimeout(turnTimer);
-  turnNotice.hidden = true;
   if (task.open && !previewingTask) task.close();
   for (const url of gameImageUrls) URL.revokeObjectURL(url);
   gameImageUrls = [];
@@ -497,7 +477,7 @@ function restart() {
 
 drawButton.addEventListener('click', () => {
   const player = game?.player;
-  if (!turnNotice.hidden || !game?.draw()) return;
+  if (!game?.draw()) return;
   startGameSounds('draw', ...(player !== game.player ? ['turn'] : []));
   renderAfterMove(player);
   prefetchPublishedTask();
@@ -559,8 +539,6 @@ victoryRule.addEventListener('change', () => {
   game.setVictoryMode(victoryRule.value);
   renderVictoryRule(game.mode);
   if (game.outcome) {
-    clearTimeout(turnTimer);
-    turnNotice.hidden = true;
     if (game.outcome.winner !== null && game.outcome.winner !== previousOutcome?.winner) playGameSounds('win');
   }
   render();

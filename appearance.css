@@ -449,8 +449,6 @@ button.caption-source > span { visibility: hidden; }
 .layout-handle [data-corner$="w"] { left: -5px; }
 .layout-handle [data-corner$="e"] { right: -5px; }
 .editing-preview .layout-handle.preview-selected :is([data-corner="ne"], [data-corner="sw"]) { cursor: nesw-resize; }
-.turn-notice:has(.caption-source) { z-index: 7; }
-.field-caption.notice-caption { z-index: 8; }
 .editing-preview .game-sound[data-preview-art="soundOn"] {
   background: transparent var(--art-soundOn) center / contain no-repeat;
 }

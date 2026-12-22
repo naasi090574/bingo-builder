@@ -13,7 +13,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
   const browser = await chromium.launch({ channel:'msedge' });
   try {
     const context = await browser.newContext({viewport:{width:1600,height:960}});
-    context.setDefaultTimeout(6000);
+    context.setDefaultTimeout(process.env.BINGO_SITE ? 45000 : 6000);
     const errors = [];
     context.on('weberror', e => { errors.push(e.error().message); console.error(e.error().message); });
     let backup;
@@ -155,7 +155,12 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       document.querySelector('#draw').click();
     });
     await live.locator(img('placeholder')).waitFor({state:'detached'});
-    await live.locator('.player-1 .cell').first().click();
+    // Inspect both indicators in the click task itself, before timers can run.
+    assert.deepEqual(await live.evaluate(()=>{
+      document.querySelector('.player-1 .cell').click();
+      return [document.querySelector('#turn-notice') === null, drawButton.disabled,
+        ...[...boards.children].map(board=>[board.classList.contains('active'),board.querySelector('.badge').textContent])];
+    }),[true,false,[false,'Ожидает ход'],[true,'Сейчас ходит']]);
     await waitImg(live,'badge1',441);
     await waitImg(live,'badge2',432);
     const marker=await live.locator(img('badge1')).evaluate(node=>node.getBoundingClientRect().x + node.getBoundingClientRect().width/2);

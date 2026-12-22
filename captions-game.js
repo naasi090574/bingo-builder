@@ -180,7 +180,6 @@ function placeFieldCaptions() {
         (captionData['caption:player1']?.text || captionData['caption:player2']?.text))) return;
     const info = { name, type, text: source.textContent, ...options, variant, art, picture };
     const button = options.button;
-    const notice = options.notice;
     const parentScale = button ? positions[button]?.scale ?? 1 : 1;
     source.classList.remove('caption-source');
     const defaults = captionDefaults(type, source);
@@ -206,10 +205,9 @@ function placeFieldCaptions() {
     const imageButton = button && document.body.classList.contains('art-' + (button === 'sound' ? variant : button));
     info.imageOnly = Boolean((imageButton || options.unavailable) && !data && !position);
     const show = picture ? artUrls.has(art) && !options.unavailable && captionTheme[art + 'Visible'] !== 'no'
-      : !data?.hidden && Boolean(text) && !info.imageOnly && (!notice || !turnNotice.hidden || preview);
-    const changed = Boolean(picture || data || position || preview && (notice || variant !== options.variant)
-      || (options.dynamic && (!notice || !turnNotice.hidden) && text !== source.textContent));
-    node.classList.toggle('notice-caption', Boolean(notice));
+      : !data?.hidden && Boolean(text) && !info.imageOnly;
+    const changed = Boolean(picture || data || position || preview && variant !== options.variant
+      || (options.dynamic && text !== source.textContent));
     info.hidden = !show;
     node.toggleAttribute('data-graphic', Boolean(art || options.badge));
     if (picture) drawCaptionImage(node, art, id, position);
@@ -222,7 +220,6 @@ function placeFieldCaptions() {
     const requestedScale = position?.scale ?? parentScale;
     const width = position || data?.Size || button ? area.width * .92 : Math.max(box.width + 2, area.width * .18);
     node.style.maxWidth = picture ? 'none' : Math.max(10, Math.min(area.width / requestedScale, width)) + 'px';
-    if (notice && turnNotice.hidden) node.style.background = '#182235';
     const scale = Math.min(requestedScale, area.width / Math.max(1, node.offsetWidth),
       area.height / Math.max(1, node.offsetHeight));
     const x = Number.isFinite(position?.x) ? position.x * area.width
@@ -283,8 +280,6 @@ function placeFieldCaptions() {
   else delete sound.dataset.previewArt;
   add('sound', sound, 'Надпись кнопки звука', 'button', { button: 'sound',
     variants: { soundOn: '', soundOff: '' }, variant: sound.getAttribute('aria-pressed') === 'true' ? 'soundOff' : 'soundOn' });
-  add('turn', turnNotice.querySelector('strong'), 'Переход хода', 'activeBadge', { notice: true });
-  add('next', nextPlayer, 'Следующий игрок', 'player', { notice: true, text: 'Ходит {игрок}', dynamic: true });
   for (const [key, item] of captionObjects) {
     if (active.has(key)) continue;
     item.source.classList.remove('caption-source');
