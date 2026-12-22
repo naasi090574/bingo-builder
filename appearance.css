@@ -276,3 +276,11 @@ body[data-background="transparent"] {
 }
 .layout-handle:hover, .layout-handle:active { outline-color: #ffce60; z-index: 11; }
 .layout-handle:active { cursor: grabbing; }
+.editing-preview :is(button, select, .board, .board-avatar, h1, h2, .badge, .status, .draw-slot, .draw-panel) {
+  cursor: pointer;
+  user-select: none;
+}
+.editing-preview .preview-selected, body.editing-preview.preview-selected {
+  outline: 3px solid #ffce60;
+  outline-offset: -3px;
+}

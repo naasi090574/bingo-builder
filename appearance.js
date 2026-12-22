@@ -50,7 +50,12 @@ const gameLabelEffects = {
 const taskTypographyKeys = ['task', 'taskAnswer', 'sortingGroup', 'taskFeedback', 'taskControl'];
 const individualTaskTypographyKeys = ['task', 'taskAnswer'];
 
+function projectFontId(id) {
+  return typeof id === 'string' && /^bingoFont[0-9a-f]{24}$/.test(id);
+}
+
 function typographyValue(key, field, value) {
+  if (field === 'Font' && projectFontId(value)) return value + ', system-ui, sans-serif';
   if (field === 'Font') return Object.hasOwn(appearanceFonts, value) ? appearanceFonts[value].css : '';
   if (field === 'Color') return /^#[0-9a-f]{6}$/i.test(value) ? value : '';
   if (field === 'Spacing') {

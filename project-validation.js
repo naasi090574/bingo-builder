@@ -83,6 +83,10 @@ function validateProjectData(data) {
   if (data.avatars !== undefined && (!list(data.avatars, avatar => avatar === null || imageEntry(avatar)) ||
       data.avatars.length !== 2)) throw invalidProject();
   data.avatars ??= [null, null];
+  const fonts = data.appearance.fonts;
+  if (fonts !== undefined && (!list(fonts, font => font && projectFontId(font.id)
+      && text(font.name) && font.file instanceof Blob)
+      || new Set(fonts.map(font => font.id)).size !== fonts.length)) throw invalidProject();
   data.settings = readGameSettings(new URLSearchParams(data.settings));
   data.appearance.values = Object.fromEntries(Object.entries(defaultAppearance).map(([key, fallback]) =>
     [key, typeof data.appearance.values[key] === 'string' ? data.appearance.values[key] : fallback]));

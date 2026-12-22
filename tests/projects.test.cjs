@@ -486,6 +486,28 @@ test('Bingo recognizes legacy records and skips games from other constructors', 
   })()`, context);
 });
 
+test('font files and references survive export and are optional for older projects', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const old = await importProjectFile(await exportProjectFile(data));
+    assert.equal(old.appearance.fonts, undefined);
+    assert.equal(old.appearance.values.playerFont, 'system');
+    const id = 'bingoFont0123456789abcdef01234567';
+    const file = new Blob(['font bytes'], { type: 'application/octet-stream' });
+    data.appearance.fonts = [{ id, file, name: 'Шрифт' }];
+    data.appearance.values.playerFont = id;
+    data.tasks[0].typography = { task: { Font: id } };
+    const copy = await importProjectFile(await exportProjectFile(data));
+    assert.equal(await copy.appearance.fonts[0].file.text(), 'font bytes');
+    assert.equal(copy.appearance.values.playerFont, id);
+    assert.equal(copy.tasks[0].typography.task.Font, id);
+    assert.equal(typographyValue('player', 'Font', id), id + ', system-ui, sans-serif');
+    assert.equal(typographyValue('task', 'Font', 'bad;value'), '');
+    data.appearance.fonts[0].id = 'bad;value';
+    await assert.rejects(importProjectFile(await exportProjectFile(data)));
+  })()`, context);
+});
+
 test('old projects keep the previous turn display and the new option survives export', async () => {
   await vm.runInContext(`(async () => {
     assert.equal(readGameSettings(new URLSearchParams()).clearCardOnTurn, false);

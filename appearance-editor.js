@@ -20,6 +20,72 @@ let controlLayout = {};
 let artworkVersion = 0;
 let layoutSession = 0;
 const artFields = new Map();
+let projectFonts = [];
+let fontVersion = 0;
+const fontInput = document.querySelector('#font-files');
+const fontStatus = document.querySelector('#font-status');
+
+function restoreFonts(fonts = []) {
+  projectFonts = fonts;
+  fontVersion++;
+  fontStatus.textContent = '';
+  fontInput.disabled = false;
+  const list = document.querySelector('#font-list');
+  list.replaceChildren();
+  for (const select of document.querySelectorAll('select[name$="Font"]')) {
+    const saved = select.value;
+    for (const option of select.querySelectorAll('[data-project-font]')) option.remove();
+    for (const { id, name } of fonts) {
+      const option = new Option(name, id);
+      option.dataset.projectFont = '';
+      select.add(option);
+    }
+    select.value = [...select.options].some(option => option.value === saved) ? saved : 'system';
+  }
+  for (const font of fonts) {
+    const row = document.createElement('div');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.textContent = 'Удалить';
+    remove.onclick = () => {
+      if (taskList.some(task => Object.values(task?.typography ?? {}).some(style => style?.Font === font.id))) {
+        fontStatus.textContent = 'Сначала замените этот шрифт в индивидуальном оформлении заданий.';
+        return;
+      }
+      if ([...appearanceForm.querySelectorAll('select')].some(select => select.value === font.id)
+          && !confirm('Заменить этот шрифт системным и удалить его из игры?')) return;
+      restoreFonts(projectFonts.filter(item => item !== font));
+      updateAppearance();
+    };
+    row.append(font.name, remove);
+    list.append(row);
+  }
+}
+
+fontInput.onchange = async () => {
+  const version = fontVersion;
+  const files = [...fontInput.files];
+  fontInput.value = '';
+  fontInput.disabled = true;
+  fontStatus.textContent = 'Проверяем шрифты…';
+  const added = [];
+  const errors = [];
+  for (const file of files) {
+    try {
+      if (!/\.(ttf|otf|woff2?)$/i.test(file.name)) throw new Error();
+      const id = 'bingoFont' + Array.from(crypto.getRandomValues(new Uint8Array(12)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+      await new FontFace(id, await file.arrayBuffer()).load();
+      const name = file.name.replace(/\.[^.]+$/, '');
+      added.push({ id, name, file: file.slice(0, file.size, 'application/octet-stream') });
+    } catch { errors.push(file.name); }
+  }
+  if (version !== fontVersion) return;
+  restoreFonts([...projectFonts, ...added]);
+  if (added.length) updateAppearance();
+  fontStatus.textContent = errors.length ? 'Не удалось прочитать файлы — ' + errors.join(', ') : 'Шрифты добавлены в списки надписей.';
+};
 
 for (const [key, title] of Object.entries({
   panel: 'Фон центрального блока (PNG)', draw: 'Открыть (достать карточку)',
@@ -28,6 +94,7 @@ for (const [key, title] of Object.entries({
   const pngOnly = key === 'panel';
   const row = document.createElement('div');
   row.className = 'art-field';
+  row.dataset.art = key;
   row.innerHTML = `<strong>${title}</strong>
     <label class="secondary image-picker">Загрузить<input type="file" aria-label="${title}"></label>
     <button class="secondary" type="button">Убрать</button><small role="status"></small>`;
@@ -74,7 +141,7 @@ for (const [key, title] of Object.entries({
 }
 
 function restoreControls({ artwork: images = {}, layout = {} } = {}) {
-  editLayout.checked = false;
+  window.clearAppearanceSelection?.();
   layoutSession++;
   artwork = images || {};
   artworkVersion++;
@@ -87,12 +154,6 @@ document.querySelector('#reset-layout').onclick = () => {
   layoutSession++;
   updateAppearance();
 };
-window.addEventListener('hashchange', () => {
-  if (editLayout.checked && location.hash !== '#appearance') {
-    editLayout.checked = false;
-    updateAppearance(false);
-  }
-});
 window.addEventListener('message', ({ source, origin, data }) => {
   if (source !== frame.contentWindow || origin !== window.origin || data?.type !== 'bingo:layout'
       || data.session !== layoutSession) return;
@@ -106,7 +167,8 @@ window.addEventListener('message', ({ source, origin, data }) => {
 function sendAppearance(target, values) {
   target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion,
     artwork, artworkVersion, layout: controlLayout, session: layoutSession,
-    editing: target === frame.contentWindow && editLayout.checked }, appearanceOrigin());
+    fonts: projectFonts, fontVersion,
+    editing: target === frame.contentWindow && !appearanceForm.hidden && editLayout.checked }, appearanceOrigin());
 }
 
 function updateAppearance(trackChange = true) {
@@ -152,7 +214,7 @@ function resetAppearance() {
 }
 
 appearanceForm.addEventListener('input', event => {
-  if (event.target.type !== 'file') updateAppearance(event.target !== editLayout);
+  if (event.target.type !== 'file' && !event.target.dataset.coordinate) updateAppearance();
 });
 quickAvatarSize.addEventListener('input', event => {
   event.stopPropagation();

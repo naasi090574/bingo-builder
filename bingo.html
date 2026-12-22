@@ -26,6 +26,7 @@
   <script defer src="publication-owner.js"></script>
   <script defer src="editor.js"></script>
   <script defer src="appearance-editor.js"></script>
+  <script defer src="appearance-inspector.js"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
   <script defer src="tasks-editor.js"></script>
@@ -161,10 +162,30 @@
         </label>
       </form>
       <form id="appearance-settings" class="settings-form appearance-form" hidden>
+        <div id="selection" hidden>
+          <button type="button" class="secondary" id="all-settings">← Всё оформление</button>
+          <h3 id="selection-title"></h3>
+          <div class="appearance-fields" id="position-fields" hidden>
+            <label>Масштаб, %<input type="range" min="30" max="500" data-coordinate="scale"></label>
+            <label>По горизонтали, %<input type="range" min="0" max="100" step=".1" data-coordinate="x"></label>
+            <label>По вертикали, %<input type="range" min="0" max="100" step=".1" data-coordinate="y"></label>
+            <button type="button" class="secondary" id="reset-position">Сбросить размер и положение</button>
+          </div>
+        </div>
+        <details class="appearance-group" id="project-fonts">
+          <summary>Свои шрифты</summary>
+          <div class="appearance-fields">
+            <label class="secondary image-picker">Загрузить шрифты
+              <input id="font-files" type="file" accept=".ttf,.otf,.woff,.woff2" multiple>
+            </label>
+            <small>TTF, OTF, WOFF и WOFF2. Шрифты сохраняются вместе с игрой.</small>
+            <div id="font-list"></div>
+            <small role="status" id="font-status"></small>
+          </div>
+        </details>
         <details class="appearance-group" open>
           <summary>Расположение элементов</summary>
           <div class="appearance-fields">
-            <label class="choice-checkbox"><input type="checkbox" id="edit-layout">Редактировать расположение</label>
             <p>В предпросмотре перетаскивайте аватарки, кнопки, надпись и список. Меняйте размер колёсиком мыши над элементом.</p>
             <button type="button" class="secondary" id="reset-layout">Сбросить расположение</button>
           </div>
@@ -588,6 +609,10 @@
     <section class="preview" aria-labelledby="preview-title">
       <div class="preview-header">
         <h2 id="preview-title">Предпросмотр</h2>
+        <div id="preview-mode" role="group" aria-label="Режим предпросмотра" hidden>
+          <label><input type="radio" name="preview-mode" id="edit-layout" checked>Редактирование</label>
+          <label><input type="radio" name="preview-mode" id="play-layout">Игра</label>
+        </div>
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">

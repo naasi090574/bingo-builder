@@ -643,8 +643,8 @@ window.addEventListener('message', event => {
 function applyProjectGame(data) {
   settings = data.settings;
   renderGameSettings();
-  const { values, background, artwork, layout } = data.appearance;
-  applyAppearance({ values, image: background, imageVersion: 1, artwork, layout });
+  const { values, background, artwork, layout, fonts } = data.appearance;
+  applyAppearance({ values, image: background, imageVersion: 1, artwork, layout, fonts });
   applyTokens(data.tokens);
   applyAvatars(data.avatars);
   applyGameSounds(data.sounds);
@@ -658,8 +658,11 @@ async function applyPublishedProject(data) {
     loadPublishedMedia(appearance.background).catch(() => null) : Promise.resolve(null);
   const [background, artwork] = await Promise.all([openingBackground, loadPublishedMedia(appearance.artwork).catch(() => undefined)]);
   applyAppearance({ values: appearance.values, image: background, imageVersion: 1 });
-  const gameAvatars = await Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null)));
-  applyProjectGame({ ...data, appearance: { ...appearance, background, artwork }, avatars: gameAvatars });
+  const [gameAvatars, fonts] = await Promise.all([
+    Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null))),
+    Promise.all((appearance.fonts ?? []).map(font => loadPublishedMedia(font).catch(() => null))),
+  ]);
+  applyProjectGame({ ...data, appearance: { ...appearance, background, artwork, fonts: fonts.filter(Boolean) }, avatars: gameAvatars });
   if (!sounds.muted && sounds.master) {
     for (const event of ['start', 'draw']) {
       const config = sounds.events[event];

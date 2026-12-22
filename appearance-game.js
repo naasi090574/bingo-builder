@@ -200,6 +200,48 @@ function placeControls() {
   }
 }
 
+function selectPreviewElement(key, node, movable = false) {
+  const area = layoutShell.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
+  const position = movable ? {
+    x: (box.left + box.width / 2 - area.left) / area.width,
+    y: (box.top + box.height / 2 - area.top) / area.height,
+    scale: positions[key]?.scale ?? 1,
+  } : null;
+  document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
+  node.classList.add('preview-selected');
+  appearanceSource.postMessage({ type: 'bingo:select', key, position, session: editSession }, appearanceOrigin());
+}
+
+const previewTargets = [
+  ['.board-avatar-slot', 'avatar'], ['#game-title', 'title'], ['.board-heading h2', 'player'],
+  ['.winner-badge, #status, .card-text', 'text'], ['.active .badge', 'activeBadge'], ['.badge', 'idleBadge'],
+  ['#draw-title', 'drawTitle'], ['.draw-slot', 'slot'], ['.draw-panel', 'panel'],
+  ['.cell', 'cell'], ['.board', 'board'], ['.game-sound', 'sound'],
+  ['.task-text', 'task'], ['.choice-feedback', 'taskFeedback'],
+  ['.sorting-item', 'sortingItem'], ['.sorting-group', 'sortingGroup'],
+  ['.choice-option, .pair-item', 'choiceOption'], ['.choice-drop', 'choiceDrop'],
+  ['#check-choice', 'choiceCheck'], ['.task-action, .sorting-return, .sequence-return', 'taskControl'],
+  ['#task-choice', 'taskAnswer'],
+  ['#task', 'taskWindow'], ['body', 'background'],
+];
+
+function interceptPreview(event) {
+  if (!editingLayout || event.target.closest('.layout-handle')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.type !== 'pointerdown' || event.button !== 0) return;
+  for (const [selector, key] of previewTargets) {
+    const node = event.target.closest(selector);
+    if (!node) continue;
+    selectPreviewElement(key === 'avatar' ? (node.closest('.player-1') ? 'avatar1' : 'avatar2') : key, node);
+    break;
+  }
+}
+for (const type of ['pointerdown', 'mousedown', 'click', 'dblclick', 'dragstart']) {
+  window.addEventListener(type, interceptPreview, true);
+}
+
 function layoutHandle({ node, key }) {
   const handle = document.createElement('div');
   handle.className = 'layout-handle';
@@ -223,15 +265,19 @@ function layoutHandle({ node, key }) {
   handle.onpointerdown = event => {
     if (event.button !== 0) return;
     event.preventDefault();
+    selectPreviewElement(key, node, true);
     const point = center();
     drag = { x: point.x - event.clientX, y: point.y - event.clientY };
     handle.setPointerCapture(event.pointerId);
   };
   handle.onpointermove = event => {
-    if (drag) move(event.clientX + drag.x, event.clientY + drag.y, positions[key]?.scale ?? 1);
+    if (drag && (event.movementX || event.movementY)) {
+      drag.moved = true;
+      move(event.clientX + drag.x, event.clientY + drag.y, positions[key]?.scale ?? 1);
+    }
   };
   handle.onlostpointercapture = () => {
-    if (drag) save();
+    if (drag?.moved) save();
     drag = null;
   };
   handle.onwheel = event => {
@@ -239,6 +285,7 @@ function layoutHandle({ node, key }) {
     const point = center();
     const scale = (positions[key]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
     move(point.x, point.y, Math.max(.3, Math.min(5, scale)));
+    selectPreviewElement(key, node, true);
     save();
   };
   return handle;
@@ -256,7 +303,8 @@ function applyLayout(layout, editing, session) {
   }
   positions = {};
   editingLayout = Boolean(editing && appearanceSource);
-  layoutShell.inert = editingLayout;
+  document.body.classList.toggle('editing-preview', editingLayout);
+  if (!editingLayout) document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
   editSession = session;
   layoutObserver.disconnect();
   for (const control of layoutControls) {
@@ -279,8 +327,32 @@ function applyLayout(layout, editing, session) {
 }
 window.addEventListener('scroll', () => { if (editingLayout) placeControls(); });
 
-function applyAppearance({ values, image, imageVersion, artwork, artworkVersion, layout, editing, session }) {
+let currentFontVersion;
+const loadedProjectFonts = new Map();
+function applyProjectFonts(fonts = [], version) {
+  if (version !== undefined && currentFontVersion === version) return;
+  currentFontVersion = version;
+  for (const [id, face] of loadedProjectFonts) {
+    if (fonts.some(font => font.id === id)) continue;
+    document.fonts.delete(face);
+    loadedProjectFonts.delete(id);
+  }
+  for (const { id, file } of fonts) {
+    if (!projectFontId(id) || !(file instanceof Blob) || loadedProjectFonts.has(id)) continue;
+    const url = URL.createObjectURL(file);
+    const face = new FontFace(id, 'url("' + url + '")');
+    loadedProjectFonts.set(id, face);
+    document.fonts.add(face);
+    face.load().then(() => window.scheduleGameLabelFit?.()).catch(() => {
+      document.fonts.delete(face);
+      if (loadedProjectFonts.get(id) === face) loadedProjectFonts.delete(id);
+    }).finally(() => URL.revokeObjectURL(url));
+  }
+}
+
+function applyAppearance({ values, image, imageVersion, artwork, artworkVersion, layout, editing, session, fonts, fontVersion }) {
   if (!values || typeof values !== 'object') return;
+  applyProjectFonts(fonts, fontVersion);
   const { body } = document;
   const set = (key, property, value) => {
     if (value && values[key] !== defaultAppearance[key]) body.style.setProperty(property, value);
@@ -337,6 +409,13 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('message', event => {
     if (event.source !== appearanceSource || event.origin !== window.origin) return;
     if (event.data?.type === 'bingo:appearance') applyAppearance(event.data);
+    if (event.data?.type === 'bingo:deselect') {
+      document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
+    }
+    if (editingLayout && event.data?.type === 'bingo:reselect') {
+      const control = layoutControls.find(item => item.key === event.data.key);
+      if (control?.handle) selectPreviewElement(control.key, control.node, true);
+    }
   });
   appearanceSource.postMessage({ type: 'bingo:appearance-ready' }, appearanceOrigin());
 }, { once: true });

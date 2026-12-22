@@ -25,7 +25,7 @@ function captureProject() {
     settings: readEditorGameSettings(),
     avatars: [...editorAvatars],
     appearance: { values: Object.fromEntries(new FormData(appearanceForm)), background: backgroundImage,
-      artwork, layout: controlLayout, originalImageSize: originalBackgroundSize },
+      artwork, layout: controlLayout, fonts: projectFonts, originalImageSize: originalBackgroundSize },
     cards: library,
     tasks: taskList,
     tokens: normalizeTokenSettings(editedTokens),
@@ -123,6 +123,7 @@ function restoreProject(draft) {
   }
   form.elements.showBoardTitle.checked = showBoardTitle !== 'no';
   restoreAvatars(data.avatars);
+  restoreFonts(data.appearance.fonts);
   for (const [name, fallback] of Object.entries(defaultAppearance)) {
     appearanceForm.elements[name].value = data.appearance.values[name] ?? fallback;
   }
