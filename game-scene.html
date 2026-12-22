@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=instant">
   <link rel="stylesheet" href="appearance.css?v=endturn">
   <link rel="stylesheet" href="preview.css">
+  <link rel="stylesheet" href="victory.css">
   <link data-task-component="typography" rel="stylesheet" href="task-typography.css">
   <link id="component-styles" rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="task-appearance.css">
@@ -23,16 +24,21 @@
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js?v=miss3"></script>
-  <script defer src="appearance.js?v=radio1"></script>
+  <script defer src="appearance.js?v=celebrate"></script>
   <script defer src="project-validation.js?v=precision"></script>
   <script defer src="label-fit.js?v=radio1"></script>
-  <script defer src="appearance-game.js?v=radio1"></script>
+  <script defer src="appearance-game.js?v=celebrate"></script>
   <script defer src="captions-game.js?v=endturn"></script>
   <script defer src="rule-game.js?v=radio1"></script>
   <script defer src="game-components.js"></script>
-  <script defer src="app.js?v=endturn"></script>
+  <script defer src="victory.js"></script>
+  <script defer src="app.js?v=celebrate"></script>
 </head>
 <body id="preview">
+  <div id="victory-show" hidden aria-hidden="true">
+    <canvas width="1280" height="720"></canvas>
+    <div id="victory-content"><img alt="" hidden><strong></strong></div>
+  </div>
   <div class="scene-art" aria-hidden="true"></div>
   <div class="shell">
     <main>

@@ -275,6 +275,7 @@ function render(newMark) {
   } else {
     status.textContent = searchMessage();
   }
+  syncVictory(game.outcome);
 }
 
 function renderAfterMove(previousPlayer, newMark) {
@@ -442,7 +443,7 @@ function choose(button, player, index) {
     playGameSounds('match', 'taskOpen');
   }
   if (result === 'marked') {
-    const resultSound = game.outcome ? (game.outcome.winner !== null ? ['win'] : [])
+    const resultSound = game.outcome ? []
       : player !== game.player ? ['turn'] : [];
     playGameSounds('match', 'token', ...resultSound);
     renderAfterMove(player, { player, index });
@@ -454,6 +455,7 @@ function restart() {
   document.body.classList.remove('game-finished');
   status.style.removeProperty('height');
   clearTimeout(missTimer);
+  resetVictory();
   resetGameSounds();
   if (task.open && !previewingTask) task.close();
   for (const url of gameImageUrls) URL.revokeObjectURL(url);
@@ -533,7 +535,7 @@ function finishTask() {
   game.completeTask();
   taskAudio.pause();
   task.close();
-  const resultSound = game.outcome ? (game.outcome.winner !== null ? ['win'] : [])
+  const resultSound = game.outcome ? []
     : player !== game.player ? ['turn'] : [];
   playGameSounds('taskComplete', 'token', ...resultSound);
   renderAfterMove(player, { player, index });
@@ -556,13 +558,11 @@ function renderVictoryRule(mode) {
 
 victoryRule.addEventListener('change', () => {
   if (!game || !['line', 'full'].includes(victoryRule.value)) return;
-  const previousOutcome = game.outcome;
   game.setVictoryMode(victoryRule.value);
   renderVictoryRule(game.mode);
   if (game.outcome) {
     clearTimeout(missTimer);
     game.finishMiss();
-    if (game.outcome.winner !== null && game.outcome.winner !== previousOutcome?.winner) playGameSounds('win');
   }
   render();
 });

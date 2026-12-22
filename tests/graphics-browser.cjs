@@ -62,10 +62,47 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       await waitImg(game(),key,w);
       await loc('#image-dimensions').waitFor();
     }
+    async function victorySetup() {
+      await loc('#victory-design summary').click();
+      const upload=loc('[data-art=victory] input');
+      await upload.setInputFiles(resolve(root,'assets/apple.png'));
+      await page.waitForFunction(()=>artwork.victory?.name==='apple.png');
+      await loc('[data-art=victory] button').click();
+      await page.waitForFunction(()=>!artwork.victory);
+      await upload.setInputFiles(resolve(root,'assets/apple.png'));
+      await page.waitForFunction(()=>artwork.victory?.name==='apple.png');
+      const buffer=Buffer.from(await page.evaluate(()=>{
+        const c=document.createElement('canvas');
+        c.width=600;c.height=150;
+        const g=c.getContext('2d');
+        g.fillStyle='gold';g.font='bold 112px sans-serif';g.fillText('Ура!',190,110);
+        return c.toDataURL().split(',')[1];
+      }),'base64');
+      await upload.setInputFiles({name:'win.png',mimeType:'image/png',buffer});
+      await page.waitForFunction(()=>artwork.victory?.name==='win.png');
+      await loc('#preview-victory').click();
+      await game().waitForFunction(()=>victoryDemo && !game.outcome && victoryImage.naturalWidth===600);
+      for(const [key,n] of [['ArtSize','48,5'],['X','42,5'],['Y','38,5']]){
+        const field=loc('#victory'+key+' + .range-value input');
+        await field.fill(n); await field.press('Enter');
+      }
+      for(const effect of ['none','fireworks','confetti','both']){
+        await loc('[name=victoryEffect]').selectOption(effect);
+        await game().waitForFunction(e=>victoryStyle.victoryEffect===e,effect);
+        await game().waitForFunction(expected=>victoryCanvas.getContext('2d').getImageData(0,0,1280,720).data.some(v=>v)!==expected,effect==='none');
+      }
+      await loc('#preview-victory').click();
+      await game().waitForFunction(()=>victoryShow.hidden && !game.outcome);
+      await loc('#victory-design summary').click();
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    }
     async function checkFinish(frame) {
       await frame.evaluate(()=>{
         restart();
         game.tasksEnabled=false;
+        window.winCount=0;
+        const play=playGameSounds;
+        playGameSounds=(...keys)=>{if(keys.includes('win')) window.winCount++;play(...keys);};
         for(let i=0;i<game.size-1;i++) game.boards[0][i].marked=true;
         game.decks[0]=[game.boards[0][game.size-1].card];
         drawButton.click();
@@ -76,11 +113,21 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       const initial=await positions();
       await frame.evaluate(()=>boards.children[0].querySelectorAll('.cell')[game.size-1].click());
       await frame.waitForFunction(()=>game.outcome?.winner===0 && status.dataset.message==='win');
+      await frame.waitForFunction(()=>victoryImage.naturalWidth===600 && !victoryShow.hidden);
+      assert.deepEqual(await frame.evaluate(()=>{
+        const anim= victoryContent.getAnimations()[0];
+        render();
+        return [window.winCount,anim===victoryContent.getAnimations()[0],victoryGreeting.textContent.includes(playerNames[0]),
+          victoryStyle.victoryEffect,victoryStyle.victoryArtSize,victoryStyle.victoryX,victoryStyle.victoryY,
+          Math.round(victoryImage.offsetWidth/victoryImage.offsetHeight)];
+      }),[1,true,true,'both',48.5,42.5,38.5,4]);
       assert.equal(await frame.locator('.badge:visible,[data-caption^="caption:badge"]:visible,.winner-badge').count(),0);
       assert.equal(await frame.locator('.cell.winning').count(),await frame.evaluate(()=>game.size));
       assert.deepEqual(await positions(),initial);
       await frame.locator('#reset').click();
       await frame.waitForFunction(()=>!game.outcome && status.dataset.message==='clearDraw');
+      assert.equal(await frame.evaluate(()=>victoryShow.hidden && victoryContent.getAnimations().length===0 &&
+        !victoryCanvas.getContext('2d').getImageData(0,0,1280,720).data.some(v=>v)),true);
       assert.equal(await frame.locator('.badge:visible').count(),2);
       await waitImg(frame,'badge1',431);
       await waitImg(frame,'badge2',442);
@@ -129,6 +176,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     }
     for (const n of [0,1]) await loc('[data-player-avatar="'+n+'"] input').setInputFiles(resolve(root,'assets/apple.png'));
     await game().waitForFunction(()=>document.querySelectorAll('.board-avatar').length===2);
+    await victorySetup();
     await select('player1');
     const before=await geometry(game());
     await upload('player1','player1',401);
@@ -200,7 +248,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     await loc('a[href="#projects"]').click();
     await page.getByText('Создать копию',{exact:true}).first().click();
     await page.waitForFunction(()=>savedProjects.length===2);
-    assert.equal(await page.evaluate(()=>Object.keys(savedProjects[1].data.appearance.artwork).length),9);
+    assert.equal(await page.evaluate(()=>Object.keys(savedProjects[1].data.appearance.artwork).length),10);
     backup=await page.evaluate(async id=>{
       // Exercise the real publication packer against a local test transport.
       const files=[], hashes=[];
@@ -221,7 +269,9 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       finally { window.fetch=original; }
     },id);
     const embed=await context.newPage();
-    await embed.goto(base+'game-stage.js');
+    // Serve a local host page with a different origin, as in a presentation embed.
+    await embed.route('https://presentation.invalid/', route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+    await embed.goto('https://presentation.invalid/');
     await embed.setContent('<iframe width="740" height="490" src="'+base+'game.html?published='+id+'"></iframe>');
     await embed.frameLocator('iframe').frameLocator('#scene').locator(img('placeholder')).waitFor();
     const live=embed.frame({url:/game-scene/});

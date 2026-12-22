@@ -126,7 +126,7 @@ let appliedArtVersion = null;
 function applyArtwork(images, version) {
   if (version !== undefined && appliedArtVersion === version) return;
   appliedArtVersion = version;
-  for (const key of [...Object.keys(captionArtNames), 'panel', 'draw', 'reset', 'soundOn', 'soundOff']) {
+  for (const key of [...Object.keys(captionArtNames), 'victory', 'panel', 'draw', 'reset', 'soundOn', 'soundOff']) {
     if (artUrls.has(key)) URL.revokeObjectURL(artUrls.get(key));
     artUrls.delete(key);
     const file = images?.[key];
@@ -542,7 +542,7 @@ function applyProjectFonts(fonts = [], version) {
   }
 }
 
-function applyAppearance({ values, image, imageVersion, artwork, artworkVersion, layout, editing, session, fonts, fontVersion, captions }) {
+function applyAppearance({ values, victoryPreview, image, imageVersion, artwork, artworkVersion, layout, editing, session, fonts, fontVersion, captions }) {
   if (!values || typeof values !== 'object') return;
   applyProjectFonts(fonts, fontVersion);
   const { body } = document;
@@ -598,6 +598,7 @@ function applyAppearance({ values, image, imageVersion, artwork, artworkVersion,
   updateAvatars(values);
   setFieldCaptions(captions, values);
   applyLayout(layout, editing, session);
+  configureVictory(values, victoryPreview);
   window.scheduleGameLabelFit?.();
 
 }

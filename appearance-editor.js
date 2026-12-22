@@ -113,11 +113,12 @@ window.addEventListener('message', ({ origin, source, data }) => {
 
 for (const [key, title] of Object.entries({
   ...captionArtNames,
+  victory: 'Победная надпись (PNG)',
   panel: 'Фон центрального блока (PNG)', draw: 'Открыть (достать карточку)',
   reset: 'Начать заново', soundOn: 'Звук включён', soundOff: 'Звук выключен',
 })) {
   const graphic = Object.hasOwn(captionArtNames, key);
-  const pngOnly = key === 'panel' || graphic;
+  const pngOnly = key === 'panel' || key === 'victory' || graphic;
   const row = document.createElement('div');
   row.className = 'art-field';
   row.dataset.art = key;
@@ -140,6 +141,7 @@ for (const [key, title] of Object.entries({
     group.querySelector('.caption-art').prepend(row);
     document.querySelector('#caption-formats').append(group);
   }
+  else if (key === 'victory') document.querySelector('#victory-upload').append(row);
   else if (key === 'panel') panelArtFields.before(row);
   else document.querySelector('#control-images').append(row);
   const input = row.querySelector('input');
@@ -147,7 +149,7 @@ for (const [key, title] of Object.entries({
   const message = row.querySelector('small');
   input.accept = pngOnly ? 'image/png' : 'image/png,image/jpeg,image/webp';
   function refresh() {
-    if (graphic) {
+    if (graphic || key === 'victory') {
       input.parentNode.firstChild.nodeValue = artwork[key] ? 'Заменить' : 'Загрузить';
       remove.textContent = 'Удалить';
     }
@@ -176,7 +178,7 @@ for (const [key, title] of Object.entries({
     const url = URL.createObjectURL(file);
     try {
       if (!input.accept.split(',').includes(file.type)) throw new Error();
-      if (graphic) {
+      if (graphic || key === 'victory') {
         const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
         if (header.join() !== '137,80,78,71,13,10,26,10') throw new Error();
       }
@@ -195,6 +197,7 @@ for (const [key, title] of Object.entries({
 }
 
 function restoreControls({ artwork: images = {}, layout = {}, captions = {} } = {}) {
+  setVictoryPreview(false);
   fieldCaptions = captions;
   window.clearAppearanceSelection?.();
   layoutSession++;
@@ -219,10 +222,28 @@ window.addEventListener('message', ({ source, origin, data }) => {
   }
 });
 
+const victoryButton = document.querySelector('#preview-victory');
+const victoryDesign = document.querySelector('#victory-design');
+function setVictoryPreview(active) {
+  victoryButton.setAttribute('aria-pressed', String(active));
+  victoryButton.textContent = active ? 'Скрыть победу' : 'Показать победу';
+}
+victoryButton.onclick = () => {
+  setVictoryPreview(victoryButton.getAttribute('aria-pressed') !== 'true');
+  updateAppearance(false);
+};
+victoryDesign.ontoggle = () => {
+  if (!victoryDesign.open && victoryButton.getAttribute('aria-pressed') === 'true') {
+    setVictoryPreview(false);
+    updateAppearance(false);
+  }
+};
 function sendAppearance(target, values) {
+  if (appearanceForm.hidden || victoryDesign.classList.contains('unrelated')) setVictoryPreview(false);
   target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion,
     artwork, artworkVersion, layout: controlLayout, session: layoutSession,
     fonts: projectFonts, fontVersion, captions: fieldCaptions,
+    victoryPreview: target === frame.contentWindow && victoryButton.getAttribute('aria-pressed') === 'true',
     captionShortcut: target === frame.contentWindow && appearanceForm.hidden,
     editing: target === frame.contentWindow && !appearanceForm.hidden && editLayout.checked }, appearanceOrigin());
 }

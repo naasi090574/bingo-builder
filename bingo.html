@@ -18,7 +18,7 @@
   <script defer src="tasks.js?v=precision"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
-  <script defer src="appearance.js?v=radio1"></script>
+  <script defer src="appearance.js?v=celebrate"></script>
   <script defer src="project-validation.js?v=precision"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
@@ -26,7 +26,7 @@
   <script defer src="publication-owner.js"></script>
   <script defer src="game-stage.js"></script>
   <script defer src="editor.js"></script>
-  <script defer src="appearance-editor.js?v=radio1"></script>
+  <script defer src="appearance-editor.js?v=celebrate"></script>
   <script defer src="appearance-inspector.js?v=radio1"></script>
   <script defer src="captions-editor.js?v=radio1"></script>
   <script defer src="avatar-editor.js"></script>
@@ -223,6 +223,25 @@
             <button type="button" class="secondary" id="reset-position">Сбросить размер и положение</button>
           </div>
         </div>
+        <details class="appearance-group" id="victory-design">
+          <summary>Оформление победы</summary>
+          <div class="appearance-fields">
+            <div id="victory-upload"></div>
+            <label class="range-setting"><span>Размер надписи</span><output for="victoryArtSize"></output>
+              <input id="victoryArtSize" name="victoryArtSize" type="range" min="5" max="100" value="55" data-unit="%"></label>
+            <label class="range-setting"><span>По горизонтали</span><output for="victoryX"></output>
+              <input id="victoryX" name="victoryX" type="range" min="0" max="100" value="50" data-unit="%"></label>
+            <label class="range-setting"><span>По вертикали</span><output for="victoryY"></output>
+              <input id="victoryY" name="victoryY" type="range" min="0" max="100" value="45" data-unit="%"></label>
+            <label>Праздничные эффекты<select name="victoryEffect">
+              <option value="confetti">Конфетти</option>
+              <option value="fireworks">Фейерверк</option>
+              <option value="both">Конфетти и фейерверк</option>
+              <option value="none">Без эффектов</option>
+            </select></label>
+            <button type="button" class="secondary" id="preview-victory" aria-pressed="false">Показать победу</button>
+          </div>
+        </details>
         <details class="appearance-group" id="project-fonts">
           <summary>Свои шрифты</summary>
           <div class="appearance-fields">
@@ -688,7 +707,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html?v=endturn#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=celebrate#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>

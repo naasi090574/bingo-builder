@@ -175,6 +175,7 @@ function setCaptionPosition(layout, key, info, position) {
 }
 
 const defaultAppearance = {
+  victoryEffect: 'confetti', victoryArtSize: '55', victoryX: '50', victoryY: '45',
   badgeScope: 'shared',
   ...Object.fromEntries(Object.keys(captionArtNames).flatMap(key => [
     [key + 'Mode', 'text'], [key + 'Opacity', '100'], [key + 'Visible', 'yes'],

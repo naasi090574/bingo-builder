@@ -66,6 +66,15 @@ require('node:test')('Exact values across Bingo editor panels, modal tasks and s
     await exact('#master-sound','44,3');
     await page.evaluate(()=>document.querySelectorAll('#sound-events details').forEach(d=>d.open=true));
     await exact('#sound-draw-volume','41.6');
+    const win=page.locator('[data-sound=win]');
+    for (const name of ['back_001.ogg','a_place_i_call_home.ogg']){
+      await win.locator('input[type=file]').setInputFiles(resolve(__dirname,'../assets/audio/'+name));
+      await page.waitForFunction(name=>editedSounds.events.win.upload?.name===name,name);
+    }
+    await exact('#sound-win-volume','37,5');
+    await win.locator('[data-listen]').click();
+    await page.waitForFunction(()=>!sampleSound.audio.paused && sampleSound.audio.currentTime>0);
+    await win.locator('[data-stop]').click();
     assert.equal(await scene.evaluate(()=>game===window.previousMatch),true);
     await open('tasks');
     for(const type of ['count','memory','magic','missing','oral']){
@@ -104,6 +113,7 @@ require('node:test')('Exact values across Bingo editor panels, modal tasks and s
     assert.equal(await number('#master-sound').inputValue(),'44,3');
     const saved=await page.evaluate(async()=>{
       const data=await importProjectFile(await exportProjectFile(captureProject()));
+      if(data.sounds.events.win.upload?.name!=='a_place_i_call_home.ogg' || data.sounds.events.win.volume!==37.5) throw Error('Victory sound not restored');
       const {values,layout,captions}=data.appearance;
       const title=layout['caption:titleImage'];
       return [values.avatarSize,values.boardDim,values.titleSpacing,values.titleSize,values.drawPanelOffsetX,values.cellRadius,
