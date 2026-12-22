@@ -245,6 +245,9 @@ function layoutHandle({ node, key }) {
 }
 
 const layoutObserver = new ResizeObserver(placeControls);
+function refreshControlLayout() {
+  if (editingLayout || layoutShell.classList.contains('has-avatars') || Object.keys(positions).length) placeControls();
+}
 function applyLayout(layout, editing, session) {
   const hasAvatars = layoutShell.classList.contains('has-avatars');
   if (!hasAvatars && !editing && !editingLayout && !Object.keys(positions).length && !Object.keys(layout || {}).length) {
@@ -328,10 +331,12 @@ function applyAppearance({ values, image, imageVersion, artwork, artworkVersion,
 
 }
 
-if (appearanceSource && !new URLSearchParams(window.location.search).has('published')) {
+// Wait for app.js to initialize the game and avatar state before requesting a preview.
+document.addEventListener('DOMContentLoaded', () => {
+  if (!appearanceSource || new URLSearchParams(window.location.search).has('published')) return;
   window.addEventListener('message', event => {
     if (event.source !== appearanceSource || event.origin !== window.origin) return;
     if (event.data?.type === 'bingo:appearance') applyAppearance(event.data);
   });
   appearanceSource.postMessage({ type: 'bingo:appearance-ready' }, appearanceOrigin());
-}
+}, { once: true });
