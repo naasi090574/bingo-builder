@@ -176,10 +176,76 @@ let editingLayout = false;
 let editSession;
 const limitPosition = (value, size) => Math.min(1 - size / 2, Math.max(size / 2, value));
 
+const boardPortraits = [];
+// Keep the old custom avatar coordinates dormant in round portrait mode.
+function layoutKey(key) {
+  return /^avatar[12]$/.test(key) && avatarModes[key+'Mode'] !== 'custom' ? key+'Round' : key;
+}
+// These nodes are recreated during a turn. Save their visual slot, not the card identity.
+let activePart;
+const placedParts = new Set();
+const partSelectors = new Map();
+function clearPart() {
+  activePart?.handle.remove();
+  activePart = null;
+}
+function placeParts() {
+  document.body.classList.toggle('adjust-art', Boolean(positions['part:background:0'] || editingLayout && activeImageUrl));
+  for (const node of placedParts) node.style.removeProperty('transform');
+  placedParts.clear();
+  const area = layoutShell.getBoundingClientRect();
+  for (const [type, selector] of partSelectors) {
+    const prefix = 'part:' + type + ':';
+    if (!Object.keys(positions).some(k => k.startsWith(prefix))) continue;
+    document.querySelectorAll(selector).forEach((node,index) => {
+      const p = positions[prefix + index];
+      if (!p || !node.offsetWidth) return;
+      const rect = node.getBoundingClientRect();
+      const parentScale = node.parentElement.closest('.board,.draw-panel,#task-choice,.task-sheet')?.style.transform ? rect.width / parseFloat(getComputedStyle(node).width) || 1 : 1;
+      const dx = area.left + p.x * area.width - rect.left - rect.width / 2;
+      const dy = area.top + p.y * area.height - rect.top - rect.height / 2;
+      node.style.transform = `translate(${dx/parentScale}px,${dy/parentScale}px) scale(${p.scale})`;
+      placedParts.add(node);
+    });
+  }
+  if (!activePart) return;
+  const {node,handle} = activePart;
+  if (!editingLayout || !node.isConnected || !node.classList.contains('preview-selected')) return clearPart();
+  const {left,top,width,height} = node.getBoundingClientRect();
+  Object.assign(handle.style, {left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+}
+function selectPart(type,node,event) {
+  const selector = partSelectors.get(type);
+  const index = [...document.querySelectorAll(selector)].indexOf(node);
+  const key = 'part:' + type + ':' + index;
+  if (activePart?.node !== node) {
+    clearPart();
+    const handle = layoutHandle({node,key});
+    handle.classList.add('part-hit');
+    node.closest('dialog')?.append(handle);
+    activePart = {key,node,handle};
+    selectPreviewElement(key,node,true);
+    handle.classList.add('preview-selected');
+    placeParts();
+  }
+  if (event) activePart.handle.onpointerdown(event);
+}
 function placeControls() {
+  placeParts();
+  for (const {key, player, node: custom} of avatarControls) {
+    const node = custom.hidden && boards.children[player-1]?.querySelector('.board-avatar');
+    const old = boardPortraits.find(item => item.key === key);
+    if (old && (old.node !== node || !!old.handle !== editingLayout)) {
+      if (old.handle) old.handle.remove();
+      boardPortraits.splice(boardPortraits.indexOf(old), 1);
+    }
+    if (node && !boardPortraits.some(item => item.key === key)) {
+      boardPortraits.push({key, node, handle: editingLayout && layoutHandle({key,node})});
+    }
+  }
   const area = layoutShell.getBoundingClientRect();
   if (!area.width || !area.height) return;
-  for (const { key, node, handle, player } of layoutControls) {
+  for (const { key, node, handle, player } of [...layoutControls,...boardPortraits]) {
     if (node.hidden) continue;
     if (player) {
       const board = layoutShell.querySelector('.player-' + player)?.getBoundingClientRect();
@@ -187,7 +253,7 @@ function placeControls() {
       node.style.top = (board ? board.top - area.top + 6 : area.height / 4) + 'px';
     }
     node.style.removeProperty('transform');
-    const position = positions[key];
+    const position = positions[layoutKey(key)];
     if (key === 'rule') {
       const { width, height } = captionSize(position);
       const slot = node.parentElement.getBoundingClientRect();
@@ -202,7 +268,8 @@ function placeControls() {
       const y = limitPosition(position.y, rect.height * scale / area.height);
       const dx = area.left + x * area.width - rect.left - rect.width / 2;
       const dy = area.top + y * area.height - rect.top - rect.height / 2;
-      node.style.transform = `translate(${dx}px,${dy}px) scale(${scale})`;
+      const parentScale = node.closest('.board,.draw-panel')?.style.transform ? rect.width / parseFloat(getComputedStyle(node).width) || 1 : 1;
+      node.style.transform = `translate(${dx/parentScale}px,${dy/parentScale}px) scale(${scale})`;
     }
     if (handle) {
       const { left, top, width, height } = node.getBoundingClientRect();
@@ -213,17 +280,18 @@ function placeControls() {
 }
 
 function selectPreviewElement(key, node, movable = false) {
+  if (activePart?.key !== key) clearPart();
   window.endOtherCaptionPreview?.(key);
   const area = layoutShell.getBoundingClientRect();
   const box = node.getBoundingClientRect();
   const position = movable ? {
     x: (box.left + box.width / 2 - area.left) / area.width,
     y: (box.top + box.height / 2 - area.top) / area.height,
-    ...captionSize(captionPosition(positions, key, captionInfo(key))),
+    ...captionSize(captionPosition(positions, layoutKey(key), captionInfo(key))),
   } : null;
   document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
   node.classList.add('preview-selected');
-  const hit = key === 'rule' ? layoutControls.find(control => control.key === key).handle : captionObjects.get(key)?.handle;
+  const hit = [...boardPortraits,...layoutControls].find(control => control.key === key)?.handle ?? captionObjects.get(key)?.handle;
   if (hit) hit.classList.add('preview-selected');
   appearanceSource.postMessage({ type: 'bingo:select', key, position, session: editSession,
     caption: window.captionInfo?.(key) }, appearanceOrigin());
@@ -241,6 +309,14 @@ const previewTargets = [
   ['#task-choice', 'taskAnswer'],
   ['#task', 'taskWindow'], ['body', 'background'],
 ];
+
+partSelectors.set('background','.scene-art');
+for (const type of ['board','panel','slot','cell','taskWindow','taskAnswer','task','taskFeedback','choiceDrop','choiceOption','choiceCheck','taskControl','sortingGroup','sortingItem']) {
+  partSelectors.set(type, type === 'taskWindow' ? '#task .task-sheet' : previewTargets.find(item=>item[1]===type)[0]);
+}
+new MutationObserver(() => {
+  if (activePart || Object.keys(positions).some(k=>k.startsWith('part:task') || k.startsWith('part:choice') || k.startsWith('part:sorting'))) placeParts();
+}).observe(document.querySelector('#task'), {childList:true, subtree:true, attributes:true, attributeFilter:['open','hidden']});
 
 // Use panel-relative coordinates. Neither the artwork nor its handles participate in grid sizing.
 const panelTools = document.querySelector('.panel-art-tools');
@@ -283,6 +359,11 @@ panelTools.addEventListener('pointermove', event => {
     values[key] = value;
     document.body.style.setProperty(property, value + '%');
   }
+  if (!panelDrag.values && Math.hypot(event.clientX-x,event.clientY-y)<3) return;
+  if (/^[ns][ew]$/.test(action)) {
+    change('panelArtWidth', dx * (action.endsWith('e') ? 2 : -2));
+    change('panelArtHeight', dy * (action.startsWith('s') ? 2 : -2));
+  }
   if (action === 'width') change('panelArtWidth', dx * 2);
   if (action === 'height') change('panelArtHeight', dy * 2);
   if (action === 'move') {
@@ -291,6 +372,7 @@ panelTools.addEventListener('pointermove', event => {
   }
   keepPanelArtInsideScene();
   panelDrag.values = values;
+  appearanceSource.postMessage({type:'bingo:panel-moving', values, session:editSession}, appearanceOrigin());
 });
 panelTools.addEventListener('lostpointercapture', event => {
   if (panelDrag?.id !== event.pointerId) return;
@@ -300,6 +382,8 @@ panelTools.addEventListener('lostpointercapture', event => {
 });
 
 function interceptPreview(event) {
+  if (event.target.closest('#rule-options')) return;
+  if (editingLayout && event.type === 'pointerdown') closeRules();
   if (!editingLayout || event.target.closest('.layout-handle, [data-art-drag]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -308,6 +392,16 @@ function interceptPreview(event) {
   for (const [selector, key] of previewTargets) {
     const node = event.target.closest(selector);
     if (!node) continue;
+    if (key === 'background') {
+      const art = document.querySelector('.scene-art');
+      if (art.offsetWidth) return selectPart(key,art,event);
+      selectPreviewElement(key,node);
+      return;
+    }
+    if (partSelectors.has(key)) {
+      const target = key === 'taskWindow' ? node.querySelector('.task-sheet') : node;
+      return selectPart(key,target,event);
+    }
     selectPreviewElement(key === 'avatar' ? (node.closest('.player-1') ? 'avatar1' : 'avatar2') : key, node);
     break;
   }
@@ -320,7 +414,8 @@ function layoutHandle({ node, key }) {
   const handle = document.createElement('div');
   handle.className = 'layout-handle';
   document.body.append(handle);
-  if (key === 'rule' || captionInfo(key)?.art || captionInfo(key)?.badge) {
+  handle.dataset.control = key;
+  {
     if (key === 'rule') handle.classList.add('rule-hit');
     const grips = ['nw','ne','sw','se'];
     if (key === 'rule') grips.push('e','s');
@@ -338,14 +433,15 @@ function layoutHandle({ node, key }) {
   }
   function move(x, y, scale) {
     const info = captionInfo(key);
-    const slot = placementKey(key, info);
+    const slot = placementKey(layoutKey(key), info);
     const area = layoutShell.getBoundingClientRect();
-    setCaptionPosition(positions, key, info, { ...positions[slot], x: (x - area.left) / area.width,
+    setCaptionPosition(positions, layoutKey(key), info, { ...positions[slot], x: (x - area.left) / area.width,
       y: (y - area.top) / area.height, scale });
     placeControls();
     const actual = center();
-    setCaptionPosition(positions, key, info, { ...positions[slot], x: (actual.x - area.left) / area.width,
+    setCaptionPosition(positions, layoutKey(key), info, { ...positions[slot], x: (actual.x - area.left) / area.width,
       y: (actual.y - area.top) / area.height });
+    appearanceSource.postMessage({type:'bingo:moving', key, position:positions[slot], session:editSession}, appearanceOrigin());
   }
   function save() {
     appearanceSource.postMessage({ type: 'bingo:layout', session: editSession, layout: positions }, appearanceOrigin());
@@ -356,17 +452,21 @@ function layoutHandle({ node, key }) {
     // Rebuilding an already open inspector can scroll the iframe mid-drag.
     if (!node.classList.contains('preview-selected')) selectPreviewElement(key, node, true);
     const point = center();
-    const slot = placementKey(key, captionInfo(key));
-    drag = { x: point.x - event.clientX, y: point.y - event.clientY, point, slot,
+    const slot = placementKey(layoutKey(key), captionInfo(key));
+    drag = { id:event.pointerId, screenX:event.screenX, screenY:event.screenY,
+      zoom:window.frameElement?.getBoundingClientRect().width/innerWidth || 1, x: point.x - event.clientX, y: point.y - event.clientY, point, slot,
       corner: event.target.dataset.corner, ...captionSize(positions[slot]) };
     handle.setPointerCapture(event.pointerId);
   };
   handle.onpointermove = event => {
-    if (drag && (event.movementX || event.movementY)) {
+    if (drag && drag.id === event.pointerId) {
+      const deltaX = (event.screenX-drag.screenX)/drag.zoom;
+      const deltaY = (event.screenY-drag.screenY)/drag.zoom;
+      if (!drag.moved && Math.hypot(deltaX,deltaY)<3) return;
       drag.moved = true;
-      if (!drag.corner) return move(event.clientX + drag.x, event.clientY + drag.y, drag.scale);
-      const dx = event.clientX - drag.point.x;
-      const dy = event.clientY - drag.point.y;
+      if (!drag.corner) return move(drag.point.x + deltaX, drag.point.y + deltaY, drag.scale);
+      const dx = deltaX - drag.x;
+      const dy = deltaY - drag.y;
       const resize = value => Math.max(.1, Math.min(5, value));
       if (key === 'rule' || (drag.free && captionInfo(key)?.picture)) {
         positions[drag.slot] = { ...positions[drag.slot], free: true,
@@ -382,14 +482,6 @@ function layoutHandle({ node, key }) {
   handle.onlostpointercapture = () => {
     if (drag?.moved) save();
     drag = null;
-  };
-  handle.onwheel = event => {
-    event.preventDefault();
-    const point = center();
-    const scale = (positions[placementKey(key, captionInfo(key))]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
-    move(point.x, point.y, Math.max(.3, Math.min(5, scale)));
-    if (!node.classList.contains('preview-selected')) selectPreviewElement(key, node, true);
-    save();
   };
   return handle;
 }
@@ -407,7 +499,7 @@ function applyLayout(layout, editing, session) {
   }
   positions = {};
   for (const [key, p] of Object.entries(layout ?? {})) {
-    if (key.startsWith('caption:') && p && [p.x, p.y, p.scale].every(Number.isFinite)
+    if ((key.startsWith('caption:') || key.startsWith('part:') || /^avatar[12]Round$/.test(key)) && p && [p.x, p.y, p.scale].every(Number.isFinite)
         && p.scale >= .3 && p.scale <= 5) positions[key] = { ...p };
   }
   editingLayout = Boolean(editing && appearanceSource);
@@ -528,10 +620,18 @@ document.addEventListener('DOMContentLoaded', () => {
       applyAppearance(event.data);
     }
     if (event.data?.type === 'bingo:deselect') {
+      clearPart();
       document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
     }
     if (editingLayout && event.data?.type === 'bingo:reselect') {
-      const control = layoutControls.find(item => item.key === event.data.key);
+      if (event.data.key?.startsWith('part:')) {
+        const [,type,index] = event.data.key.split(':');
+        const node = document.querySelectorAll(partSelectors.get(type))[index];
+        clearPart();
+        if (node) selectPart(type,node);
+        return;
+      }
+      const control = [...boardPortraits,...layoutControls].find(item => item.key === event.data.key);
       if (control?.handle) selectPreviewElement(control.key, control.node, true);
       else {
         captionPreview = event.data;

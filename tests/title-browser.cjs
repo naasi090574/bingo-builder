@@ -59,7 +59,8 @@ require('node:test')('PNG title, editing, project round-trip and embedded public
     const target = scene.locator(handle);
     await target.hover();
     await page.mouse.wheel(0, -100);
-    await game.waitForFunction(sel => document.querySelector(sel).style.transform === 'scale(1.3)', title);
+    await page.waitForTimeout(150);
+    assert.equal(await game.locator(title).evaluate(n=>n.style.transform),'scale(1.2)');
     const box = await target.boundingBox();
     await target.hover();
     await page.mouse.down();

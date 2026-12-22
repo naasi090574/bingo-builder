@@ -2,6 +2,25 @@
 
 const captionFields = document.querySelector('#caption-fields');
 const rulePanel = document.querySelector('#rule-fields');
+const menuPanel = document.querySelector('#menu-fields');
+const menuPreview = document.querySelector('#preview-menu');
+menuPreview.onclick = () => sendCaptionAction('toggle-menu', 'rule');
+window.addEventListener('message', ({source,origin,data}) => {
+  if (source !== frame.contentWindow || origin !== window.origin || data?.type !== 'bingo:menu-state') return;
+  menuPreview.textContent = data.open ? 'Скрыть список' : 'Показать список';
+});
+document.querySelector('#ginger-menu').onclick = () => {
+  const palette = { MenuFill: '#fffaf1', MenuOpacity: '100', MenuBorder: '#c38b50',
+    MenuThickness: '1', MenuText: '#78451f', MenuArrow: '#78451f', MenuSelected: '#f2dcbd', MenuRadius: '12' };
+  for (const [field, value] of Object.entries(palette)) {
+    const input = captionInput(field);
+    input.value = value;
+    if (input.type === 'range') input.previousElementSibling.value = value + input.dataset.unit;
+  }
+  fieldCaptions = { ...fieldCaptions, rule: { ...fieldCaptions.rule, ...palette } };
+  updateAppearance();
+  sendCaptionAction('show-menu', 'rule');
+};
 function syncRuleBorder() {
   const off = captionInput('BoxFrame').value === 'off';
   for (const field of ['BoxBorder', 'BoxThickness', 'BoxBorderOpacity']) {
@@ -14,7 +33,8 @@ for (const [field, [label, initial, max, unit]] of Object.entries(ruleFields)) {
     ? `<output for="${id}"></output><input type="range" min="0" max="${max}" data-unit="${unit || ' пкс'}"`
     : '<input type="color"';
   const kind = max ? 'range-setting' : 'color-setting';
-  rulePanel.insertAdjacentHTML('beforeend', `<label class="${kind}"><span>${label}</span> ${control} id="${id}" data-field="${field}" value="${initial}"></label>`);
+  const panel = field.startsWith('Menu') ? menuPanel : rulePanel;
+  panel.insertAdjacentHTML('beforeend', `<label class="${kind}"><span>${label}</span> ${control} id="${id}" data-field="${field}" value="${initial}"></label>`);
 }
 const formats = document.querySelector('#caption-formats');
 const dimensions = document.querySelector('#image-dimensions');
@@ -108,7 +128,7 @@ function openCaptionFields(key, info) {
   selectedCaption = info;
   captionList.value = key;
   const rule = key === 'rule';
-  rulePanel.hidden = !rule;
+  rulePanel.hidden = menuPanel.hidden = !rule;
   if (rule) captionFields.before(positionFields);
   else if (positionFields.nextElementSibling === captionFields) captionFields.after(positionFields);
   document.querySelector('#keep-ratio').parentElement.hidden = rule;

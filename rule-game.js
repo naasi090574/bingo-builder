@@ -27,13 +27,20 @@ function syncRuleControl(data, previewMode) {
       : typographyValue('text', 'Color', raw) || (field === 'BoxFill' ? 'var(--draw-panel-color, var(--panel))' : fallback);
     ruleControl.style.setProperty('--' + field, value);
   }
-  if (editingLayout || data?.hidden || ruleButton.disabled) closeRules();
+  if (data?.hidden || ruleButton.disabled) closeRules();
+  else if (!ruleOptions.hidden) positionRules();
 }
 
+function reportMenu() {
+  if (location.hash === '#preview') appearanceSource?.postMessage({type:'bingo:menu-state',open:!ruleOptions.hidden}, appearanceOrigin());
+}
 function closeRules() {
+  if (ruleOptions.hidden) return;
+  ruleOptions.hidePopover?.();
   ruleOptions.hidden = true;
   ruleButton.setAttribute('aria-expanded', 'false');
   ruleButton.removeAttribute('aria-activedescendant');
+  reportMenu();
 }
 function highlightRule(index) {
   ruleIndex = Math.max(0, Math.min(ruleItems.length - 1, index));
@@ -45,22 +52,37 @@ function highlightRule(index) {
     ruleOptions.scrollTop = active.offsetTop + active.offsetHeight - ruleOptions.clientHeight;
   }
 }
-function openRules() {
-  if (editingLayout || ruleButton.disabled) return;
+function positionRules() {
   const rect = ruleButton.getBoundingClientRect();
-  const scale = rect.height / ruleButton.offsetHeight || 1;
+  const scale = rect.width / parseFloat(getComputedStyle(ruleControl).width) || 1;
   const below = innerHeight - rect.bottom;
   const above = rect.top;
-  ruleOptions.hidden = false;
+  if (ruleOptions.showPopover) {
+    ruleOptions.style.width = rect.width / scale + 'px';
+    ruleOptions.style.transform = 'scale(' + scale + ')';
+    ruleOptions.style.left = rect.left + 'px';
+  }
   ruleOptions.style.maxHeight = 'none';
   const upwards = below < ruleOptions.offsetHeight * scale + 8 && above > below;
   ruleOptions.classList.toggle('above', upwards);
   ruleOptions.style.maxHeight = Math.max(1, (upwards ? above : below) / scale - 8) + 'px';
+  if (ruleOptions.showPopover) {
+    ruleOptions.style.bottom = 'auto';
+    ruleOptions.style.top = (upwards ? rect.top - ruleOptions.getBoundingClientRect().height - 4 : rect.bottom + 4) + 'px';
+  }
+}
+function openRules() {
+  if (ruleButton.disabled || captionData.rule?.hidden) return;
+  ruleOptions.hidden = false;
+  ruleOptions.showPopover?.();
+  positionRules();
   ruleButton.setAttribute('aria-expanded', 'true');
   highlightRule(ruleItems.findIndex(item => item.dataset.mode === victoryRule.value));
+  reportMenu();
 }
 function chooseRule(item) {
   closeRules();
+  if (editingLayout) return;
   ruleButton.focus({ preventScroll: true });
   if (item.dataset.mode === victoryRule.value) return;
   victoryRule.value = item.dataset.mode;
@@ -91,4 +113,11 @@ ruleButton.onkeydown = event => {
 document.addEventListener('pointerdown', event => {
   if (!ruleOptions.hidden && !ruleControl.contains(event.target)) closeRules();
 }, true);
-window.addEventListener('blur', closeRules);
+window.addEventListener('blur', () => { if (!editingLayout) closeRules(); });
+window.addEventListener('message', ({source,origin,data}) => {
+  if (source !== appearanceSource || origin !== window.origin) return;
+  if (data?.type === 'bingo:deselect') closeRules();
+  if (!editingLayout || data?.key !== 'rule') return;
+  if (data.type === 'bingo:toggle-menu' && !ruleOptions.hidden) closeRules();
+  else if (['bingo:toggle-menu','bingo:show-menu'].includes(data.type)) openRules();
+});

@@ -164,7 +164,7 @@ function validateDoubleDraft() {
 
 for (const [name, field] of Object.entries(doubleFields)) {
   field.addEventListener('change', () => {
-    taskDraft[name] = field.type === 'number' ? Number(field.value) : field.value;
+    taskDraft[name] = field.inputMode === 'numeric' ? Number(field.value) : field.value;
     updateDoubleCollectionStatus();
     renderDoubleRounds();
   });

@@ -7,7 +7,7 @@
   <!-- The editor and game.html both render this document in the same 1280 × 720 viewport. -->
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="appearance.css?v=rule-align">
+  <link rel="stylesheet" href="appearance.css?v=corner2">
   <link rel="stylesheet" href="preview.css">
   <link data-task-component="typography" rel="stylesheet" href="task-typography.css">
   <link id="component-styles" rel="stylesheet" href="tokens.css">
@@ -23,16 +23,17 @@
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js"></script>
-  <script defer src="appearance.js?v=rule-menu"></script>
+  <script defer src="appearance.js?v=corner2"></script>
   <script defer src="project-validation.js?v=precision"></script>
-  <script defer src="label-fit.js?v=rule-menu"></script>
-  <script defer src="appearance-game.js?v=precision"></script>
+  <script defer src="label-fit.js?v=corner2"></script>
+  <script defer src="appearance-game.js?v=corner2"></script>
   <script defer src="captions-game.js?v=precision"></script>
-  <script defer src="rule-game.js?v=rule-align"></script>
+  <script defer src="rule-game.js?v=corner2"></script>
   <script defer src="game-components.js"></script>
   <script defer src="app.js?v=precision"></script>
 </head>
 <body id="preview">
+  <div class="scene-art" aria-hidden="true"></div>
   <div class="shell">
     <main>
       <div class="intro">
@@ -43,7 +44,7 @@
             <div id="rule-control">
               <button type="button" id="rule-button" role="combobox" aria-labelledby="rule-label"
                 aria-controls="rule-options" aria-expanded="false" disabled><span></span></button>
-              <div id="rule-options" role="listbox" aria-labelledby="rule-label" hidden>
+              <div id="rule-options" popover="manual" role="listbox" aria-labelledby="rule-label" hidden>
                 <div role="option" id="rule-line" data-mode="line"></div>
                 <div role="option" id="rule-full" data-mode="full"></div>
               </div>
@@ -62,6 +63,8 @@
           <aside class="draw-panel" aria-labelledby="draw-title">
             <div class="panel-art" aria-hidden="true"></div>
             <div class="panel-art-tools" aria-hidden="true">
+              <span data-art-drag="nw"></span><span data-art-drag="ne"></span>
+              <span data-art-drag="sw"></span><span data-art-drag="se"></span>
               <span data-art-drag="move" title="Переместить фон">✥</span>
               <span data-art-drag="width" title="Изменить ширину фона">↔</span>
               <span data-art-drag="height" title="Изменить высоту фона">↕</span>

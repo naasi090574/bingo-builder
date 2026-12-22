@@ -72,7 +72,9 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
         assert.deepEqual(await geometry(frame),initial);
         assert.equal(await frame.evaluate(()=>{
           const a=getComputedStyle(ruleButton),b=getComputedStyle(ruleOptions);
-          return ['textAlign','fontFamily','fontSize','color','fontWeight','letterSpacing','backgroundColor','borderColor','borderWidth','borderRadius','boxShadow'].every(k=>a[k]===b[k]);
+          return b.textAlign==='center' && b.borderColor==='rgb(195, 139, 80)' && b.borderRadius==='12px' &&
+            getComputedStyle(ruleItems.find(n=>n.getAttribute('aria-selected')==='true')).backgroundColor==='rgb(242, 220, 189)' &&
+            ['fontFamily','fontSize','fontWeight','letterSpacing'].every(k=>a[k]===b[k]);
         }),true);
         await frame.locator('#rule-'+mode).click();
         await frame.waitForFunction(m=>game.mode===m,mode);
@@ -86,6 +88,34 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
     await game().locator('#rule-label').click();
     await page.waitForFunction(()=>selectedControl==='label');
     assert.equal(await loc('#rule-fields').isVisible(),false);
+    const untouched=await geometry(game());
+    for(const key of ['label','avatar1','avatar2','reset','sound','draw']){
+      const handle=scene.locator('.layout-handle[data-control="'+key+'"]');
+      await handle.click({position:{x:4,y:4}});
+      await page.waitForFunction(k=>selectedControl===k,key);
+      assert.equal(await handle.locator('[data-corner]:visible').count(),4);
+      assert.equal(await game().evaluate(k=>!!positions[k],key),false);
+    }
+    await scene.locator('[data-control=avatar1]').click();
+    await page.waitForFunction(()=>selectedControl==='avatar1');
+    await loc('[data-coordinate=scale]').fill('90.5');
+    await game().waitForFunction(()=>positions.avatar1Round?.scale===.905);
+    await loc('#reset-position').click();
+    await game().waitForFunction(()=>!positions.avatar1Round);
+    await scene.locator('.cell').first().click({force:true,position:{x:6,y:6}});
+    await page.waitForFunction(()=>selectedControl==='part:cell:0');
+    assert.equal(await scene.locator('.part-hit [data-corner]:visible').count(),4);
+    assert.deepEqual(await geometry(game()),untouched);
+    const corner=scene.locator('.part-hit [data-corner=se]');
+    await corner.hover();
+    const pt=await corner.boundingBox();
+    await page.mouse.down();
+    await page.mouse.move(pt.x-8,pt.y-8,{steps:4});
+    await page.mouse.up();
+    await page.waitForFunction(()=>controlLayout['part:cell:0']?.scale<1);
+    await loc('#reset-position').click();
+    await game().waitForFunction(()=>!positions['part:cell:0']);
+    assert.deepEqual(await geometry(game()),untouched);
     await scene.locator('.rule-hit').click();
     await loc('#rule-fields').waitFor();
     const before=await geometry(game());
@@ -102,9 +132,18 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
       assert.deepEqual(await box(game()),original);
     }
     await field('BoxFrame').selectOption('off');
-    await game().waitForFunction(()=>[ruleButton,ruleOptions].every(n=>getComputedStyle(n).borderStyle==='none'));
+    await game().waitForFunction(()=>getComputedStyle(ruleButton).borderStyle==='none');
     assert.deepEqual(await box(game()),original);
     await field('BoxFrame').selectOption('on');
+    await loc('#ginger-menu').click();
+    await scene.locator('#rule-options').waitFor();
+    await game().waitForFunction(()=>getComputedStyle(ruleOptions).borderColor==='rgb(195, 139, 80)' && getComputedStyle(ruleItems[0]).textAlign==='center');
+    await scene.locator('.rule-hit').click();
+    await scene.locator('#rule-options').waitFor({state:'hidden'});
+    await loc('#preview-menu').click();
+    await scene.locator('#rule-options').waitFor();
+    await loc('#preview-menu').click();
+    await scene.locator('#rule-options').waitFor({state:'hidden'});
     const chooser=page.waitForEvent('filechooser');
     await loc('#caption-upload').click();
     await (await chooser).setFiles(resolve(root,'assets/fonts/Sol-Kol.ttf'));

@@ -40,11 +40,12 @@ function displayPosition(position) {
 }
 
 // Keep the original form fields mounted so hidden settings still round-trip in FormData.
-function showAppearanceSelection(key, position, caption) {
+function showAppearanceSelection(id, position, caption) {
+  const key = id.startsWith('part:') ? id.split(':')[1] : id;
   const name = caption?.name ?? selectionNames[key] ?? labelStyles[key]?.label;
   if (!name) return;
-  const changed = selectedControl !== key;
-  selectedControl = key;
+  const changed = selectedControl !== id;
+  selectedControl = id;
   inspector.hidden = false;
   document.querySelector('#selection-title').textContent = name;
   displayPosition(position);
@@ -107,7 +108,7 @@ function showAppearanceSelection(key, position, caption) {
 function syncPreviewMode() {
   previewMode.hidden = appearanceForm.hidden;
   previewNote.textContent = appearanceForm.hidden ? originalNote : editLayout.checked
-    ? 'Нажмите на элемент, чтобы открыть его настройки. Перетаскивайте выделенные рамкой элементы, меняйте размер колёсиком.'
+    ? 'Нажмите на элемент, чтобы открыть его настройки. Перетаскивайте элементы мышью, изменяйте размер за угловые маркеры или вводите точные значения на панели настроек'
     : 'Проверьте игру. Нажатия выполняют игровые действия.';
   clearAppearanceSelection();
   updateAppearance(false);
@@ -115,8 +116,12 @@ function syncPreviewMode() {
 previewMode.addEventListener('change', syncPreviewMode);
 window.addEventListener('hashchange', syncPreviewMode);
 document.querySelector('#all-settings').onclick = clearAppearanceSelection;
+function selectedLayoutKey() {
+  return /^avatar[12]$/.test(selectedControl) && appearanceForm.elements[selectedControl+'Mode'].value === 'default'
+    ? selectedControl+'Round' : selectedControl;
+}
 function selectedPlacement() {
-  return placementKey(selectedControl, selectedCaption);
+  return placementKey(selectedLayoutKey(), selectedCaption);
 }
 positionFields.oninput = event => {
   if (!selectedPosition) return;
@@ -128,7 +133,7 @@ positionFields.oninput = event => {
     next.width = next.height = next[axis || 'width'] ?? 1;
   }
   controlLayout = { ...controlLayout };
-  setCaptionPosition(controlLayout, selectedControl, selectedCaption, next);
+  setCaptionPosition(controlLayout, selectedLayoutKey(), selectedCaption, next);
   displayPosition(next);
   updateAppearance();
 };
@@ -148,6 +153,7 @@ appearanceForm.addEventListener('change', event => {
 window.addEventListener('message', ({ origin, source, data }) => {
   if (origin !== window.origin || source !== frame.contentWindow || !editLayout.checked ||
       appearanceForm.hidden || data?.session !== layoutSession) return;
+  if (data.type === 'bingo:moving' && selectedControl === data.key) displayPosition(data.position);
   if (data.type === 'bingo:select') showAppearanceSelection(data.key, data.position, data.caption);
   if (data.type === 'bingo:layout' && data.layout[selectedPlacement()]) displayPosition(data.layout[selectedPlacement()]);
 });

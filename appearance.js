@@ -45,6 +45,14 @@ const ruleFields = {
   BoxShadowOpacity: ['Непрозрачность тени списка', '0', 100, '%'],
   BoxBlur: ['Размытие тени списка', '8', 50],
   BoxOffset: ['Смещение тени вниз', '3', 32],
+  MenuFill: ['Фон списка', '#182235'],
+  MenuOpacity: ['Непрозрачность фона', '100', 100, '%'],
+  MenuBorder: ['Цвет рамки', '#34425a'],
+  MenuThickness: ['Толщина рамки', '1', 12],
+  MenuRadius: ['Скругление углов', '6', 80],
+  MenuText: ['Цвет текста', '#f6f8ff'],
+  MenuArrow: ['Стрелочка при раскрытии', '#f6f8ff'],
+  MenuSelected: ['Выбранный пункт', '#354b69'],
 };
 const gameLabelEffects = {
   Spacing: { label: 'Межбуквенный интервал', initial: '0', min: -2, max: 10, step: .5 },

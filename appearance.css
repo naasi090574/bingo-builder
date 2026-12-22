@@ -7,6 +7,17 @@ body[data-background="image"] {
   background-size: cover;
   background-repeat: no-repeat;
 }
+.scene-art { display:none; }
+body[data-background="image"].adjust-art { background-image:none; isolation:isolate; }
+.adjust-art[data-background="image"] .scene-art {
+  display:block; position:fixed; inset:0; z-index:-1;
+  background:var(--chosen-image,none) center / cover no-repeat;
+  pointer-events:none;
+}
+.part-hit[data-control="part:background:0"] [data-corner^="n"] { top:0; }
+.part-hit[data-control="part:background:0"] [data-corner^="s"] { bottom:0; }
+.part-hit[data-control="part:background:0"] [data-corner$="e"] { right:0; }
+.part-hit[data-control="part:background:0"] [data-corner$="w"] { left:0; }
 /* Chromium paints an opaque canvas when the iframe and its host use different color schemes. */
 :root:has(> body[data-background="transparent"]) {
   color-scheme: light;
@@ -66,7 +77,7 @@ body[data-background="transparent"] {
   background: color-mix(in srgb, var(--BoxFill, var(--panel)) var(--BoxOpacity, 100%), transparent) padding-box;
   box-shadow: 0 var(--BoxOffset, 3px) var(--BoxBlur, 8px) color-mix(in srgb, var(--BoxShadow, black) var(--BoxShadowOpacity, 0%), transparent);
 }
-#rule-control[data-borderless] :is(#rule-button, #rule-options) { border: none; }
+#rule-control[data-borderless] #rule-button { border: none; }
 #rule-button {
   position: relative;
   height: 100%;
@@ -87,25 +98,48 @@ body[data-background="transparent"] {
   border-width: 0 2px 2px 0;
   transform: translateY(calc(-50% - 2px)) rotate(45deg);
 }
-#rule-button[aria-expanded="true"]::after { transform: translateY(calc(-50% + 2px)) rotate(225deg); }
+#rule-button[aria-expanded="true"]::after {
+  border-color: var(--MenuArrow);
+  transform: translateY(calc(-50% + 2px)) rotate(225deg);
+}
 #rule-options {
+  inset: auto;
+  margin: 0;
+  height: auto;
+  max-width: none;
+  color: var(--MenuText);
+  text-align: center;
+  border: var(--MenuThickness) solid var(--MenuBorder);
+  border-radius: var(--MenuRadius);
+  background: color-mix(in srgb, var(--MenuFill) var(--MenuOpacity), transparent);
+  box-shadow: 0 4px 14px #0002;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
   position: absolute;
   top: calc(100% + 4px);
+  z-index: 100;
   overflow: auto;
-  overscroll-behavior: contain;
   padding: 3px;
 }
+#rule-options[hidden] { display: none; }
+#rule-options:popover-open { position: fixed; transform-origin: top left; }
 #rule-options.above { top: auto; bottom: calc(100% + 4px); }
 #rule-options [role="option"] {
   cursor: pointer;
   padding: .4em 8px;
-  border-radius: max(0px, var(--BoxRadius, 6px) - 3px);
+  text-align: center;
+  border-radius: max(0px, var(--MenuRadius) - 3px);
   overflow-wrap: anywhere;
 }
-#rule-options [aria-selected="true"] { box-shadow: inset 3px 0 var(--BoxArrow); }
-#rule-options .highlight { background: color-mix(in srgb, currentColor 16%, transparent); }
+#rule-options [aria-selected="true"] { background: var(--MenuSelected); }
+#rule-options .highlight:not([aria-selected="true"]) { background: color-mix(in srgb, currentColor 12%, transparent); }
 .editing-preview #rule-control.preview-selected { outline: none; }
-.editing-preview .rule-hit.preview-selected { z-index: 14; }
+.editing-preview .layout-handle.preview-selected { z-index: 14; }
+.panel-art-tools [data-art-drag]:is([data-art-drag^="n"],[data-art-drag^="s"]) { width:14px; height:14px; }
+[data-art-drag="nw"] { top:0; left:0; cursor:nwse-resize; }
+[data-art-drag="ne"] { top:0; right:-14px; cursor:nesw-resize; }
+[data-art-drag="sw"] { bottom:-14px; left:0; cursor:nesw-resize; }
+[data-art-drag="se"] { bottom:-14px; right:-14px; cursor:nwse-resize; }
 .editing-preview .rule-hit.preview-selected [data-corner="e"] { top: calc(50% - 7px); cursor: ew-resize; }
 .editing-preview .rule-hit.preview-selected [data-corner="s"] { left: calc(50% - 7px); cursor: ns-resize; }
 .art-panel.separate-panel-art .intro:has(#rule-button[aria-expanded="true"]) { z-index: 9; }
@@ -384,7 +418,7 @@ body[data-background="transparent"] {
 }
 .art-reset #reset span, .art-soundOn .game-sound[aria-pressed="false"] svg,
 .art-soundOff .game-sound[aria-pressed="true"] svg { visibility: hidden; }
-.placed-control { position: relative; z-index: 4; }
+.placed-control:not(.board-avatar) { position: relative; z-index: 4; }
 .shell.has-avatars { position: relative; }
 .shell .player-avatar {
   position: absolute;
@@ -405,6 +439,9 @@ body[data-background="transparent"] {
 }
 .layout-handle:hover, .layout-handle:active { outline-color: #ffce60; z-index: 11; }
 .layout-handle:active { cursor: grabbing; }
+.part-hit { pointer-events:none; }
+.part-hit [data-corner] { pointer-events:auto; touch-action:none; }
+.editing-preview :is(.cell,.board,.draw-slot,.task-sheet,.draw-panel) { touch-action:none; }
 .editing-preview :is(button, select, .board, .board-avatar, h1, h2, .badge, .status, .draw-slot, .draw-panel) {
   cursor: pointer;
   user-select: none;

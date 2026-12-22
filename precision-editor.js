@@ -74,7 +74,7 @@ function bindRangeValue(range) {
 }
 
 const positionValueSync = new Map();
-for (const input of document.querySelectorAll('#edit-task input[type=number], #missing-seconds')) {
+for (const input of document.querySelectorAll('#edit-task input[inputmode=numeric], #missing-seconds')) {
   input.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();

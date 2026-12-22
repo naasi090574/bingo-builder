@@ -420,7 +420,7 @@ for (const [name, field] of Object.entries(missingRoundFields)) {
       field.value = String(round.seconds).replace('.', ',');
       return;
     }
-    round[name] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value;
+    round[name] = field.type === 'checkbox' ? field.checked : field.inputMode === 'numeric' ? Number(field.value) : field.value;
     if (name === 'mode' && !round.mode) delete round.mode;
     if (name === 'timing' || name === 'mode') renderMissingRoundFields(round);
     if (name === 'selection' || name === 'mode') renderTaskDraftMedia();

@@ -96,10 +96,17 @@ document.querySelector('#reset-panel-art').onclick = () => {
 };
 
 window.addEventListener('message', ({ origin, source, data }) => {
-  if (origin !== window.origin || source !== frame.contentWindow || data?.type !== 'bingo:panel-art'
+  if (origin !== window.origin || source !== frame.contentWindow || !['bingo:panel-art','bingo:panel-moving'].includes(data?.type)
       || data.session !== layoutSession || !editLayout.checked || appearanceForm.hidden || !artwork.panel) return;
   for (const key of panelArtKeys) {
     if (Number.isFinite(data.values?.[key])) appearanceForm.elements[key].value = data.values[key];
+  }
+  if (data.type === 'bingo:panel-moving') {
+    for (const key of panelArtKeys) {
+      const input = appearanceForm.elements[key];
+      input.closest('label').querySelector('output').value = input.value + '%';
+    }
+    return;
   }
   updateAppearance();
 });

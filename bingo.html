@@ -18,7 +18,7 @@
   <script defer src="tasks.js?v=precision"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
-  <script defer src="appearance.js?v=rule-align"></script>
+  <script defer src="appearance.js?v=corner2"></script>
   <script defer src="project-validation.js?v=precision"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
@@ -26,12 +26,12 @@
   <script defer src="publication-owner.js"></script>
   <script defer src="game-stage.js"></script>
   <script defer src="editor.js"></script>
-  <script defer src="appearance-editor.js?v=rule-menu"></script>
-  <script defer src="appearance-inspector.js?v=precision"></script>
-  <script defer src="captions-editor.js?v=rule-align"></script>
+  <script defer src="appearance-editor.js?v=corner2"></script>
+  <script defer src="appearance-inspector.js?v=corner2"></script>
+  <script defer src="captions-editor.js?v=corner2"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
-  <script defer src="tasks-editor.js?v=precision"></script>
+  <script defer src="tasks-editor.js?v=corner2"></script>
   <script defer src="choice-editor.js"></script>
   <script defer src="sorting-editor.js"></script>
   <script defer src="pairs-editor.js"></script>
@@ -40,10 +40,10 @@
   <script defer src="magic-editor.js?v=precision"></script>
   <script defer src="reveal-editor.js"></script>
   <script defer src="count-editor.js?v=precision"></script>
-  <script defer src="double-editor.js"></script>
+  <script defer src="double-editor.js?v=corner2"></script>
   <script defer src="tokens-editor.js"></script>
   <script defer src="sounds-editor.js"></script>
-  <script defer src="precision-editor.js"></script>
+  <script defer src="precision-editor.js?v=corner2"></script>
   <script defer src="projects-editor.js"></script>
   <script defer src="publication-editor.js"></script>
 </head>
@@ -188,7 +188,7 @@
               </select>
             </label>
             <div class="caption-art" hidden>
-              <small>Выберите PNG с прозрачным фоном. Перетащите его по полю. Меняйте размер за углы или колёсиком мыши.</small>
+              <small>Выберите PNG с прозрачным фоном. Перетаскивайте изображение мышью и меняйте размер за угловые маркеры.</small>
               <input type="hidden" value="yes">
               <label class="choice-checkbox"><input type="checkbox">Скрыть изображение</label>
               <label>Непрозрачность <output></output>
@@ -201,6 +201,7 @@
           <button type="button" class="secondary" id="caption-switch" hidden></button>
           <div class="appearance-fields" id="caption-fields" hidden>
             <div class="appearance-fields" id="rule-fields" hidden>
+              <strong>Закрытая плашка</strong>
               <label>Выравнивание текста
                 <select data-field="BoxAlign">
                   <option value="left">Слева</option>
@@ -208,12 +209,17 @@
                   <option value="right">Справа</option>
                 </select>
               </label>
-              <label>Рамка списка
+              <label>Рамка плашки
                 <select data-field="BoxFrame">
                   <option value="on">Включена</option>
                   <option value="off">Без рамки</option>
                 </select>
               </label>
+            </div>
+            <div class="appearance-fields" id="menu-fields" hidden>
+              <strong>Раскрытый список</strong>
+              <button type="button" class="secondary" id="preview-menu">Показать список</button>
+              <button type="button" class="secondary" id="ginger-menu">Пряничная палитра</button>
             </div>
             <label>Текст надписи<textarea rows="2" data-field="text" maxlength="500"></textarea></label>
             <small id="caption-hint" hidden>Вместо {игрок} игра подставит имя игрока.</small>
@@ -249,7 +255,7 @@
         <details class="appearance-group" open>
           <summary>Расположение элементов</summary>
           <div class="appearance-fields">
-            <p>В предпросмотре перетаскивайте аватарки, кнопки, надпись и список. Меняйте размер колёсиком мыши над элементом.</p>
+          <p>Перетаскивайте элементы мышью. Для изменения размера потяните за угол рамки.</p>
             <button type="button" class="secondary" id="reset-layout">Сбросить расположение</button>
           </div>
         </details>
@@ -700,7 +706,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html?v=precision#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=corner2#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>
@@ -727,10 +733,10 @@
           <option value="images">Только изображения</option><option value="text">Только текст</option>
           <option value="both">Изображения с текстом</option><option value="mixed">Слева изображения, справа слова</option>
         </select></label>
-        <label>Элементов на карточке<input id="double-size" type="number" min="3" max="10" step="1"></label>
+        <label>Элементов на карточке<input id="double-size" type="text" inputmode="numeric" pattern="[0-9]+" min="3" max="10" step="1"></label>
         <label>Порядок раундов<select id="double-order"><option value="sequential">Последовательный</option><option value="random">Случайный</option></select></label>
         <label>Формирование раундов<select id="double-mode"><option value="automatic">Автоматическое</option><option value="manual">Вручную</option></select></label>
-        <label id="double-count-field">Количество раундов<input id="double-count" type="number" min="1" step="1"></label>
+        <label id="double-count-field">Количество раундов<input id="double-count" type="text" inputmode="numeric" pattern="[0-9]+" min="1" step="1"></label>
         <h3>Коллекция элементов</h3>
         <p id="double-collection-status" role="status"></p>
         <label class="secondary image-picker">Загрузить изображения в коллекцию
@@ -766,7 +772,7 @@
         <label><span id="missing-selection-label">Какие картинки исчезают</span>
           <select id="missing-selection"><option value="random">Случайные</option><option value="fixed">Заданные в редакторе</option></select>
         </label>
-        <label><span id="missing-count-label">Количество исчезающих картинок</span><input id="missing-count" type="number" min="1" step="1"></label>
+        <label><span id="missing-count-label">Количество исчезающих картинок</span><input id="missing-count" type="text" inputmode="numeric" pattern="[0-9]+" min="1" step="1"></label>
         <label>Режим запоминания
           <select id="missing-timing"><option value="manual">По кнопке «Я запомнил!»</option><option value="automatic">Автоматический</option></select>
         </label>
