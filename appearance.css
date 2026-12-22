@@ -4,7 +4,7 @@ body[data-background="color"], body[data-background="image"] {
 body[data-background="image"] {
   background-image: var(--chosen-image, none);
   background-position: center;
-  background-size: contain;
+  background-size: cover;
   background-repeat: no-repeat;
 }
 /* Chromium paints an opaque canvas when the iframe and its host use different color schemes. */
@@ -256,9 +256,9 @@ body[data-background="transparent"] {
   position: absolute;
   left: calc(50% + var(--panel-art-x, 0%));
   top: calc(50% + var(--panel-art-y, 0%));
-  width: var(--panel-art-width, 100%);
-  height: var(--panel-art-height, 100%);
-  translate: -50% -50%;
+  width: min(100vw, var(--panel-art-width, 100%));
+  height: min(100vh, var(--panel-art-height, 100%));
+  translate: calc(-50% + var(--art-bound-x, 0px)) calc(-50% + var(--art-bound-y, 0px));
   pointer-events: none;
 }
 .art-panel.separate-panel-art .panel-art {

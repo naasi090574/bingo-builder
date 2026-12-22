@@ -571,6 +571,9 @@ function renderGameTitle() {
   const heading = document.querySelector('#game-title');
   const visible = settings.showBoardTitle !== 'no' && Boolean(settings.boardTitle);
   document.title = visible ? settings.boardTitle : '';
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'bingo:scene-info', title: document.title }, appearanceOrigin());
+  }
   heading.textContent = settings.boardTitle;
   heading.setAttribute('aria-hidden', String(!visible));
 }

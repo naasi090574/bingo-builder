@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Бинго — логопедическая игра</title>
+  <!-- The editor and game.html both render this document in the same 1280 × 720 viewport. -->
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="appearance.css">
+  <link rel="stylesheet" href="preview.css">
+  <link data-task-component="typography" rel="stylesheet" href="task-typography.css">
+  <link id="component-styles" rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="task-appearance.css">
+  <script defer src="publication-config.js"></script>
+  <script defer src="publication-client.js"></script>
+  <script defer src="content.js"></script>
+  <script defer src="cards.js"></script>
+  <script defer src="tokens.js"></script>
+  <script defer src="sounds.js"></script>
+  <script defer src="sounds-game.js"></script>
+  <script defer src="tasks.js"></script>
+  <script defer src="task-appearance.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="game.js"></script>
+  <script defer src="appearance.js"></script>
+  <script defer src="project-validation.js"></script>
+  <script defer src="label-fit.js"></script>
+  <script defer src="appearance-game.js"></script>
+  <script defer src="captions-game.js"></script>
+  <script defer src="game-components.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body id="preview">
+  <div class="shell">
+    <main>
+      <div class="intro">
+        <h1 id="game-title">Бинго</h1>
+        <div class="game-rules">
+          <label for="victory-rule">Условие победы</label>
+          <select id="victory-rule" disabled>
+            <option value="" disabled hidden></option>
+            <option value="line">Линия в любом направлении</option>
+            <option value="full">Всё поле</option>
+          </select>
+        </div>
+      </div>
+      <div class="table">
+        <div class="boards" id="boards"></div>
+        <div class="draw-center">
+          <aside class="draw-panel" aria-labelledby="draw-title">
+            <div class="panel-art" aria-hidden="true"></div>
+            <div class="panel-art-tools" aria-hidden="true">
+              <span data-art-drag="move" title="Переместить фон">✥</span>
+              <span data-art-drag="width" title="Изменить ширину фона">↔</span>
+              <span data-art-drag="height" title="Изменить высоту фона">↕</span>
+            </div>
+            <h2 id="draw-title">Выпавшая карточка</h2>
+            <div class="draw-slot" id="draw-slot"></div>
+            <button id="draw" class="primary" type="button">Достать карточку</button>
+            <p class="status" id="status" role="status"></p>
+          </aside>
+          <div class="game-controls">
+            <button class="game-sound" type="button" aria-label="Отключить эффекты и музыку" aria-pressed="false"
+                    title="Выключить звук">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+                   stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 5 6 9H3v6h3l5 4z"/>
+                <path class="sound-waves" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+                <path class="sound-slash" d="M15 16l6-8"/>
+              </svg>
+            </button>
+            <button class="reset" id="reset" type="button"><span aria-hidden="true">↻</span> Начать заново</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="turn-notice" class="turn-notice" role="status" aria-atomic="true" hidden>
+    <strong>Переход хода</strong>
+    <span id="next-player"></span>
+  </div>
+  <dialog id="task" aria-label="Устное задание">
+    <div class="task-sheet">
+      <p id="oral-round-counter" role="status" hidden></p>
+      <div class="task-body" id="task-body" hidden>
+        <p class="task-text" id="task-text" hidden></p>
+        <div class="task-images" id="task-images" hidden></div>
+        <div id="task-choice" hidden></div>
+      </div>
+      <audio id="task-audio" controls aria-label="Аудио задания" hidden></audio>
+      <button id="check-choice" class="task-action" type="button" hidden>Проверить</button>
+      <button id="close-task-preview" class="task-action" type="button" hidden>Закрыть предпросмотр</button>
+      <button id="oral-round-next" class="task-action" type="button" hidden>Далее</button>
+      <button id="complete" class="task-action" type="button">Задание выполнено</button>
+      <span data-sound-control></span>
+    </div>
+  </dialog>
+</body>
+</html>

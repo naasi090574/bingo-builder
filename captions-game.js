@@ -52,7 +52,7 @@ function applyCaptionStyle(node, data, defaults) {
   const style = node.style;
   const settings = { ...defaults, ...data };
   const size = Math.min(180, Math.max(6, Number(settings.Size) || 16));
-  style.fontSize = size / 16 + 'rem';
+  style.fontSize = 'var(--fit-size, ' + size / 16 + 'rem)';
   style.fontFamily = typographyValue('text', 'Font', settings.Font) || 'system-ui';
   style.color = typographyValue('text', 'Color', settings.Color) || defaults.Color;
   applyLabelEffects(style, '--caption-', field => settings[field]);
@@ -181,10 +181,12 @@ function placeFieldCaptions() {
     node.style.background = options.badge ? original.backgroundColor : '';
     node.style.padding = options.badge ? original.padding : '';
     node.style.borderRadius = options.badge ? original.borderRadius : '';
-    const scale = position?.scale ?? parentScale;
+    const requestedScale = position?.scale ?? parentScale;
     const width = position || data?.Size || button ? area.width * .92 : Math.max(box.width + 2, area.width * .18);
-    node.style.maxWidth = Math.max(10, Math.min(area.width / scale, width)) + 'px';
+    node.style.maxWidth = Math.max(10, Math.min(area.width / requestedScale, width)) + 'px';
     if (notice && turnNotice.hidden) node.style.background = '#182235';
+    const scale = Math.min(requestedScale, area.width / Math.max(1, node.offsetWidth),
+      area.height / Math.max(1, node.offsetHeight));
     const x = position ? position.x * area.width
       : box.width ? box.left - area.left + box.width / 2 : area.width / 2;
     const y = position ? position.y * area.height

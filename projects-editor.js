@@ -104,7 +104,6 @@ function publishProjectSettings() {
   broadcastSounds();
   broadcastAvatars();
   for (const popup of appearancePopups) {
-    popup.postMessage({ type: 'bingo:preview-settings', search: new URL(launch.href).search }, appearanceOrigin());
     broadcastTokens(popup);
     broadcastSounds(popup);
   }

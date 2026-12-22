@@ -1,6 +1,5 @@
 'use strict';
 
-const appearancePopups = new Set();
 const imageInput = document.querySelector('#background-image');
 const imageControls = document.querySelector('#background-image-controls');
 const removeBackground = document.querySelector('#remove-background');

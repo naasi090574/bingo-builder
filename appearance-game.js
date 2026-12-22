@@ -236,6 +236,17 @@ const previewTargets = [
 
 // Use panel-relative coordinates. Neither the artwork nor its handles participate in grid sizing.
 const panelTools = document.querySelector('.panel-art-tools');
+const panelArtwork = document.querySelector('.panel-art');
+function keepPanelArtInsideScene() {
+  if (!panelArtwork.offsetWidth) return;
+  drawPanel.style.removeProperty('--art-bound-x');
+  drawPanel.style.removeProperty('--art-bound-y');
+  const box = panelArtwork.getBoundingClientRect();
+  const dx = Math.max(-box.left, Math.min(0, innerWidth - box.right));
+  const dy = Math.max(-box.top, Math.min(0, innerHeight - box.bottom));
+  if (dx) drawPanel.style.setProperty('--art-bound-x', dx + 'px');
+  if (dy) drawPanel.style.setProperty('--art-bound-y', dy + 'px');
+}
 let panelDrag;
 panelTools.addEventListener('pointerdown', event => {
   const action = event.target.dataset.artDrag;
@@ -270,6 +281,7 @@ panelTools.addEventListener('pointermove', event => {
     change('panelArtX', dx);
     change('panelArtY', dy);
   }
+  keepPanelArtInsideScene();
   panelDrag.values = values;
 });
 panelTools.addEventListener('lostpointercapture', event => {
@@ -451,6 +463,9 @@ function applyAppearance({ values, image, imageVersion, artwork, artworkVersion,
     else body.style.removeProperty('--chosen-image');
   }
   applyGameLabelEffects(body.style, values);
+  if (body.dataset.background !== values.backgroundMode && window.parent !== window) {
+    window.parent.postMessage({ type: 'bingo:scene-info', transparent: values.backgroundMode === 'transparent' }, appearanceOrigin());
+  }
   body.dataset.background = values.backgroundMode;
   body.dataset.doubleShape = ['square', 'rectangle'].includes(values.doubleShape) ? values.doubleShape : 'circle';
   body.dataset.missingSlotStyle = ['outline', 'fill', 'question'].includes(values.missingSlotStyle)

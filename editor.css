@@ -129,17 +129,8 @@ h1 { font-size: clamp(1.7rem, 2.8vw, 2.4rem); line-height: 1.12; letter-spacing:
 .preview-stage {
   position: relative;
   aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 13px;
+  overflow: clip;
   background: #0d1422;
-}
-.preview-stage iframe {
-  position: absolute;
-  inset: 0 auto auto 0;
-  display: block;
-  border: 0;
-  transform: scale(var(--preview-scale, 0));
-  transform-origin: top left;
 }
 
 @media (max-width: 1010px) {

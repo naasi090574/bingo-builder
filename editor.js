@@ -90,20 +90,22 @@ function applySettings(delay = 0) {
 }
 
 function sendPreviewSettings() {
-  frame.contentWindow.postMessage({
+  const message = {
     type: 'bingo:preview-settings',
     search: new URL(launch.href).search,
-  }, appearanceOrigin());
+  };
+  frame.contentWindow.postMessage(message, appearanceOrigin());
+  for (const popup of appearancePopups) {
+    if (popup.closed) appearancePopups.delete(popup);
+    else popup.postMessage(message, appearanceOrigin());
+  }
 }
 
+const appearancePopups = new Set();
 window.addEventListener('message', event => {
-  if (event.source !== frame.contentWindow || event.origin !== window.origin) return;
+  if (event.origin !== window.origin || (event.source !== frame.contentWindow && !appearancePopups.has(event.source))) return;
   if (event.data?.type === 'bingo:settings-ready') sendPreviewSettings();
 });
-
-function fitPreview() {
-  stage.style.setProperty('--preview-scale', stage.clientWidth / frame.width);
-}
 
 form.addEventListener('input', event => {
   const instant = ['boardTitle', 'showBoardTitle'].includes(event.target.name);
@@ -114,8 +116,7 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   applySettings();
 });
-new ResizeObserver(fitPreview).observe(stage);
-fitPreview();
+fitGameStage(stage, frame);
 applySettings();
 window.addEventListener('hashchange', showSection);
 showSection();

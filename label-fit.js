@@ -136,6 +136,7 @@ function scheduleGameLabelFit() {
     fitGameLabels();
     fitBoardAvatars();
     fitDrawPanel();
+    window.keepPanelArtInsideScene?.();
     window.refreshControlLayout?.();
   });
 }

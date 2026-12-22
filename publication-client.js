@@ -269,7 +269,7 @@ async function loadPublishedMedia(value) {
   return value;
 }
 
-const publishedManifestRequest = location.pathname.endsWith('/game.html') && new URLSearchParams(location.search).get('published');
+const publishedManifestRequest = /\/game(?:-scene)?\.html$/.test(location.pathname) && new URLSearchParams(location.search).get('published');
 const initialPublishedManifest = publishedManifestRequest && /^[a-f0-9-]{36}$/i.test(publishedManifestRequest)
   ? publicationRequest(`/functions/v1/read-game?id=${encodeURIComponent(publishedManifestRequest)}`) : null;
 initialPublishedManifest?.catch(() => {});
