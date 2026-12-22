@@ -109,6 +109,7 @@ function prefetchPublishedTask() {
 }
 
 function openPendingPublishedTask(current, pending) {
+  delete status.dataset.message;
   status.textContent = 'Загружаем задание…';
   preparePublishedTask(pending.task).then(content => {
     if (current !== game || game.pending !== pending) return;
@@ -211,6 +212,7 @@ function renderBoard(cells, player, newMark) {
   cells.forEach((cell, index) => {
     const button = document.createElement('button');
     button.className = 'cell';
+    button.dataset.captionCard = cell.card.id;
     button.type = 'button';
     button.disabled = !active || !game.drawn || cell.marked || Boolean(outcome);
     if (cell.marked) {
@@ -248,17 +250,22 @@ function render(newMark) {
   placeholder.setAttribute('aria-hidden', 'true');
   placeholder.textContent = '?';
   const displayedCard = game.drawn ?? (settings.clearCardOnTurn ? null : game.lastMiss);
+  drawSlot.dataset.captionCard = displayedCard?.id ?? '';
   drawSlot.replaceChildren(displayedCard ? cardContent(displayedCard) : placeholder);
   drawButton.disabled = !turnNotice.hidden || !game.canDraw;
   if (game.outcome) {
     const { winner } = game.outcome;
+    status.dataset.message = winner === null ? 'tie' : 'win';
     status.textContent = winner === null ? 'Ничья! Оба игрока закрыли всё поле.'
       : `Победа — ${playerNames[winner]}!`;
   } else if (settings.clearCardOnTurn && !game.drawn) {
+    status.dataset.message = game.lastMiss ? 'clearMiss' : 'clearDraw';
     status.textContent = game.lastMiss ? 'Совпадения нет. Достань карточку.' : 'Достань карточку.';
   } else if (game.lastMiss) {
+    status.dataset.message = 'miss';
     status.textContent = `Совпадения нет. Ход переходит игроку «${playerNames[game.player]}».`;
   } else if (!game.drawn) {
+    status.dataset.message = 'draw';
     status.textContent = `${playerNames[game.player]}, достань карточку.`;
   } else {
     status.textContent = searchMessage();
@@ -287,6 +294,7 @@ function renderAfterMove(previousPlayer, newMark) {
 
 function searchMessage(wrong = false) {
   const available = game.hasOpenCard(game.drawn);
+  status.dataset.message = (game.drawn.text ? 'card' : 'image') + (!available ? 'Absent' : wrong ? 'Wrong' : 'Find');
   if (game.drawn.text) {
     if (!available) return 'Этой карточки нет на твоём поле. Достань следующую.';
     return wrong ? 'Попробуй ещё раз. Найди такую же карточку.' : 'Найди такую же карточку на своём поле.';
@@ -470,6 +478,7 @@ function restart() {
     boards.replaceChildren();
     drawSlot.replaceChildren();
     drawButton.disabled = true;
+    delete status.dataset.message;
     status.textContent = cardShortage(uniqueCount, size);
     return;
   }
@@ -643,8 +652,8 @@ window.addEventListener('message', event => {
 function applyProjectGame(data) {
   settings = data.settings;
   renderGameSettings();
-  const { values, background, artwork, layout, fonts } = data.appearance;
-  applyAppearance({ values, image: background, imageVersion: 1, artwork, layout, fonts });
+  const { values, background, artwork, layout, fonts, captions } = data.appearance;
+  applyAppearance({ values, image: background, imageVersion: 1, artwork, layout, fonts, captions });
   applyTokens(data.tokens);
   applyAvatars(data.avatars);
   applyGameSounds(data.sounds);

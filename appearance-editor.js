@@ -21,6 +21,7 @@ let artworkVersion = 0;
 let layoutSession = 0;
 const artFields = new Map();
 let projectFonts = [];
+let fieldCaptions = {};
 let fontVersion = 0;
 const fontInput = document.querySelector('#font-files');
 const fontStatus = document.querySelector('#font-status');
@@ -32,7 +33,7 @@ function restoreFonts(fonts = []) {
   fontInput.disabled = false;
   const list = document.querySelector('#font-list');
   list.replaceChildren();
-  for (const select of document.querySelectorAll('select[name$="Font"]')) {
+  for (const select of document.querySelectorAll('select[name$="Font"], #caption-fields [data-field="Font"]')) {
     const saved = select.value;
     for (const option of select.querySelectorAll('[data-project-font]')) option.remove();
     for (const { id, name } of fonts) {
@@ -49,8 +50,9 @@ function restoreFonts(fonts = []) {
     remove.className = 'secondary';
     remove.textContent = 'Удалить';
     remove.onclick = () => {
-      if (taskList.some(task => Object.values(task?.typography ?? {}).some(style => style?.Font === font.id))) {
-        fontStatus.textContent = 'Сначала замените этот шрифт в индивидуальном оформлении заданий.';
+      if (Object.values(fieldCaptions).some(item => item.Font === font.id) ||
+          taskList.some(task => Object.values(task?.typography ?? {}).some(style => style?.Font === font.id))) {
+        fontStatus.textContent = 'Сначала замените этот шрифт в надписях или заданиях.';
         return;
       }
       if ([...appearanceForm.querySelectorAll('select')].some(select => select.value === font.id)
@@ -140,7 +142,8 @@ for (const [key, title] of Object.entries({
   };
 }
 
-function restoreControls({ artwork: images = {}, layout = {} } = {}) {
+function restoreControls({ artwork: images = {}, layout = {}, captions = {} } = {}) {
+  fieldCaptions = captions;
   window.clearAppearanceSelection?.();
   layoutSession++;
   artwork = images || {};
@@ -167,7 +170,7 @@ window.addEventListener('message', ({ source, origin, data }) => {
 function sendAppearance(target, values) {
   target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion,
     artwork, artworkVersion, layout: controlLayout, session: layoutSession,
-    fonts: projectFonts, fontVersion,
+    fonts: projectFonts, fontVersion, captions: fieldCaptions,
     editing: target === frame.contentWindow && !appearanceForm.hidden && editLayout.checked }, appearanceOrigin());
 }
 
@@ -183,6 +186,7 @@ function updateAppearance(trackChange = true) {
     output.value = slider.value + slider.dataset.unit;
   }
   for (const group of appearanceForm.querySelectorAll('[data-label-effect]')) {
+    if (group.closest('#caption-fields')) continue;
     group.hidden = values[group.dataset.labelEffect] !== 'on';
   }
   stage.classList.toggle('transparent-preview', values.backgroundMode === 'transparent');
@@ -214,7 +218,7 @@ function resetAppearance() {
 }
 
 appearanceForm.addEventListener('input', event => {
-  if (event.target.type !== 'file' && !event.target.dataset.coordinate) updateAppearance();
+  if (event.target.type !== 'file' && !event.target.dataset.coordinate && !event.target.closest('#caption-fields, #caption-picker')) updateAppearance();
 });
 quickAvatarSize.addEventListener('input', event => {
   event.stopPropagation();

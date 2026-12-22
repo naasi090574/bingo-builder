@@ -198,9 +198,11 @@ function placeControls() {
       Object.assign(handle.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });
     }
   }
+  window.placeFieldCaptions?.();
 }
 
 function selectPreviewElement(key, node, movable = false) {
+  window.endOtherCaptionPreview?.(key);
   const area = layoutShell.getBoundingClientRect();
   const box = node.getBoundingClientRect();
   const position = movable ? {
@@ -210,7 +212,8 @@ function selectPreviewElement(key, node, movable = false) {
   } : null;
   document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
   node.classList.add('preview-selected');
-  appearanceSource.postMessage({ type: 'bingo:select', key, position, session: editSession }, appearanceOrigin());
+  appearanceSource.postMessage({ type: 'bingo:select', key, position, session: editSession,
+    caption: window.captionInfo?.(key) }, appearanceOrigin());
 }
 
 const previewTargets = [
@@ -231,6 +234,7 @@ function interceptPreview(event) {
   event.preventDefault();
   event.stopImmediatePropagation();
   if (event.type !== 'pointerdown' || event.button !== 0) return;
+  if (selectSourceCaption(event.target)) return;
   for (const [selector, key] of previewTargets) {
     const node = event.target.closest(selector);
     if (!node) continue;
@@ -294,6 +298,7 @@ function layoutHandle({ node, key }) {
 const layoutObserver = new ResizeObserver(placeControls);
 function refreshControlLayout() {
   if (editingLayout || layoutShell.classList.contains('has-avatars') || Object.keys(positions).length) placeControls();
+  else window.placeFieldCaptions?.();
 }
 function applyLayout(layout, editing, session) {
   const hasAvatars = layoutShell.classList.contains('has-avatars');
@@ -302,6 +307,10 @@ function applyLayout(layout, editing, session) {
     return;
   }
   positions = {};
+  for (const [key, p] of Object.entries(layout ?? {})) {
+    if (key.startsWith('caption:') && p && [p.x, p.y, p.scale].every(Number.isFinite)
+        && p.scale >= .3 && p.scale <= 5) positions[key] = { ...p };
+  }
   editingLayout = Boolean(editing && appearanceSource);
   document.body.classList.toggle('editing-preview', editingLayout);
   if (!editingLayout) document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
@@ -350,7 +359,7 @@ function applyProjectFonts(fonts = [], version) {
   }
 }
 
-function applyAppearance({ values, image, imageVersion, artwork, artworkVersion, layout, editing, session, fonts, fontVersion }) {
+function applyAppearance({ values, image, imageVersion, artwork, artworkVersion, layout, editing, session, fonts, fontVersion, captions }) {
   if (!values || typeof values !== 'object') return;
   applyProjectFonts(fonts, fontVersion);
   const { body } = document;
@@ -398,6 +407,7 @@ function applyAppearance({ values, image, imageVersion, artwork, artworkVersion,
     ? values.missingSlotStyle : 'transparent';
   applyArtwork(artwork, artworkVersion);
   updateAvatars(values);
+  setFieldCaptions(captions, values);
   applyLayout(layout, editing, session);
   window.scheduleGameLabelFit?.();
 
@@ -415,6 +425,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editingLayout && event.data?.type === 'bingo:reselect') {
       const control = layoutControls.find(item => item.key === event.data.key);
       if (control?.handle) selectPreviewElement(control.key, control.node, true);
+      else requestCaption(event.data.key);
     }
   });
   appearanceSource.postMessage({ type: 'bingo:appearance-ready' }, appearanceOrigin());

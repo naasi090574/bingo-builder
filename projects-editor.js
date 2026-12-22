@@ -25,7 +25,7 @@ function captureProject() {
     settings: readEditorGameSettings(),
     avatars: [...editorAvatars],
     appearance: { values: Object.fromEntries(new FormData(appearanceForm)), background: backgroundImage,
-      artwork, layout: controlLayout, fonts: projectFonts, originalImageSize: originalBackgroundSize },
+      artwork, layout: controlLayout, fonts: projectFonts, captions: fieldCaptions, originalImageSize: originalBackgroundSize },
     cards: library,
     tasks: taskList,
     tokens: normalizeTokenSettings(editedTokens),

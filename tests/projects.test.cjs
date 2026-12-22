@@ -486,6 +486,29 @@ test('Bingo recognizes legacy records and skips games from other constructors', 
   })()`, context);
 });
 
+test('individual field labels, message variants and independent positions survive export', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const legacy = await importProjectFile(await exportProjectFile(data));
+    assert.equal(legacy.appearance.captions, undefined);
+    data.appearance.captions = {
+      'caption:player1': { text: 'Анна', Color: '#aabbcc', Shadow: 'on', Weight: 'bold' },
+      'caption:player2': { hidden: true },
+      'caption:status': { text_draw: '{игрок}, открой карточку!' },
+      'caption:draw': { text: 'Открыть', Stroke: 'on', StrokeWidth: '2' },
+      'caption:sound': { text_soundOn: 'Со звуком', text_soundOff: 'Без звука' },
+    };
+    data.appearance.layout = { draw: { x: .5, y: .5, scale: 1.5 },
+      'caption:draw': { x: .4, y: .6, scale: .8 } };
+    const copy = await importProjectFile(await exportProjectFile(data));
+    assert.deepEqual(copy.appearance.captions, data.appearance.captions);
+    assert.deepEqual(copy.appearance.layout, data.appearance.layout);
+    assert.equal(copy.settings.player1, defaultGameSettings.player1);
+    data.appearance.captions['caption:draw'].hidden = 'false';
+    await assert.rejects(importProjectFile(await exportProjectFile(data)));
+  })()`, context);
+});
+
 test('font files and references survive export and are optional for older projects', async () => {
   await vm.runInContext(`(async () => {
     const data = freshProjectData();

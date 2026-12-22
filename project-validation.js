@@ -83,6 +83,14 @@ function validateProjectData(data) {
   if (data.avatars !== undefined && (!list(data.avatars, avatar => avatar === null || imageEntry(avatar)) ||
       data.avatars.length !== 2)) throw invalidProject();
   data.avatars ??= [null, null];
+  const captions = data.appearance.captions;
+  if (captions !== undefined && (!captions || typeof captions !== 'object' || Array.isArray(captions)
+      || !Object.entries(captions).every(([key, item]) =>
+        (key === 'label' || key === 'rule' || key.startsWith('caption:')) &&
+        item && typeof item === 'object' && !Array.isArray(item) &&
+        Object.entries(item).every(([field, value]) => field === 'hidden' ? typeof value === 'boolean' : text(value))))) {
+    throw invalidProject();
+  }
   const fonts = data.appearance.fonts;
   if (fonts !== undefined && (!list(fonts, font => font && projectFontId(font.id)
       && text(font.name) && font.file instanceof Blob)

@@ -27,6 +27,7 @@
   <script defer src="editor.js"></script>
   <script defer src="appearance-editor.js"></script>
   <script defer src="appearance-inspector.js"></script>
+  <script defer src="captions-editor.js"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
   <script defer src="tasks-editor.js"></script>
@@ -162,9 +163,23 @@
         </label>
       </form>
       <form id="appearance-settings" class="settings-form appearance-form" hidden>
+        <label id="caption-picker">Надписи на поле
+          <select id="caption-list"><option value="">Выберите надпись или нажмите на неё</option></select>
+        </label>
         <div id="selection" hidden>
           <button type="button" class="secondary" id="all-settings">← Всё оформление</button>
           <h3 id="selection-title"></h3>
+          <button type="button" class="secondary" id="caption-switch" hidden></button>
+          <div class="appearance-fields" id="caption-fields" hidden>
+            <label id="caption-variant-label" hidden>Вариант текста<select id="caption-variant"></select></label>
+            <label>Текст надписи<textarea rows="2" data-field="text" maxlength="500"></textarea></label>
+            <small id="caption-hint" hidden>Вместо {игрок} игра подставит имя игрока.</small>
+            <label class="choice-checkbox"><input type="checkbox" data-field="hidden">Скрыть надпись</label>
+            <button type="button" class="secondary" id="caption-upload">Загрузить шрифт</button>
+            <small role="status" id="caption-font-status"></small>
+            <div class="caption-typography"></div>
+            <button type="button" class="secondary" id="caption-reset">Вернуть исходную надпись</button>
+          </div>
           <div class="appearance-fields" id="position-fields" hidden>
             <label>Масштаб, %<input type="range" min="30" max="500" data-coordinate="scale"></label>
             <label>По горизонтали, %<input type="range" min="0" max="100" step=".1" data-coordinate="x"></label>

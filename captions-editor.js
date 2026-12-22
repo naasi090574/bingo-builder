@@ -1,0 +1,151 @@
+'use strict';
+
+const captionFields = document.querySelector('#caption-fields');
+const captionList = document.querySelector('#caption-list');
+const captionSwitch = document.querySelector('#caption-switch');
+const captionVariant = document.querySelector('#caption-variant');
+const captionTypography = captionFields.querySelector('.caption-typography');
+const captionFontStatus = document.querySelector('#caption-font-status');
+let selectedCaption;
+let uploadingForCaption;
+const captionVariantNames = {
+  soundOn: 'Звук включён', soundOff: 'Звук выключен', active: 'Сейчас ходит', idle: 'Ожидает ход',
+  win: 'Победа', tie: 'Ничья', draw: 'Начало хода', clearDraw: 'Начало хода с очисткой',
+  miss: 'Переход хода после промаха', clearMiss: 'Промах с очисткой',
+  imageFind: 'Поиск картинки', imageWrong: 'Ошибка при поиске картинки', imageAbsent: 'Картинки нет',
+  cardFind: 'Поиск карточки', cardWrong: 'Ошибка при поиске карточки', cardAbsent: 'Карточки нет',
+};
+
+captionTypography.innerHTML = typographyFields('text', 'caption-') + gameLabelEffectFields('text', 'caption-');
+for (const control of captionTypography.querySelectorAll('[name]')) {
+  control.dataset.field = control.name.slice('text'.length);
+  control.removeAttribute('name');
+}
+const captionInput = field => captionFields.querySelector('[data-field="' + field + '"]');
+captionInput('Size').min = 6;
+captionInput('Size').max = 180;
+const captionTextKey = () => selectedCaption?.variants ? 'text_' + captionVariant.value : 'text';
+
+function sendCaptionAction(type, key, variant) {
+  frame.contentWindow.postMessage({ type: 'bingo:' + type, key, variant }, appearanceOrigin());
+}
+function closeCaptionFields() {
+  captionFields.hidden = true;
+  captionSwitch.hidden = true;
+  captionList.value = '';
+  selectedCaption = null;
+}
+function updateCaptionEffects() {
+  for (const group of captionTypography.querySelectorAll('[data-label-effect]')) {
+    group.hidden = captionInput(group.dataset.labelEffect.slice(4)).value !== 'on';
+  }
+  for (const output of captionTypography.querySelectorAll('output')) {
+    const input = document.getElementById(output.htmlFor.value);
+    output.value = input.value + input.dataset.unit;
+  }
+}
+function syncCaptionText() {
+  const fallback = selectedCaption.variants?.[captionVariant.value] ?? selectedCaption.text;
+  const input = captionInput('text');
+  input.value = fieldCaptions[selectedControl]?.[captionTextKey()] ?? fallback;
+  input.placeholder = fallback || 'Введите текст поверх кнопки';
+  document.querySelector('#caption-hint').hidden = !fallback.includes('{игрок}');
+}
+function openCaptionFields(key, info) {
+  closeCaptionFields();
+  if (!info) {
+    if (['draw', 'reset', 'sound'].includes(key)) {
+      captionSwitch.hidden = false;
+      captionSwitch.textContent = 'Редактировать надпись на кнопке';
+      captionSwitch.onclick = () => sendCaptionAction('reselect', 'caption:' + key);
+    }
+    return;
+  }
+  selectedCaption = info;
+  captionList.value = key;
+  captionFields.hidden = false;
+  captionFontStatus.textContent = '';
+  if (info.button) {
+    captionSwitch.hidden = false;
+    captionSwitch.textContent = 'Изображение и положение кнопки';
+    captionSwitch.onclick = () => sendCaptionAction('reselect', info.button);
+  }
+  captionVariant.parentElement.hidden = !info.variants;
+  captionVariant.replaceChildren(...Object.entries(info.variants ?? {}).map(([id, value]) =>
+    new Option(captionVariantNames[id] ?? value, id)));
+  if (info.variant) captionVariant.value = info.variant;
+  const data = fieldCaptions[key] ?? {};
+  for (const input of captionTypography.querySelectorAll('[data-field]')) {
+    const field = input.dataset.field;
+    input.value = data[field] ?? info.defaults[field];
+  }
+  captionInput('hidden').checked = data.hidden ?? !!info.imageOnly;
+  syncCaptionText();
+  updateCaptionEffects();
+}
+captionList.onchange = () => {
+  if (captionList.value) sendCaptionAction('reselect', captionList.value);
+  else clearAppearanceSelection();
+};
+captionVariant.onchange = () => {
+  syncCaptionText();
+  sendCaptionAction('caption-preview', selectedControl, captionVariant.value);
+};
+captionFields.oninput = event => {
+  const input = event.target;
+  const field = input.dataset.field;
+  if (!field || !selectedCaption) return;
+  const name = field === 'text' ? captionTextKey() : field;
+  const next = { ...fieldCaptions[selectedControl], [name]: input.type === 'checkbox' ? input.checked : input.value };
+  if (field === 'text' && input.value) captionInput('hidden').checked = false;
+  next.hidden = captionInput('hidden').checked;
+  fieldCaptions = { ...fieldCaptions, [selectedControl]: next };
+  updateCaptionEffects();
+  updateAppearance();
+};
+document.querySelector('#caption-reset').onclick = () => {
+  fieldCaptions = { ...fieldCaptions };
+  controlLayout = { ...controlLayout };
+  delete fieldCaptions[selectedControl];
+  delete controlLayout[selectedControl];
+  updateAppearance();
+  sendCaptionAction('reselect', selectedControl);
+};
+document.querySelector('#caption-upload').onclick = () => {
+  uploadingForCaption = selectedControl;
+  fontInput.click();
+};
+fontInput.addEventListener('cancel', () => { uploadingForCaption = null; });
+fontInput.addEventListener('change', () => {
+  const key = uploadingForCaption;
+  uploadingForCaption = null;
+  if (!key) return;
+  const before = projectFonts.length;
+  const watch = new MutationObserver(() => {
+    if (fontInput.disabled) return;
+    watch.disconnect();
+    if (selectedControl !== key || !selectedCaption) return;
+    captionFontStatus.textContent = fontStatus.textContent;
+    if (projectFonts.length > before) {
+      const select = captionInput('Font');
+      select.value = projectFonts[before].id;
+      select.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  watch.observe(fontInput, { attributes: true, attributeFilter: ['disabled'] });
+});
+
+window.addEventListener('message', ({ origin, source, data }) => {
+  if (origin !== window.origin || source !== frame.contentWindow ||
+      data?.type !== 'bingo:captions' || data.session !== layoutSession) return;
+  captionList.options.length = 1;
+  for (const [key, name, hidden] of data.menu) {
+    captionList.add(new Option(name + (hidden ? ' · скрыто' : ''), key));
+  }
+  captionList.value = selectedCaption ? selectedControl : '';
+});
+function updateCaptionPicker() {
+  document.querySelector('#caption-picker').hidden = !editLayout.checked;
+}
+previewMode.addEventListener('change', updateCaptionPicker);
+updateCaptionPicker();

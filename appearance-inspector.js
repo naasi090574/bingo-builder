@@ -18,6 +18,7 @@ const selectionNames = {
 };
 
 function clearAppearanceSelection() {
+  window.closeCaptionFields?.();
   selectedControl = null;
   selectedPosition = null;
   inspector.hidden = true;
@@ -39,18 +40,20 @@ function displayPosition(position) {
 }
 
 // Keep the original form fields mounted so hidden settings still round-trip in FormData.
-function showAppearanceSelection(key, position) {
-  const name = selectionNames[key] ?? labelStyles[key]?.label;
+function showAppearanceSelection(key, position, caption) {
+  const name = caption?.name ?? selectionNames[key] ?? labelStyles[key]?.label;
   if (!name) return;
   const changed = selectedControl !== key;
   selectedControl = key;
   inspector.hidden = false;
   document.querySelector('#selection-title').textContent = name;
   displayPosition(position);
+  window.openCaptionFields?.(key, caption);
   const type = ({ draw: 'button', reset: 'button', label: 'victory', rule: 'victory' })[key] ?? key;
   const names = new Set();
   const shared = { choiceOption: 'taskAnswer', sortingItem: 'taskAnswer', choiceCheck: 'taskControl' };
-  for (const style of [type, shared[type]]) {
+  const textControls = !caption && type !== 'button';
+  for (const style of textControls ? [type, shared[type]] : []) {
     if (!labelStyles[style]) continue;
     names.add(labelColorKey(style, labelStyles[style]));
     for (const suffix of ['Font', 'Size', ...Object.keys(gameLabelEffects)]) names.add(style + suffix);
@@ -86,7 +89,7 @@ function showAppearanceSelection(key, position) {
   if (avatar) include(appearanceForm.querySelector('[data-avatar-upload="' + (Number(key.at(-1)) - 1) + '"]'));
   if (key === 'panel') include(document.querySelector('#reset-draw-panel-layout'));
   if (key === 'background') include(imageControls);
-  if (labelStyles[type]) include(document.querySelector('#project-fonts'));
+  if (textControls && labelStyles[type]) include(document.querySelector('#project-fonts'));
   for (const node of appearanceForm.querySelectorAll(
     'details, .appearance-fields > *, .label-effect-fields > *, #control-images > *, :scope > button[type="reset"]'
   )) {
@@ -132,7 +135,7 @@ appearanceForm.addEventListener('change', event => {
 window.addEventListener('message', ({ origin, source, data }) => {
   if (origin !== window.origin || source !== frame.contentWindow || !editLayout.checked ||
       appearanceForm.hidden || data?.session !== layoutSession) return;
-  if (data.type === 'bingo:select') showAppearanceSelection(data.key, data.position);
+  if (data.type === 'bingo:select') showAppearanceSelection(data.key, data.position, data.caption);
   if (data.type === 'bingo:layout' && data.layout[selectedControl]) displayPosition(data.layout[selectedControl]);
 });
 syncPreviewMode();
