@@ -187,6 +187,10 @@ body[data-background="transparent"] {
   transition: filter 300ms ease;
 }
 .board .badge { position: relative; z-index: 3; }
+/* Keep both heading tracks intact, including when a PNG replaces a badge. */
+.game-finished .board .badge,
+.game-finished [data-caption="caption:badge1"],
+.game-finished [data-caption="caption:badge2"] { visibility: hidden; }
 .draw-slot::after {
   inset: 0;
   border: var(--draw-slot-width, 1px) dashed color-mix(in srgb,

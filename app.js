@@ -196,8 +196,10 @@ function renderBoard(cells, player, newMark) {
   title.id = `player-${player + 1}`;
   title.textContent = playerNames[player];
   const badge = document.createElement('span');
-  badge.className = won || tied ? 'badge winner-badge' : 'badge';
-  badge.textContent = tied ? 'Ничья' : won ? 'Бинго!' : active ? 'Сейчас ходит' : 'Ожидает ход';
+  badge.className = 'badge';
+  const previousBadge = outcome && board.querySelector('.badge');
+  if (previousBadge) badge.style.height = getComputedStyle(previousBadge).height;
+  badge.textContent = active ? 'Сейчас ходит' : 'Ожидает ход';
   const identity = document.createElement('div');
   identity.className = 'board-identity';
   identity.append(title, badge);
@@ -239,6 +241,11 @@ function renderBoard(cells, player, newMark) {
 }
 
 function render(newMark) {
+  // A shorter result message must not expand the central card.
+  if (game.outcome && !document.body.classList.contains('game-finished')) {
+    status.style.height = getComputedStyle(status).height;
+  } else if (!game.outcome) status.style.removeProperty('height');
+  document.body.classList.toggle('game-finished', Boolean(game.outcome));
   game.boards.forEach((cells, player) => {
     const board = renderBoard(cells, player, newMark);
     if (!board.parentElement) boards.append(board);
@@ -444,6 +451,8 @@ function choose(button, player, index) {
 }
 
 function restart() {
+  document.body.classList.remove('game-finished');
+  status.style.removeProperty('height');
   clearTimeout(missTimer);
   resetGameSounds();
   if (task.open && !previewingTask) task.close();

@@ -62,6 +62,30 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       await waitImg(game(),key,w);
       await loc('#image-dimensions').waitFor();
     }
+    async function checkFinish(frame) {
+      await frame.evaluate(()=>{
+        restart();
+        game.tasksEnabled=false;
+        for(let i=0;i<game.size-1;i++) game.boards[0][i].marked=true;
+        game.decks[0]=[game.boards[0][game.size-1].card];
+        drawButton.click();
+      });
+      const positions=()=>frame.evaluate(()=>[...document.querySelectorAll('.board,.cell,.board-heading,h2,.board-avatar,.badge,.draw-slot')]
+        .map(n=>n.getBoundingClientRect().toJSON()));
+      await frame.waitForFunction(()=>game.drawn && !game.outcome);
+      const initial=await positions();
+      await frame.evaluate(()=>boards.children[0].querySelectorAll('.cell')[game.size-1].click());
+      await frame.waitForFunction(()=>game.outcome?.winner===0 && status.dataset.message==='win');
+      assert.equal(await frame.locator('.badge:visible,[data-caption^="caption:badge"]:visible,.winner-badge').count(),0);
+      assert.equal(await frame.locator('.cell.winning').count(),await frame.evaluate(()=>game.size));
+      assert.deepEqual(await positions(),initial);
+      await frame.locator('#reset').click();
+      await frame.waitForFunction(()=>!game.outcome && status.dataset.message==='clearDraw');
+      assert.equal(await frame.locator('.badge:visible').count(),2);
+      await waitImg(frame,'badge1',431);
+      await waitImg(frame,'badge2',442);
+      assert.equal(await frame.locator('.field-caption[data-caption^="caption:badge"]:visible').count(),2);
+    }
     async function checkMiss(frame) {
       const result=await frame.evaluate(async()=>{
         const card=game.boards[0][0].card;
@@ -103,6 +127,8 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       await frame.evaluate(()=>restart());
       await waitImg(frame,'badge1',431);
     }
+    for (const n of [0,1]) await loc('[data-player-avatar="'+n+'"] input').setInputFiles(resolve(root,'assets/apple.png'));
+    await game().waitForFunction(()=>document.querySelectorAll('.board-avatar').length===2);
     await select('player1');
     const before=await geometry(game());
     await upload('player1','player1',401);
@@ -164,6 +190,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     });
     await game().waitForFunction(()=>game.clearCardOnTurn && game.passOnMiss);
     await checkMiss(game());
+    await checkFinish(game());
     await page.evaluate(()=>draftWrite);
     await page.reload();
     await page.waitForFunction(()=>projectsReady);
@@ -201,6 +228,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     for(const [key,w] of [['player1',401],['player2',402],['badge1',431],['badge2',442]]) await waitImg(live,key,w);
     assert.deepEqual(await geometry(live),before);
     await checkMiss(live);
+    await checkFinish(live);
     await live.evaluate(()=>{
       game.tasksEnabled=false;
       game.decks[0]=[game.boards[0][0].card];

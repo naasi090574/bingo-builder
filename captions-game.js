@@ -36,7 +36,7 @@ const messageTexts = {
   cardWrong: 'Попробуй ещё раз. Найди такую же карточку.',
   win: 'Победа — {игрок}!', tie: 'Ничья! Оба игрока закрыли всё поле.',
 };
-const badgeTexts = { active: 'Сейчас ходит', idle: 'Ожидает ход', win: 'Бинго!', tie: 'Ничья' };
+const badgeTexts = { active: 'Сейчас ходит', idle: 'Ожидает ход' };
 
 function setFieldCaptions(captions, values) {
   captionData = captions ?? {};
