@@ -61,8 +61,9 @@ function configureVictory(values, preview) {
 function clearVictory() {
   clearTimeout(victoryTimeout);
   cancelAnimationFrame(victoryFrame);
-  victoryContent.getAnimations().forEach(animation => animation.cancel());
-  victoryCanvas.getContext('2d').clearRect(0,0,1280,720);
+  victoryContent.getAnimations?.().forEach(animation => animation.cancel());
+  // Reset the bitmap without allocating a graphics context at game startup.
+  if (!victoryShow.hidden) victoryCanvas.width = victoryCanvas.width;
   victoryShow.hidden = true;
   victoryDemo = false;
 }
@@ -80,7 +81,6 @@ function syncVictory(outcome) {
   }
   if (winner === celebratedPlayer) return;
   celebratedPlayer = winner;
-  playGameSounds('win');
   showVictory(winner, false);
 }
 
@@ -90,7 +90,7 @@ function showVictory(player, demo) {
   victoryShow.hidden = false;
   syncVictoryImage();
   decorateVictory(player);
-  if (!reducedVictoryMotion.matches) {
+  if (!reducedVictoryMotion.matches && victoryContent.animate) {
     victoryContent.animate([
       {transform:'scale(.16)',opacity:0},
       {transform:'scale(1.055)',opacity:1,offset:.64},
@@ -105,7 +105,9 @@ function showVictory(player, demo) {
 // Draw in the same fixed scene coordinates as the board, behind the greeting.
 function playParticles() {
   cancelAnimationFrame(victoryFrame);
-  const ctx = victoryCanvas.getContext('2d');
+  let ctx;
+  try { ctx = victoryCanvas.getContext('2d'); } catch { return; }
+  if (!ctx) return;
   ctx.clearRect(0,0,1280,720);
   const effect = victoryStyle.victoryEffect;
   if (effect === 'none' || reducedVictoryMotion.matches) return;
@@ -168,3 +170,20 @@ function playParticles() {
   }
   victoryFrame = requestAnimationFrame(draw);
 }
+
+// Register only after the overlay has initialized. A failed decorative layer
+// must never prevent card dealing, the regular result message or win audio.
+function optionalEffect(action) {
+  return (...args) => {
+    try { action(...args); }
+    catch (error) {
+      victoryShow.hidden = true;
+      console.warn('Оформление победы недоступно', error);
+    }
+  };
+}
+window.victoryEffects = {
+  configure: optionalEffect(configureVictory),
+  sync: optionalEffect(syncVictory),
+  reset: optionalEffect(resetVictory),
+};

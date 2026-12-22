@@ -45,6 +45,7 @@ let gameTasks = initialTaskLibrary();
 let receivedTaskUpdate = false;
 let game;
 let missTimer;
+let announcedWinner = null;
 let gameLibraryReady = false;
 let cardLibrary = initialCardLibrary();
 let gameImageUrls = [];
@@ -106,10 +107,12 @@ function prefetchPublishedTask() {
   }
 }
 
-function openPendingPublishedTask(current, pending) {
+function openPendingTask(current, pending) {
   delete status.dataset.message;
   status.textContent = 'Загружаем задание…';
-  preparePublishedTask(pending.task).then(content => {
+  const ready = publishedGameId !== null ? preparePublishedTask(pending.task)
+    : loadTaskComponent(pending.task.type).then(() => pending.task);
+  ready.then(content => {
     if (current !== game || game.pending !== pending) return;
     showTask(content);
     playGameSounds('match', 'taskOpen');
@@ -119,7 +122,7 @@ function openPendingPublishedTask(current, pending) {
     const retry = document.createElement('button');
     retry.className = 'reset';
     retry.textContent = 'Повторить загрузку задания';
-    retry.addEventListener('click', () => openPendingPublishedTask(current, pending));
+    retry.addEventListener('click', () => openPendingTask(current, pending));
     status.replaceChildren(retry);
   });
 }
@@ -275,7 +278,12 @@ function render(newMark) {
   } else {
     status.textContent = searchMessage();
   }
-  syncVictory(game.outcome);
+  const winner = game.outcome?.winner;
+  if (winner != null && winner !== announcedWinner) {
+    announcedWinner = winner;
+    playGameSounds('win');
+  }
+  window.victoryEffects?.sync(game.outcome);
 }
 
 function renderAfterMove(previousPlayer, newMark) {
@@ -359,6 +367,18 @@ function applyIndividualTaskAppearance({ typography, design, useGeneralAppearanc
   }
 }
 
+let previewRequest = 0;
+async function previewLocalTask(content) {
+  const request = ++previewRequest;
+  try {
+    await loadTaskComponent(content?.type);
+  } catch (error) {
+    if (request === previewRequest) console.warn(error);
+    return;
+  }
+  if (request === previewRequest && (!task.open || previewingTask)) showTask(content, true);
+}
+
 function showTask(content, preview = false, progress) {
   clearTaskMedia();
   previewingTask = preview;
@@ -435,8 +455,8 @@ function choose(button, player, index) {
     playGameSounds('miss');
   }
   if (result === 'task') {
-    if (publishedGameId !== null) {
-      openPendingPublishedTask(game, game.pending);
+    if (publishedGameId !== null || Object.hasOwn(interactiveTasks, game.pending.task?.type)) {
+      openPendingTask(game, game.pending);
       return;
     }
     showTask(game.pending.task);
@@ -455,7 +475,9 @@ function restart() {
   document.body.classList.remove('game-finished');
   status.style.removeProperty('height');
   clearTimeout(missTimer);
-  resetVictory();
+  previewRequest++;
+  announcedWinner = null;
+  window.victoryEffects?.reset();
   resetGameSounds();
   if (task.open && !previewingTask) task.close();
   for (const url of gameImageUrls) URL.revokeObjectURL(url);
@@ -644,17 +666,19 @@ window.addEventListener('message', event => {
   }
   if (event.data?.type === 'bingo:round-task-draft' &&
       (task.open ? previewingTask && (event.data.open || displayedTaskId === event.data.task.id) : event.data.open)) {
-    showTask(event.data.task, true);
+    previewLocalTask(event.data.task);
   }
   if (event.data?.type === 'bingo:open-task-style-preview') {
     const content = event.data.task;
     if (task.open && displayedTaskId === content.id) applyIndividualTaskAppearance(content);
-    else if (!task.open || previewingTask) showTask(content, true);
+    else if (!task.open || previewingTask) previewLocalTask(content);
   }
-  if (event.data?.type === 'bingo:close-task-style-preview' && task.open &&
-      previewingTask && displayedTaskId === event.data.id) task.close();
+  if (event.data?.type === 'bingo:close-task-style-preview') {
+    previewRequest++;
+    if (task.open && previewingTask && displayedTaskId === event.data.id) task.close();
+  }
   if (event.data?.type === 'bingo:preview-task' && (!task.open || previewingTask)) {
-    showTask(event.data.task, true);
+    previewLocalTask(event.data.task);
     playGameSounds('taskOpen');
   }
 });
@@ -708,11 +732,8 @@ if (publishedGameId !== null) {
   startLocalGame();
 }
 
-async function startLocalGame() {
-  try { await Promise.all(Object.keys(interactiveTasks).map(type => loadTaskComponent(type))); } catch (error) {
-    status.textContent = error.message;
-    return;
-  }
+function startLocalGame() {
+  // The board and the editor handshake must not wait on unrelated task downloads.
   if (window.parent !== window) {
     window.parent.postMessage({ type: 'bingo:settings-ready' },
       window.origin === 'null' ? '*' : window.origin);

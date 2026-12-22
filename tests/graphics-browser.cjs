@@ -237,6 +237,25 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       projectChanged();
     });
     await game().waitForFunction(()=>game.clearCardOnTurn && game.passOnMiss);
+    const checkBoard = async frame=>{
+      await frame.waitForFunction(()=>boards.children.length===2 && document.querySelectorAll('.board-avatar').length===2 &&
+        boards.querySelectorAll('.cell').length===2*game.size**2 && status.dataset.message==='clearDraw' && !drawButton.disabled);
+      for(const [key,w] of [['placeholder',103],['player1',401],['player2',402],['badge1',431],['badge2',442]]) await waitImg(frame,key,w);
+      assert.deepEqual(await geometry(frame),before);
+    };
+    await game().evaluate(()=>window.runningMatch=game);
+    for(const mode of ['edit','play','edit','play']){
+      await loc('#'+mode+'-layout').check();
+      await game().waitForFunction(flag=>editingLayout===flag,mode==='edit');
+      await checkBoard(game());
+      assert.equal(await game().evaluate(()=>game===window.runningMatch),true);
+    }
+    const [popup]=await Promise.all([page.waitForEvent('popup'),loc('.launch').click()]);
+    await popup.waitForLoadState();
+    const separate=popup.frame({url:/game-scene/});
+    await checkBoard(separate);
+    await checkFinish(separate);
+    await popup.close();
     await checkMiss(game());
     await checkFinish(game());
     await page.evaluate(()=>draftWrite);

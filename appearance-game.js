@@ -598,7 +598,7 @@ function applyAppearance({ values, victoryPreview, image, imageVersion, artwork,
   updateAvatars(values);
   setFieldCaptions(captions, values);
   applyLayout(layout, editing, session);
-  configureVictory(values, victoryPreview);
+  window.victoryEffects?.configure(values, victoryPreview);
   window.scheduleGameLabelFit?.();
 
 }

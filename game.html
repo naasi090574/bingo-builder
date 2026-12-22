@@ -36,7 +36,8 @@
         scene.contentWindow.postMessage(event.data, targetOrigin);
       }
     });
-    scene.src = 'game-scene.html' + location.search + location.hash;
+    params.set('sceneVersion', 'boot2');
+    scene.src = 'game-scene.html?' + params + location.hash;
   </script>
 </body>
 </html>
