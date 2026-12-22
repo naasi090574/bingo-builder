@@ -34,8 +34,8 @@ const labelStyles = {
 
 const gameLabelKeys = ['title', 'player', 'victory', 'drawTitle', 'text', 'button'];
 const ruleFields = {
-  BoxFill: ['Цвет фона', '#182235'],
-  BoxOpacity: ['Непрозрачность фона', '100', 100, '%'],
+  BoxFill: ['Цвет подложки', '#182235'],
+  BoxOpacity: ['Непрозрачность подложки', '100', 100, '%'],
   BoxBorder: ['Цвет рамки', '#34425a'],
   BoxThickness: ['Толщина рамки', '1', 12],
   BoxBorderOpacity: ['Непрозрачность рамки', '100', 100, '%'],

@@ -47,8 +47,23 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
     const style = frame => button(frame).evaluate(n=>{
       const css=getComputedStyle(n);
       return [css.fontFamily,css.fontSize,css.color,css.fontWeight,css.letterSpacing,css.backgroundColor,
-        css.borderColor,css.borderWidth,css.borderRadius,css.boxShadow,getComputedStyle(n,'::after').borderRightColor];
+        css.borderColor,css.borderWidth,css.borderRadius,css.boxShadow,getComputedStyle(n,'::after').borderRightColor,css.textAlign];
     });
+    async function checkCenter(frame) {
+      const centered=await button(frame).evaluate(n=>{
+        const rect=n.getBoundingClientRect(), span=n.firstElementChild;
+        const line=span.getBoundingClientRect();
+        const range=document.createRange();
+        range.selectNodeContents(span);
+        const text=range.getBoundingClientRect();
+        const arrow=getComputedStyle(n,'::after');
+        return getComputedStyle(span).textAlign==='center' &&
+          Math.abs(line.top+line.bottom-rect.top-rect.bottom)<.1 &&
+          Math.abs(text.left+text.right-rect.left-rect.right)<1 &&
+          arrow.position==='absolute' && parseFloat(arrow.right)<=10;
+      });
+      assert.equal(centered,true);
+    }
     async function switchModes(frame) {
       const initial=await geometry(frame), rect=await box(frame);
       for(const mode of ['full','line']){
@@ -57,7 +72,7 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
         assert.deepEqual(await geometry(frame),initial);
         assert.equal(await frame.evaluate(()=>{
           const a=getComputedStyle(ruleButton),b=getComputedStyle(ruleOptions);
-          return ['fontFamily','fontSize','color','fontWeight','letterSpacing','backgroundColor','borderColor','borderWidth','borderRadius','boxShadow'].every(k=>a[k]===b[k]);
+          return ['textAlign','fontFamily','fontSize','color','fontWeight','letterSpacing','backgroundColor','borderColor','borderWidth','borderRadius','boxShadow'].every(k=>a[k]===b[k]);
         }),true);
         await frame.locator('#rule-'+mode).click();
         await frame.waitForFunction(m=>game.mode===m,mode);
@@ -75,6 +90,21 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
     await loc('#rule-fields').waitFor();
     const before=await geometry(game());
     const field = name=>loc('#caption-fields [data-field="'+name+'"]');
+    await checkCenter(game());
+    await loc('#caption-variant').selectOption('full');
+    await game().waitForFunction(()=>ruleButton.title===victoryLabels.full);
+    await checkCenter(game());
+    await loc('#caption-variant').selectOption('line');
+    const original=await box(game());
+    for (const alignment of ['left','right']) {
+      await field('BoxAlign').selectOption(alignment);
+      await game().waitForFunction(a=>getComputedStyle(ruleButton.firstElementChild).textAlign===a,alignment);
+      assert.deepEqual(await box(game()),original);
+    }
+    await field('BoxFrame').selectOption('off');
+    await game().waitForFunction(()=>[ruleButton,ruleOptions].every(n=>getComputedStyle(n).borderStyle==='none'));
+    assert.deepEqual(await box(game()),original);
+    await field('BoxFrame').selectOption('on');
     const chooser=page.waitForEvent('filechooser');
     await loc('#caption-upload').click();
     await (await chooser).setFiles(resolve(root,'assets/fonts/Sol-Kol.ttf'));
@@ -115,6 +145,7 @@ require('node:test')('Victory menu, all board sizes, custom font, placement and 
     assert.equal(expected[7],'3px');
     assert.equal(expected[8],'13px');
     assert.equal(expected[10],'rgb(18, 250, 188)');
+    assert.equal(expected[11],'right');
     await loc('#play-layout').check();
     await game().waitForFunction(()=>!editingLayout);
     assert.deepEqual(await geometry(game()),before);

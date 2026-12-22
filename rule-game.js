@@ -14,6 +14,8 @@ function syncRuleControl(data, previewMode) {
   if (display.textContent !== text(mode)) display.textContent = text(mode);
   ruleButton.title = text(mode);
   ruleButton.disabled = victoryRule.disabled;
+  ruleControl.style.textAlign = ['left', 'right'].includes(data?.BoxAlign) ? data.BoxAlign : 'center';
+  ruleControl.toggleAttribute('data-borderless', data?.BoxFrame === 'off');
   for (const item of ruleItems) {
     const value = item.dataset.mode;
     if (item.textContent !== text(value)) item.textContent = text(value);

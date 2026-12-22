@@ -18,7 +18,7 @@
   <script defer src="tasks.js"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
-  <script defer src="appearance.js?v=rule-menu"></script>
+  <script defer src="appearance.js?v=rule-align"></script>
   <script defer src="project-validation.js"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
@@ -28,7 +28,7 @@
   <script defer src="editor.js"></script>
   <script defer src="appearance-editor.js?v=rule-menu"></script>
   <script defer src="appearance-inspector.js?v=rule-menu"></script>
-  <script defer src="captions-editor.js?v=rule-menu"></script>
+  <script defer src="captions-editor.js?v=rule-align"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
   <script defer src="tasks-editor.js"></script>
@@ -199,7 +199,21 @@
           <div id="caption-formats"></div>
           <button type="button" class="secondary" id="caption-switch" hidden></button>
           <div class="appearance-fields" id="caption-fields" hidden>
-            <div class="appearance-fields" id="rule-fields" hidden></div>
+            <div class="appearance-fields" id="rule-fields" hidden>
+              <label>Выравнивание текста
+                <select data-field="BoxAlign">
+                  <option value="left">Слева</option>
+                  <option value="center" selected>По центру</option>
+                  <option value="right">Справа</option>
+                </select>
+              </label>
+              <label>Рамка списка
+                <select data-field="BoxFrame">
+                  <option value="on">Включена</option>
+                  <option value="off">Без рамки</option>
+                </select>
+              </label>
+            </div>
             <label>Текст надписи<textarea rows="2" data-field="text" maxlength="500"></textarea></label>
             <small id="caption-hint" hidden>Вместо {игрок} игра подставит имя игрока.</small>
             <label class="choice-checkbox"><input type="checkbox" data-field="hidden">Скрыть надпись</label>
@@ -685,7 +699,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html?v=rule-menu#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=rule-align#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>

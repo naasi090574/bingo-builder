@@ -2,6 +2,12 @@
 
 const captionFields = document.querySelector('#caption-fields');
 const rulePanel = document.querySelector('#rule-fields');
+function syncRuleBorder() {
+  const off = captionInput('BoxFrame').value === 'off';
+  for (const field of ['BoxBorder', 'BoxThickness', 'BoxBorderOpacity']) {
+    captionInput(field).closest('label').hidden = off;
+  }
+}
 for (const [field, [label, initial, max, unit]] of Object.entries(ruleFields)) {
   const id = 'rule-' + field;
   const control = max
@@ -103,9 +109,14 @@ function openCaptionFields(key, info) {
   captionList.value = key;
   const rule = key === 'rule';
   rulePanel.hidden = !rule;
+  if (rule) captionFields.before(positionFields);
+  else if (positionFields.nextElementSibling === captionFields) captionFields.after(positionFields);
   document.querySelector('#keep-ratio').parentElement.hidden = rule;
   if (rule) {
     dimensions.hidden = false;
+    captionInput('BoxAlign').value = fieldCaptions.rule?.BoxAlign ?? 'center';
+    captionInput('BoxFrame').value = fieldCaptions.rule?.BoxFrame ?? 'on';
+    syncRuleBorder();
     for (const [field, [, fallback]] of Object.entries(ruleFields)) {
       const input = captionInput(field);
       input.value = fieldCaptions.rule?.[field] ?? fallback;
@@ -155,6 +166,7 @@ captionFields.oninput = event => {
   const input = event.target;
   const field = input.dataset.field;
   if (!field || !selectedCaption) return;
+  if (field === 'BoxFrame') syncRuleBorder();
   const name = field === 'text' ? captionTextKey() : field;
   const next = { ...fieldCaptions[selectedControl], [name]: input.type === 'checkbox' ? input.checked : input.value };
   if (field === 'text' && input.value) captionInput('hidden').checked = false;

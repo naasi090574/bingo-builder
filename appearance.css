@@ -52,7 +52,7 @@ body[data-background="transparent"] {
   height: 30.75px;
   color: var(--label-victory-color, var(--text));
   z-index: 7;
-  text-align: left;
+  text-align: center;
 }
 #rule-button, #rule-options {
   width: 100%;
@@ -66,25 +66,28 @@ body[data-background="transparent"] {
   background: color-mix(in srgb, var(--BoxFill, var(--panel)) var(--BoxOpacity, 100%), transparent) padding-box;
   box-shadow: 0 var(--BoxOffset, 3px) var(--BoxBlur, 8px) color-mix(in srgb, var(--BoxShadow, black) var(--BoxShadowOpacity, 0%), transparent);
 }
+#rule-control[data-borderless] :is(#rule-button, #rule-options) { border: none; }
 #rule-button {
+  position: relative;
   height: 100%;
-  padding: 0 9px;
+  padding: 0 min(24px, 20%);
   display: flex;
   align-items: center;
-  gap: 8px;
   overflow: hidden;
 }
-#rule-button span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#rule-button span { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: inherit; }
 #rule-button::after {
   content: '';
-  flex: none;
+  position: absolute;
+  right: min(10px, 6%);
+  top: 50%;
   width: 7px;
   height: 7px;
   border: solid var(--BoxArrow, currentColor);
   border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
+  transform: translateY(calc(-50% - 2px)) rotate(45deg);
 }
-#rule-button[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+#rule-button[aria-expanded="true"]::after { transform: translateY(calc(-50% + 2px)) rotate(225deg); }
 #rule-options {
   position: absolute;
   top: calc(100% + 4px);
