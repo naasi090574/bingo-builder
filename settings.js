@@ -20,6 +20,7 @@ const defaultGameSettings = {
   order: 'random',
   victory: 'line',
   missedDraw: 'retry',
+  clearCardOnTurn: false,
   tasksEnabled: true,
 };
 
@@ -46,6 +47,7 @@ function readGameSettings(params) {
     order: Object.hasOwn(taskOrderLabels, order) ? order : defaultGameSettings.order,
     victory: Object.hasOwn(victoryLabels, victory) ? victory : defaultGameSettings.victory,
     missedDraw: params.get('missedDraw') === 'pass' ? 'pass' : defaultGameSettings.missedDraw,
+    clearCardOnTurn: ['true', 'on', '1'].includes(params.get('clearCardOnTurn')),
     tasksEnabled,
   };
 }

@@ -14,8 +14,99 @@ let originalBackgroundSize;
 let imageRequest = 0;
 let imageVersion = 0;
 
+const editLayout = document.querySelector('#edit-layout');
+let artwork = {};
+let controlLayout = {};
+let artworkVersion = 0;
+let layoutSession = 0;
+const artFields = new Map();
+
+for (const [key, title] of Object.entries({
+  panel: 'Фон центрального блока (PNG)', draw: 'Открыть (достать карточку)',
+  reset: 'Начать заново', soundOn: 'Звук включён', soundOff: 'Звук выключен',
+})) {
+  const pngOnly = key === 'panel';
+  const row = document.createElement('div');
+  row.className = 'art-field';
+  row.innerHTML = `<strong>${title}</strong>
+    <label class="secondary image-picker">Загрузить<input type="file" aria-label="${title}"></label>
+    <button class="secondary" type="button">Убрать</button><small role="status"></small>`;
+  document.querySelector('#control-images').append(row);
+  const input = row.querySelector('input');
+  const remove = row.querySelector('button');
+  const message = row.querySelector('small');
+  input.accept = pngOnly ? 'image/png' : 'image/png,image/jpeg,image/webp';
+  function refresh() {
+    input.value = '';
+    input.disabled = false;
+    remove.disabled = !artwork[key];
+    message.textContent = artwork[key]?.name || (artwork[key] ? 'Изображение проекта' : '');
+  }
+  artFields.set(key, refresh);
+  function change(file) {
+    artwork = { ...artwork };
+    if (file) artwork[key] = file;
+    else delete artwork[key];
+    artworkVersion++;
+    refresh();
+    updateAppearance();
+  }
+  remove.onclick = () => change(null);
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    input.disabled = true;
+    const url = URL.createObjectURL(file);
+    try {
+      if (!input.accept.split(',').includes(file.type)) throw new Error();
+      const picture = new Image();
+      picture.src = url;
+      await picture.decode();
+      if (input.files[0] === file) change(file);
+    } catch {
+      if (input.files[0] !== file) return;
+      refresh();
+      message.textContent = 'Не удалось открыть файл. Выберите ' + (pngOnly ? 'PNG.' : 'PNG, JPEG или WebP.');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+}
+
+function restoreControls({ artwork: images = {}, layout = {} } = {}) {
+  editLayout.checked = false;
+  layoutSession++;
+  artwork = images || {};
+  artworkVersion++;
+  controlLayout = layout || {};
+  for (const refresh of artFields.values()) refresh();
+}
+
+document.querySelector('#reset-layout').onclick = () => {
+  controlLayout = {};
+  layoutSession++;
+  updateAppearance();
+};
+window.addEventListener('hashchange', () => {
+  if (editLayout.checked && location.hash !== '#appearance') {
+    editLayout.checked = false;
+    updateAppearance(false);
+  }
+});
+window.addEventListener('message', ({ source, origin, data }) => {
+  if (source !== frame.contentWindow || origin !== window.origin || data?.type !== 'bingo:layout'
+      || data.session !== layoutSession) return;
+  controlLayout = data.layout;
+  window.projectChanged?.();
+  for (const popup of appearancePopups) {
+    if (!popup.closed) sendAppearance(popup, Object.fromEntries(new FormData(appearanceForm)));
+  }
+});
+
 function sendAppearance(target, values) {
-  target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion }, appearanceOrigin());
+  target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion,
+    artwork, artworkVersion, layout: controlLayout, session: layoutSession,
+    editing: target === frame.contentWindow && editLayout.checked }, appearanceOrigin());
 }
 
 function updateAppearance(trackChange = true) {
@@ -56,11 +147,12 @@ function resetAppearance() {
     appearanceForm.elements[key].value = value;
   }
   clearBackgroundImage();
+  restoreControls();
   updateAppearance();
 }
 
 appearanceForm.addEventListener('input', event => {
-  if (event.target !== imageInput) updateAppearance();
+  if (event.target.type !== 'file') updateAppearance(event.target !== editLayout);
 });
 quickAvatarSize.addEventListener('input', event => {
   event.stopPropagation();

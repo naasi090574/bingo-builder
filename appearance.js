@@ -131,6 +131,8 @@ const sortingAppearanceGroups = {
 const interactiveAppearanceGroups = { ...choiceAppearanceGroups, ...sortingAppearanceGroups };
 
 const defaultAppearance = {
+  avatar1Mode: 'default',
+  avatar2Mode: 'default',
   backgroundMode: 'default',
   backgroundColor: '#0d1422',
   boardColor: '#182235',

@@ -116,7 +116,167 @@ function applyGameLabelEffects(style, values) {
   }
 }
 
-function applyAppearance({ values, image, imageVersion }) {
+const artUrls = new Map();
+let appliedArtVersion = null;
+function applyArtwork(images, version) {
+  if (version !== undefined && appliedArtVersion === version) return;
+  appliedArtVersion = version;
+  for (const key of ['panel', 'draw', 'reset', 'soundOn', 'soundOff']) {
+    if (artUrls.has(key)) URL.revokeObjectURL(artUrls.get(key));
+    artUrls.delete(key);
+    const file = images?.[key];
+    document.body.classList.toggle('art-' + key, file instanceof Blob);
+    if (file instanceof Blob) {
+      const url = URL.createObjectURL(file);
+      artUrls.set(key, url);
+      document.body.style.setProperty('--art-' + key, 'url("' + url + '")');
+    } else document.body.style.removeProperty('--art-' + key);
+  }
+}
+
+const layoutShell = document.querySelector('.shell');
+const layoutControls = Object.entries({
+  draw: '#draw', reset: '#reset', sound: '.game-controls .game-sound',
+  label: '.game-rules label', rule: '#victory-rule',
+}).map(([key, selector]) => ({ key, node: document.querySelector(selector) }));
+const avatarControls = [1, 2].map(player => {
+  const node = document.createElement('img');
+  node.className = 'player-avatar';
+  node.alt = '';
+  node.hidden = true;
+  layoutShell.append(node);
+  return { key: 'avatar' + player, node, player };
+});
+layoutControls.push(...avatarControls);
+
+let avatarModes = {};
+function updateAvatars(values) {
+  const previous = avatarModes;
+  avatarModes = values;
+  avatarControls.forEach(({ key, player }) => {
+    if (previous[key + 'Mode'] === values[key + 'Mode']) return;
+    const heading = boards.children[player - 1]?.querySelector('.board-heading');
+    if (heading) renderBoardAvatar(heading, player - 1);
+  });
+  for (const { key, node, player } of avatarControls) {
+    const url = avatarUrls[player - 1];
+    node.hidden = !url || values[key + 'Mode'] !== 'custom';
+    if (!url) node.removeAttribute('src');
+    else if (node.src !== url) node.src = url;
+  }
+  layoutShell.classList.toggle('has-avatars', avatarControls.some(({ node }) => !node.hidden));
+}
+let positions = {};
+let editingLayout = false;
+let editSession;
+const limitPosition = (value, size) => Math.min(1 - size / 2, Math.max(size / 2, value));
+
+function placeControls() {
+  const area = layoutShell.getBoundingClientRect();
+  if (!area.width || !area.height) return;
+  for (const { key, node, handle, player } of layoutControls) {
+    if (node.hidden) continue;
+    if (player) {
+      const board = layoutShell.querySelector('.player-' + player)?.getBoundingClientRect();
+      node.style.left = (board ? (player === 1 ? board.left + 10 : board.right - node.offsetWidth - 10) - area.left : player * area.width / 4) + 'px';
+      node.style.top = (board ? board.top - area.top + 6 : area.height / 4) + 'px';
+    }
+    node.style.removeProperty('transform');
+    const position = positions[key];
+    node.classList.toggle('placed-control', Boolean(position));
+    if (position) {
+      const rect = node.getBoundingClientRect();
+      const scale = Math.min(position.scale, area.width / rect.width, area.height / rect.height);
+      const x = limitPosition(position.x, rect.width * scale / area.width);
+      const y = limitPosition(position.y, rect.height * scale / area.height);
+      const dx = area.left + x * area.width - rect.left - rect.width / 2;
+      const dy = area.top + y * area.height - rect.top - rect.height / 2;
+      node.style.transform = `translate(${dx}px,${dy}px) scale(${scale})`;
+    }
+    if (handle) {
+      const { left, top, width, height } = node.getBoundingClientRect();
+      Object.assign(handle.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });
+    }
+  }
+}
+
+function layoutHandle({ node, key }) {
+  const handle = document.createElement('div');
+  handle.className = 'layout-handle';
+  document.body.append(handle);
+  let drag;
+  function center() {
+    const box = node.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  }
+  function move(x, y, scale) {
+    const area = layoutShell.getBoundingClientRect();
+    positions[key] = { x: (x - area.left) / area.width, y: (y - area.top) / area.height, scale };
+    placeControls();
+    const actual = center();
+    positions[key].x = (actual.x - area.left) / area.width;
+    positions[key].y = (actual.y - area.top) / area.height;
+  }
+  function save() {
+    appearanceSource.postMessage({ type: 'bingo:layout', session: editSession, layout: positions }, appearanceOrigin());
+  }
+  handle.onpointerdown = event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const point = center();
+    drag = { x: point.x - event.clientX, y: point.y - event.clientY };
+    handle.setPointerCapture(event.pointerId);
+  };
+  handle.onpointermove = event => {
+    if (drag) move(event.clientX + drag.x, event.clientY + drag.y, positions[key]?.scale ?? 1);
+  };
+  handle.onlostpointercapture = () => {
+    if (drag) save();
+    drag = null;
+  };
+  handle.onwheel = event => {
+    event.preventDefault();
+    const point = center();
+    const scale = (positions[key]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
+    move(point.x, point.y, Math.max(.3, Math.min(5, scale)));
+    save();
+  };
+  return handle;
+}
+
+const layoutObserver = new ResizeObserver(placeControls);
+function applyLayout(layout, editing, session) {
+  const hasAvatars = layoutShell.classList.contains('has-avatars');
+  if (!hasAvatars && !editing && !editingLayout && !Object.keys(positions).length && !Object.keys(layout || {}).length) {
+    layoutObserver.disconnect();
+    return;
+  }
+  positions = {};
+  editingLayout = Boolean(editing && appearanceSource);
+  layoutShell.inert = editingLayout;
+  editSession = session;
+  layoutObserver.disconnect();
+  for (const control of layoutControls) {
+    const p = layout?.[control.key];
+    if (p && [p.x, p.y, p.scale].every(Number.isFinite) && p.scale >= .3 && p.scale <= 5) {
+      positions[control.key] = { ...p };
+    }
+    if (editingLayout && !control.node.hidden) control.handle ??= layoutHandle(control);
+    else {
+      control.handle?.remove();
+      control.handle = null;
+    }
+  }
+  if (editingLayout || hasAvatars || Object.keys(positions).length) {
+    layoutObserver.observe(document.querySelector('.table'));
+    layoutObserver.observe(layoutShell);
+    for (const { node } of layoutControls) layoutObserver.observe(node);
+  }
+  placeControls();
+}
+window.addEventListener('scroll', () => { if (editingLayout) placeControls(); });
+
+function applyAppearance({ values, image, imageVersion, artwork, artworkVersion, layout, editing, session }) {
   if (!values || typeof values !== 'object') return;
   const { body } = document;
   const set = (key, property, value) => {
@@ -161,6 +321,9 @@ function applyAppearance({ values, image, imageVersion }) {
   body.dataset.doubleShape = ['square', 'rectangle'].includes(values.doubleShape) ? values.doubleShape : 'circle';
   body.dataset.missingSlotStyle = ['outline', 'fill', 'question'].includes(values.missingSlotStyle)
     ? values.missingSlotStyle : 'transparent';
+  applyArtwork(artwork, artworkVersion);
+  updateAvatars(values);
+  applyLayout(layout, editing, session);
   window.scheduleGameLabelFit?.();
 
 }

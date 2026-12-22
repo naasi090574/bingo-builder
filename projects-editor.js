@@ -25,7 +25,7 @@ function captureProject() {
     settings: readEditorGameSettings(),
     avatars: [...editorAvatars],
     appearance: { values: Object.fromEntries(new FormData(appearanceForm)), background: backgroundImage,
-      originalImageSize: originalBackgroundSize },
+      artwork, layout: controlLayout, originalImageSize: originalBackgroundSize },
     cards: library,
     tasks: taskList,
     tokens: normalizeTokenSettings(editedTokens),
@@ -114,7 +114,7 @@ function restoreProject(draft) {
   activeProjectId = draft.id;
   projectDirty = draft.dirty;
   const { data } = draft;
-  const { showBoardTitle, ...settings } = data.settings;
+  const { showBoardTitle, ...settings } = { ...defaultGameSettings, ...data.settings };
   for (const [name, value] of Object.entries(settings)) {
     const control = form.elements[name];
     if (!control) continue;
@@ -127,6 +127,7 @@ function restoreProject(draft) {
     appearanceForm.elements[name].value = data.appearance.values[name] ?? fallback;
   }
   clearBackgroundImage();
+  restoreControls(data.appearance);
   backgroundImage = data.appearance.background;
   originalBackgroundSize = data.appearance.originalImageSize;
   updateProjectMediaWeight(data);
@@ -159,7 +160,7 @@ async function openProjectDraft(draft, imported) {
 
 function projectOperation(action) {
   if (!projectsReady || projectBusy) return;
-  if (document.querySelector('#token-settings input[type=file]:disabled, #sound-settings input[type=file]:disabled, #background-image:disabled, .avatar-editor-row input:disabled')) {
+  if (document.querySelector('#token-settings input[type=file]:disabled, #sound-settings input[type=file]:disabled, #appearance-settings input[type=file]:disabled, .avatar-editor-row input:disabled')) {
     projectStatus.textContent = 'Дождитесь окончания загрузки файла.';
     return;
   }

@@ -230,3 +230,49 @@ body[data-background="transparent"] {
 .reset { font-weight: var(--label-button-weight, 400); }
 .placeholder, .winner-badge { font-weight: var(--label-text-weight, 700); }
 .primary { font-weight: var(--label-button-weight, 800); }
+
+.art-panel .draw-panel {
+  background-image: var(--art-panel);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.art-draw #draw { --button-image: var(--art-draw); }
+.art-reset #reset { --button-image: var(--art-reset); }
+.art-soundOn .game-sound[aria-pressed="false"] { --button-image: var(--art-soundOn); }
+.art-soundOff .game-sound[aria-pressed="true"] { --button-image: var(--art-soundOff); }
+.art-draw #draw, .art-reset #reset,
+.art-soundOn .game-sound[aria-pressed="false"], .art-soundOff .game-sound[aria-pressed="true"] {
+  background: transparent var(--button-image) center / contain no-repeat;
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.art-reset #reset span, .art-soundOn .game-sound[aria-pressed="false"] svg,
+.art-soundOff .game-sound[aria-pressed="true"] svg { visibility: hidden; }
+.placed-control { position: relative; z-index: 4; }
+.shell.has-avatars { position: relative; }
+.shell .player-avatar {
+  position: absolute;
+  width: min(4rem, 14vw);
+  height: min(4rem, 14vw);
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  z-index: 4;
+  pointer-events: none;
+}
+.layout-handle {
+  position: fixed;
+  z-index: 10;
+  outline: 3px dashed #65ffdb;
+  outline-offset: -2px;
+  background: #00c8b825;
+  cursor: grab;
+  touch-action: none;
+}
+.layout-handle:hover, .layout-handle:active { outline-color: #ffce60; z-index: 11; }
+.layout-handle:active { cursor: grabbing; }

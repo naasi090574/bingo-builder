@@ -151,7 +151,7 @@ function cardContent(card) {
 
 function renderBoardAvatar(heading, player) {
   heading.querySelector('.board-avatar-slot')?.remove();
-  const url = avatarUrls[player];
+  const url = avatarModes['avatar' + (player + 1) + 'Mode'] === 'custom' ? null : avatarUrls[player];
   heading.classList.toggle('has-avatar', Boolean(url));
   if (!url) return;
 
@@ -175,6 +175,8 @@ function applyAvatars(avatars) {
     const heading = boards.children[player]?.querySelector('.board-heading');
     if (heading) renderBoardAvatar(heading, player);
   });
+  updateAvatars(avatarModes);
+  applyLayout(positions, editingLayout, editSession);
 }
 
 function renderBoard(cells, player, newMark) {
@@ -245,13 +247,15 @@ function render(newMark) {
   placeholder.className = 'placeholder';
   placeholder.setAttribute('aria-hidden', 'true');
   placeholder.textContent = '?';
-  const displayedCard = game.drawn ?? game.lastMiss;
+  const displayedCard = game.drawn ?? (settings.clearCardOnTurn ? null : game.lastMiss);
   drawSlot.replaceChildren(displayedCard ? cardContent(displayedCard) : placeholder);
   drawButton.disabled = !turnNotice.hidden || !game.canDraw;
   if (game.outcome) {
     const { winner } = game.outcome;
     status.textContent = winner === null ? 'Ничья! Оба игрока закрыли всё поле.'
       : `Победа — ${playerNames[winner]}!`;
+  } else if (settings.clearCardOnTurn && !game.drawn) {
+    status.textContent = game.lastMiss ? 'Совпадения нет. Достань карточку.' : 'Достань карточку.';
   } else if (game.lastMiss) {
     status.textContent = `Совпадения нет. Ход переходит игроку «${playerNames[game.player]}».`;
   } else if (!game.drawn) {
@@ -264,6 +268,11 @@ function render(newMark) {
 function renderAfterMove(previousPlayer, newMark) {
   if (game.outcome || previousPlayer === game.player) {
     render(newMark);
+    return;
+  }
+  if (settings.clearCardOnTurn) {
+    render(newMark);
+    drawButton.focus();
     return;
   }
   nextPlayer.textContent = `Ходит ${playerNames[game.player]}`;
@@ -634,7 +643,8 @@ window.addEventListener('message', event => {
 function applyProjectGame(data) {
   settings = data.settings;
   renderGameSettings();
-  applyAppearance({ values: data.appearance.values, image: data.appearance.background, imageVersion: 1 });
+  const { values, background, artwork, layout } = data.appearance;
+  applyAppearance({ values, image: background, imageVersion: 1, artwork, layout });
   applyTokens(data.tokens);
   applyAvatars(data.avatars);
   applyGameSounds(data.sounds);
@@ -646,10 +656,10 @@ async function applyPublishedProject(data) {
   const { appearance, avatars, sounds } = data;
   const openingBackground = appearance.values.backgroundMode === 'image' ?
     loadPublishedMedia(appearance.background).catch(() => null) : Promise.resolve(null);
-  const background = await openingBackground;
+  const [background, artwork] = await Promise.all([openingBackground, loadPublishedMedia(appearance.artwork).catch(() => undefined)]);
   applyAppearance({ values: appearance.values, image: background, imageVersion: 1 });
   const gameAvatars = await Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null)));
-  applyProjectGame({ ...data, appearance: { ...appearance, background }, avatars: gameAvatars });
+  applyProjectGame({ ...data, appearance: { ...appearance, background, artwork }, avatars: gameAvatars });
   if (!sounds.muted && sounds.master) {
     for (const event of ['start', 'draw']) {
       const config = sounds.events[event];

@@ -155,8 +155,34 @@
             <option value="pass">Передать ход другому игроку</option>
           </select>
         </label>
+        <label class="choice-checkbox">
+          <input name="clearCardOnTurn" type="checkbox">
+          Очищать выпавшую карточку при смене хода
+        </label>
       </form>
       <form id="appearance-settings" class="settings-form appearance-form" hidden>
+        <details class="appearance-group" open>
+          <summary>Расположение элементов</summary>
+          <div class="appearance-fields">
+            <label class="choice-checkbox"><input type="checkbox" id="edit-layout">Редактировать расположение</label>
+            <p>В предпросмотре перетаскивайте аватарки, кнопки, надпись и список. Меняйте размер колёсиком мыши над элементом.</p>
+            <button type="button" class="secondary" id="reset-layout">Сбросить расположение</button>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Аватарки игроков</summary>
+          <div class="appearance-fields">
+            <p>Выберите режим для каждого героя. Перетаскивать и масштабировать можно авторские аватарки.</p>
+            <label>Игрок 1<select name="avatar1Mode"><option value="default">Круглая аватарка</option><option value="custom">Авторская аватарка</option></select></label>
+            <button type="button" class="secondary" data-avatar-upload="0">Загрузить героя 1</button>
+            <label>Игрок 2<select name="avatar2Mode"><option value="default">Круглая аватарка</option><option value="custom">Авторская аватарка</option></select></label>
+            <button type="button" class="secondary" data-avatar-upload="1">Загрузить героя 2</button>
+          </div>
+        </details>
+        <details class="appearance-group">
+          <summary>Фон центрального блока и кнопки</summary>
+          <div class="appearance-fields" id="control-images"></div>
+        </details>
         <details class="appearance-group" open>
           <summary>Фон игры</summary>
           <div class="appearance-fields">

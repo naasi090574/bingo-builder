@@ -25,6 +25,9 @@ test('project files preserve image and audio bytes, names, settings and manual p
     data.settings.size = 3;
     data.appearance.values.backgroundMode = 'image';
     data.appearance.background = image;
+    data.appearance.artwork = { panel: image, draw: image, reset: image, soundOn: image, soundOff: image };
+    data.appearance.values.avatar1Mode = 'custom';
+    data.appearance.layout = { label: { x: .1, y: .2, scale: .8 }, avatar1: { x: .4, y: .5, scale: 2 } };
     data.cards = {
       ...data.cards, manual: true, placements: { 3: [['apple'], []], 4: [['pear'], []] },
       cards: [...data.cards.cards, { id: 'uploaded', label: 'Своё', image, imageSample: new Uint8ClampedArray([255, 4]) }],
@@ -54,6 +57,13 @@ test('project files preserve image and audio bytes, names, settings and manual p
     assert.equal(JSON.stringify(restored.cards.placements), JSON.stringify(data.cards.placements));
     assert.equal(restored.appearance.background.name, 'фон.png');
     assert.equal(restored.appearance.background.lastModified, 42);
+    assert.deepEqual(restored.appearance.layout, data.appearance.layout);
+    assert.equal(restored.appearance.values.avatar1Mode, 'custom');
+    assert.equal(restored.appearance.values.avatar2Mode, 'default');
+    for (const key of Object.keys(data.appearance.artwork)) {
+      assert.equal(await restored.appearance.artwork[key].text(), 'image payload');
+    }
+
     assert.equal(await restored.appearance.background.text(), 'image payload');
     assert.equal(restored.tokens.players[0].animation, 'jump');
     assert.equal(await restored.tokens.players[0].image.text(), 'image payload');
@@ -473,5 +483,19 @@ test('Bingo recognizes legacy records and skips games from other constructors', 
     assert.equal(bingo.data.settings.size, 5);
     assert.equal(normalizeStoredProject(other), undefined);
     assert.deepEqual(other.data, {});
+  })()`, context);
+});
+
+test('old projects keep the previous turn display and the new option survives export', async () => {
+  await vm.runInContext(`(async () => {
+    assert.equal(readGameSettings(new URLSearchParams()).clearCardOnTurn, false);
+    assert.equal(readGameSettings(new URLSearchParams('clearCardOnTurn=on')).clearCardOnTurn, true);
+    const data = freshProjectData();
+    delete data.settings.clearCardOnTurn;
+    for (const value of [undefined, true, false]) {
+      if (value !== undefined) data.settings.clearCardOnTurn = value;
+      const restored = await importProjectFile(await exportProjectFile(data));
+      assert.equal(restored.settings.clearCardOnTurn, value === true);
+    }
   })()`, context);
 });

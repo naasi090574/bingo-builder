@@ -136,6 +136,7 @@ function scheduleGameLabelFit() {
     fitGameLabels();
     fitBoardAvatars();
     fitDrawPanel();
+    if (editingLayout || layoutShell.classList.contains("has-avatars") || Object.keys(positions).length) placeControls();
   });
 }
 new MutationObserver(scheduleGameLabelFit).observe(document.querySelector('.shell'), {

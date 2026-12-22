@@ -9,6 +9,10 @@ const avatarRows = [...document.querySelectorAll('[data-player-avatar]')].map(ro
   status: row.querySelector('[role="status"]'),
 }));
 
+for (const button of document.querySelectorAll('[data-avatar-upload]')) {
+  button.onclick = () => avatarRows[button.dataset.avatarUpload].input.click();
+}
+
 function renderEditorAvatar(player) {
   const { preview, label, remove, status } = avatarRows[player];
   if (preview.hasAttribute('src')) URL.revokeObjectURL(preview.src);
