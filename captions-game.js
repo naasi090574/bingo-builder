@@ -5,8 +5,12 @@
 const captionObjects = new Map();
 document.addEventListener('click', event => {
   if (!document.body.classList.contains('title-shortcut')) return;
-  if (!event.target.closest('#game-title:not(.caption-source), .field-caption[data-caption="caption:title"]')) return;
-  appearanceSource.postMessage({ type: 'bingo:edit-title' }, appearanceOrigin());
+  const target = event.target.closest('.field-caption[data-graphic], #game-title, .board-heading h2, .badge, .placeholder');
+  if (!target || target.classList.contains('caption-source')) return;
+  const player = target.closest('.player-1') ? 1 : 2;
+  const key = target.dataset.caption || 'caption:' + (target.id === 'game-title' ? 'title'
+    : target.matches('.placeholder') ? 'placeholder' : (target.matches('.badge') ? 'badge' : 'player') + player);
+  appearanceSource.postMessage({ type: 'bingo:edit-caption', key }, appearanceOrigin());
 });
 const captionCatalog = new Map();
 let captionData = {};
@@ -125,9 +129,32 @@ function nativeCaption(key, node, info) {
   }
 }
 
+function captionSize(position) {
+  const size = value => Number.isFinite(value) ? Math.min(5, Math.max(.1, value)) : 1;
+  return { scale: position?.scale ?? 1, width: size(position?.width), height: size(position?.height), free: position?.free === true };
+}
+function drawCaptionImage(node, art, id, position) {
+  const url = artUrls.get(art);
+  if (!url) return node.replaceChildren();
+  let img = node.firstElementChild;
+  if (img?.src !== url) {
+    img = new Image();
+    img.alt = '';
+    img.onload = () => { if (img.parentNode === node) placeFieldCaptions(); };
+    img.src = url;
+    node.replaceChildren(img);
+  }
+  if (!img.naturalWidth) return;
+  const [maxWidth, maxHeight] = id === 'title' ? [256, 144] : id === 'placeholder' ? [140, 140]
+    : id.startsWith('badge') ? [168, 36] : [220, 42];
+  const fit = Math.min(maxWidth / img.naturalWidth, maxHeight / img.naturalHeight);
+  const size = captionSize(position);
+  img.style.width = img.naturalWidth * fit * size.width + 'px';
+  img.style.height = img.naturalHeight * fit * (size.free ? size.height : size.width) + 'px';
+}
+
 function placeFieldCaptions() {
-  const imageTitle = captionTheme.titleMode === 'image';
-  const customized = imageTitle || Object.keys(captionData).length || Object.keys(positions).some(key => key.startsWith('caption:'));
+  const customized = Object.keys(captionArtNames).some(key => captionTheme[key + 'Mode'] === 'image') || Object.keys(captionData).length || Object.keys(positions).some(key => key.startsWith('caption:'));
   if (!editingLayout && !customized && !captionObjects.size && !captionCatalog.size) return;
   if (captionSession !== editSession || !editingLayout) {
     captionPreview = null;
@@ -145,13 +172,14 @@ function placeFieldCaptions() {
     if (!source) return;
     const key = 'caption:' + id;
     const data = captionData[key];
-    const picture = id === 'title' && imageTitle;
-    const position = positions[placementKey(key, captionTheme.titleMode)];
-    if (!picture && !editingLayout && !data && !position && !(options.dynamic &&
-        (captionData['caption:player1']?.text || captionData['caption:player2']?.text))) return;
     const preview = editingLayout && captionPreview?.key === key;
     const variant = preview && captionPreview.variant || options.variant;
-    const info = { name, type, text: source.textContent, ...options, variant };
+    const art = captionArtKey(key, variant, captionTheme.badgeScope);
+    const picture = Boolean(art && captionTheme[art + 'Mode'] === 'image');
+    const position = captionPosition(positions, key, { picture, badge: options.badge, art });
+    if (!picture && !editingLayout && !data && !position && !(options.dynamic &&
+        (captionData['caption:player1']?.text || captionData['caption:player2']?.text))) return;
+    const info = { name, type, text: source.textContent, ...options, variant, art, picture };
     const button = options.button;
     const notice = options.notice;
     const parentScale = button ? positions[button]?.scale ?? 1 : 1;
@@ -178,47 +206,37 @@ function placeFieldCaptions() {
     const text = captionText(data, info);
     const imageButton = button && document.body.classList.contains('art-' + (button === 'sound' ? variant : button));
     info.imageOnly = Boolean((imageButton || options.unavailable) && !data && !position);
-    const show = picture ? artUrls.has('title') && settings.showBoardTitle !== 'no'
+    const show = picture ? artUrls.has(art) && !options.unavailable && captionTheme[art + 'Visible'] !== 'no'
       : !data?.hidden && Boolean(text) && !info.imageOnly && (!notice || !turnNotice.hidden || preview);
     const changed = Boolean(picture || data || position || preview && (notice || variant !== options.variant)
       || (options.dynamic && (!notice || !turnNotice.hidden) && text !== source.textContent));
     node.classList.toggle('notice-caption', Boolean(notice));
-    if (picture) {
-      const url = artUrls.get('title');
-      if (url && node.firstElementChild?.src !== url) {
-        const img = new Image();
-        img.alt = '';
-        img.onload = () => {
-          if (img.parentNode !== node) return;
-          img.style.width = Math.min(20, 20 * innerHeight / innerWidth * img.naturalWidth / img.naturalHeight) + 'vw';
-          placeFieldCaptions();
-        };
-        img.src = url;
-        node.replaceChildren(img);
-      } else if (!url) node.replaceChildren();
-    } else if (node.firstElementChild || node.textContent !== text) node.textContent = text;
+    info.hidden = !show;
+    node.toggleAttribute('data-graphic', Boolean(art || options.badge));
+    if (picture) drawCaptionImage(node, art, id, position);
+    else if (node.firstElementChild || node.textContent !== text) node.textContent = text;
     node.style.setProperty('--caption-original-weight', original.fontWeight);
     applyCaptionStyle(node, data, defaults);
-    node.style.background = options.badge ? original.backgroundColor : '';
-    node.style.padding = options.badge ? original.padding : '';
-    node.style.borderRadius = options.badge ? original.borderRadius : '';
+    node.style.background = options.badge && !picture ? original.backgroundColor : '';
+    node.style.padding = options.badge && !picture ? original.padding : '';
+    node.style.borderRadius = options.badge && !picture ? original.borderRadius : '';
     const requestedScale = position?.scale ?? parentScale;
     const width = position || data?.Size || button ? area.width * .92 : Math.max(box.width + 2, area.width * .18);
     node.style.maxWidth = picture ? 'none' : Math.max(10, Math.min(area.width / requestedScale, width)) + 'px';
     if (notice && turnNotice.hidden) node.style.background = '#182235';
     const scale = Math.min(requestedScale, area.width / Math.max(1, node.offsetWidth),
       area.height / Math.max(1, node.offsetHeight));
-    const x = position ? position.x * area.width
+    const x = Number.isFinite(position?.x) ? position.x * area.width
       : box.width ? box.left - area.left + box.width / 2 : area.width / 2;
-    const y = position ? position.y * area.height
+    const y = Number.isFinite(position?.y) ? position.y * area.height
       : box.height ? box.top - area.top + box.height / 2 : area.height / 2;
     const cx = limitPosition(x / area.width, Math.min(1, node.offsetWidth * scale / area.width));
     const cy = limitPosition(y / area.height, Math.min(1, node.offsetHeight * scale / area.height));
     node.style.left = area.left + scrollX + cx * area.width + 'px';
     node.style.top = area.top + scrollY + cy * area.height + 'px';
     node.style.transform = 'scale(' + scale + ')';
-    node.style.opacity = changed && show ? (picture ? String((captionTheme.titleOpacity ?? 100) / 100) : '1') : '0';
-    if (id === 'title') node.toggleAttribute('data-invisible', node.style.opacity === '0');
+    node.style.opacity = changed && show ? (picture ? String((captionTheme[art + 'Opacity'] ?? 100) / 100) : '1') : '0';
+    node.toggleAttribute('data-invisible', node.style.opacity === '0');
     if (button === 'sound') source.classList.toggle('sound-with-caption', Boolean(changed && show));
     if (changed && button !== 'sound') source.classList.add('caption-source');
     if (changed && show && button !== 'sound') source.setAttribute('aria-label', text);
@@ -248,7 +266,7 @@ function placeFieldCaptions() {
       { badge: true, variants: badgeTexts, variant });
   }
   add('drawTitle', document.querySelector('#draw-title'), 'Заголовок центрального блока', 'drawTitle');
-  add('placeholder', drawSlot.querySelector('.placeholder'), 'Знак пустой карточки', 'text');
+  add('placeholder', drawSlot.querySelector('.placeholder'), 'Знак вопроса', 'text');
   if (status.dataset.message) add('status', status, 'Сообщения игры', 'text',
     { variant: status.dataset.message, variants: messageTexts, dynamic: true });
   for (const text of layoutShell.querySelectorAll('.card-text')) {
@@ -279,7 +297,7 @@ function placeFieldCaptions() {
   }
   if (editingLayout) {
     const menu = [...captionCatalog].map(([key, info]) => [key, info.name,
-      key === 'caption:title' && imageTitle ? !artUrls.has('title') || info.unavailable : !!captionData[key]?.hidden]);
+      info.hidden ?? !!captionData[key]?.hidden]);
     const fingerprint = JSON.stringify([editSession, menu]);
     if (lastCaptionMenu !== fingerprint) {
       lastCaptionMenu = fingerprint;

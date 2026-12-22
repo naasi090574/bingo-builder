@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бинго — редактор игры</title>
   <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="editor.css?v=caption-png">
   <link rel="stylesheet" href="cards-editor.css">
   <link rel="stylesheet" href="tasks-editor.css">
   <link rel="stylesheet" href="tokens.css">
@@ -18,7 +18,7 @@
   <script defer src="tasks.js"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
-  <script defer src="appearance.js"></script>
+  <script defer src="appearance.js?v=caption-png"></script>
   <script defer src="project-validation.js"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
@@ -26,9 +26,9 @@
   <script defer src="publication-owner.js"></script>
   <script defer src="game-stage.js"></script>
   <script defer src="editor.js"></script>
-  <script defer src="appearance-editor.js"></script>
-  <script defer src="appearance-inspector.js"></script>
-  <script defer src="captions-editor.js"></script>
+  <script defer src="appearance-editor.js?v=caption-png"></script>
+  <script defer src="appearance-inspector.js?v=caption-png"></script>
+  <script defer src="captions-editor.js?v=caption-png"></script>
   <script defer src="avatar-editor.js"></script>
   <script defer src="cards-editor.js"></script>
   <script defer src="tasks-editor.js"></script>
@@ -171,23 +171,34 @@
         <div id="selection" hidden>
           <button type="button" class="secondary" id="all-settings">← Всё оформление</button>
           <h3 id="selection-title"></h3>
-          <div class="appearance-fields" id="title-format" hidden>
-            <label>Оформление названия
-              <select name="titleMode">
+          <label id="caption-variant-label" hidden>Состояние<select id="caption-variant"></select></label>
+          <label id="badge-scope" hidden>Комплект индикаторов
+            <select name="badgeScope">
+              <option value="shared">Общий для обоих игроков</option>
+              <option value="individual">Свой для каждого игрока</option>
+            </select>
+          </label>
+          <template id="caption-format">
+          <div class="appearance-fields caption-format" hidden>
+            <label>Оформление
+              <select>
                 <option value="text">Текстовая надпись</option>
                 <option value="image">Изображение</option>
               </select>
             </label>
-            <div id="title-art" hidden>
-              <small>Выберите PNG с прозрачным фоном. Перетащите его по полю или измените размер колёсиком мыши.</small>
-              <label>Непрозрачность <output for="title-opacity"></output>
-                <input id="title-opacity" name="titleOpacity" type="range" min="0" max="100" value="100" data-unit="%">
+            <div class="caption-art" hidden>
+              <small>Выберите PNG с прозрачным фоном. Перетащите его по полю. Меняйте размер за углы или колёсиком мыши.</small>
+              <input type="hidden" value="yes">
+              <label class="choice-checkbox"><input type="checkbox">Скрыть изображение</label>
+              <label>Непрозрачность <output></output>
+                <input type="range" min="0" max="100" value="100" data-unit="%">
               </label>
             </div>
           </div>
+          </template>
+          <div id="caption-formats"></div>
           <button type="button" class="secondary" id="caption-switch" hidden></button>
           <div class="appearance-fields" id="caption-fields" hidden>
-            <label id="caption-variant-label" hidden>Вариант текста<select id="caption-variant"></select></label>
             <label>Текст надписи<textarea rows="2" data-field="text" maxlength="500"></textarea></label>
             <small id="caption-hint" hidden>Вместо {игрок} игра подставит имя игрока.</small>
             <label class="choice-checkbox"><input type="checkbox" data-field="hidden">Скрыть надпись</label>
@@ -197,6 +208,11 @@
             <button type="button" class="secondary" id="caption-reset">Вернуть исходную надпись</button>
           </div>
           <div class="appearance-fields" id="position-fields" hidden>
+            <div id="image-dimensions" hidden>
+              <label class="choice-checkbox"><input type="checkbox" id="keep-ratio" checked>Сохранять пропорции</label>
+              <label>Ширина, %<input type="range" min="10" max="500" data-coordinate="width"></label>
+              <label>Высота, %<input type="range" min="10" max="500" data-coordinate="height"></label>
+            </div>
             <label>Масштаб, %<input type="range" min="30" max="500" data-coordinate="scale"></label>
             <label>По горизонтали, %<input type="range" min="0" max="100" step=".1" data-coordinate="x"></label>
             <label>По вертикали, %<input type="range" min="0" max="100" step=".1" data-coordinate="y"></label>
@@ -668,7 +684,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=caption-png#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>

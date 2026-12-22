@@ -268,7 +268,7 @@ body[data-background="transparent"] {
 }
 .art-panel.separate-panel-art .draw-panel > :is(h2, .status, #draw):not(.placed-control),
 .art-panel.separate-panel-art .game-controls { position: relative; }
-.editing-preview.art-panel .panel-art-tools {
+.editing-preview.art-panel .draw-panel.preview-selected .panel-art-tools {
   display: block;
   outline: 2px dashed #ffce60;
   outline-offset: -2px;
@@ -324,9 +324,6 @@ body[data-background="transparent"] {
 .layout-handle {
   position: fixed;
   z-index: 10;
-  outline: 3px dashed #65ffdb;
-  outline-offset: -2px;
-  background: #00c8b825;
   cursor: grab;
   touch-action: none;
 }
@@ -362,10 +359,28 @@ button.caption-source {
 }
 button.caption-source > span { visibility: hidden; }
 .layout-handle.caption-hit { outline: none; background: transparent; z-index: 12; }
-.layout-handle.caption-hit:hover, .layout-handle.caption-hit:active {
-  outline: 2px dashed #ffce60;
-  outline-offset: 1px;
+.editing-preview .field-caption.preview-selected { outline: none; }
+.editing-preview .layout-handle.caption-hit.preview-selected {
+  outline: 2px solid #ffce60;
+  outline-offset: -1px;
+  z-index: 14;
 }
+.layout-handle [data-corner] { display: none; }
+.editing-preview .layout-handle.preview-selected [data-corner] {
+  display: block;
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #ffce60;
+  border: 2px solid #302340;
+  border-radius: 50%;
+  cursor: nwse-resize;
+}
+.layout-handle [data-corner^="n"] { top: -5px; }
+.layout-handle [data-corner^="s"] { bottom: -5px; }
+.layout-handle [data-corner$="w"] { left: -5px; }
+.layout-handle [data-corner$="e"] { right: -5px; }
+.editing-preview .layout-handle.preview-selected :is([data-corner="ne"], [data-corner="sw"]) { cursor: nesw-resize; }
 .turn-notice:has(.caption-source) { z-index: 7; }
 .field-caption.notice-caption { z-index: 8; }
 .editing-preview .game-sound[data-preview-art="soundOn"] {
@@ -375,15 +390,9 @@ button.caption-source > span { visibility: hidden; }
   background: transparent var(--art-soundOff) center / contain no-repeat;
 }
 .editing-preview .game-sound[data-preview-art] svg, .sound-with-caption svg { visibility: hidden; }
-.field-caption[data-caption="caption:title"] > img {
-  display: block;
-  width: 20vw;
-  height: auto;
-  max-height: 20vh;
-  object-fit: contain;
-}
-.title-shortcut #game-title:not(.caption-source),
-.title-shortcut .field-caption[data-caption="caption:title"]:not([data-invisible]) {
+.field-caption[data-graphic] > img { display: block; max-width: none; max-height: none; object-fit: fill; }
+.title-shortcut :is(#game-title, .board-heading h2, .badge, .placeholder):not(.caption-source),
+.title-shortcut .field-caption[data-graphic]:not([data-invisible]) {
   pointer-events: auto;
   cursor: pointer;
 }

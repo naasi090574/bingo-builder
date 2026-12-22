@@ -32,8 +32,8 @@ function displayPosition(position) {
   selectedPosition = position;
   positionFields.hidden = !position;
   if (!position) return;
-  for (const input of positionFields.querySelectorAll('input')) {
-    const percent = Math.round(position[input.dataset.coordinate] * 1000) / 10;
+  for (const input of positionFields.querySelectorAll('[data-coordinate]')) {
+    const percent = Math.round((position[input.dataset.coordinate] ?? 1) * 1000) / 10;
     input.value = percent;
     input.previousSibling.textContent = input.previousSibling.textContent.split(',')[0] + ', ' + percent + '%';
   }
@@ -99,7 +99,9 @@ function showAppearanceSelection(key, position, caption) {
   for (const group of groups) {
     if (relevant.has(group) && group.id !== 'project-fonts') group.open = true;
   }
-  if (changed && inspector.getBoundingClientRect().top < 0) inspector.scrollIntoView({ block: 'start' });
+  if (changed && (inspector.getBoundingClientRect().top < 0 || inspector.getBoundingClientRect().top > innerHeight - 160)) {
+    inspector.scrollIntoView({ block: 'start' });
+  }
 }
 
 function syncPreviewMode() {
@@ -114,20 +116,28 @@ previewMode.addEventListener('change', syncPreviewMode);
 window.addEventListener('hashchange', syncPreviewMode);
 document.querySelector('#all-settings').onclick = clearAppearanceSelection;
 function selectedPlacement() {
-  return placementKey(selectedControl, appearanceForm.elements.titleMode.value);
+  return placementKey(selectedControl, selectedCaption);
 }
 positionFields.oninput = event => {
   if (!selectedPosition) return;
-  const next = { ...selectedPosition, [event.target.dataset.coordinate]: Number(event.target.value) / 100 };
-  controlLayout = { ...controlLayout, [selectedPlacement()]: next };
+  const axis = event.target.dataset.coordinate;
+  const next = { ...selectedPosition };
+  if (axis) next[axis] = Number(event.target.value) / 100;
+  else next.free = !event.target.checked;
+  if (!next.free && (axis === 'width' || axis === 'height' || !axis)) {
+    next.width = next.height = next[axis || 'width'] ?? 1;
+  }
+  controlLayout = { ...controlLayout };
+  setCaptionPosition(controlLayout, selectedControl, selectedCaption, next);
   displayPosition(next);
   updateAppearance();
 };
 document.querySelector('#reset-position').onclick = () => {
   controlLayout = { ...controlLayout };
   delete controlLayout[selectedPlacement()];
+  if (selectedCaption?.badge) delete controlLayout[selectedControl + 'Anchor'];
   updateAppearance();
-  frame.contentWindow.postMessage({ type: 'bingo:reselect', key: selectedControl }, appearanceOrigin());
+  refreshGraphicSelection();
 };
 appearanceForm.addEventListener('change', event => {
   if (selectedControl && event.target.name === selectedControl + 'Mode') {

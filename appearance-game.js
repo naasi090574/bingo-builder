@@ -126,7 +126,7 @@ let appliedArtVersion = null;
 function applyArtwork(images, version) {
   if (version !== undefined && appliedArtVersion === version) return;
   appliedArtVersion = version;
-  for (const key of ['title', 'panel', 'draw', 'reset', 'soundOn', 'soundOff']) {
+  for (const key of [...Object.keys(captionArtNames), 'panel', 'draw', 'reset', 'soundOn', 'soundOff']) {
     if (artUrls.has(key)) URL.revokeObjectURL(artUrls.get(key));
     artUrls.delete(key);
     const file = images?.[key];
@@ -213,10 +213,12 @@ function selectPreviewElement(key, node, movable = false) {
   const position = movable ? {
     x: (box.left + box.width / 2 - area.left) / area.width,
     y: (box.top + box.height / 2 - area.top) / area.height,
-    scale: positions[placementKey(key, captionTheme.titleMode)]?.scale ?? 1,
+    ...captionSize(captionPosition(positions, key, captionInfo(key))),
   } : null;
   document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
   node.classList.add('preview-selected');
+  const hit = captionObjects.get(key)?.handle;
+  if (hit) hit.classList.add('preview-selected');
   appearanceSource.postMessage({ type: 'bingo:select', key, position, session: editSession,
     caption: window.captionInfo?.(key) }, appearanceOrigin());
 }
@@ -312,19 +314,29 @@ function layoutHandle({ node, key }) {
   const handle = document.createElement('div');
   handle.className = 'layout-handle';
   document.body.append(handle);
+  if (captionInfo(key)?.art || captionInfo(key)?.badge) {
+    for (const corner of ['nw','ne','sw','se']) {
+      const grip = document.createElement('span');
+      grip.dataset.corner = corner;
+      handle.append(grip);
+    }
+    handle.classList.toggle('preview-selected', node.classList.contains('preview-selected'));
+  }
   let drag;
   function center() {
     const box = node.getBoundingClientRect();
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   }
   function move(x, y, scale) {
-    const slot = placementKey(key, captionTheme.titleMode);
+    const info = captionInfo(key);
+    const slot = placementKey(key, info);
     const area = layoutShell.getBoundingClientRect();
-    positions[slot] = { x: (x - area.left) / area.width, y: (y - area.top) / area.height, scale };
+    setCaptionPosition(positions, key, info, { ...positions[slot], x: (x - area.left) / area.width,
+      y: (y - area.top) / area.height, scale });
     placeControls();
     const actual = center();
-    positions[slot].x = (actual.x - area.left) / area.width;
-    positions[slot].y = (actual.y - area.top) / area.height;
+    setCaptionPosition(positions, key, info, { ...positions[slot], x: (actual.x - area.left) / area.width,
+      y: (actual.y - area.top) / area.height });
   }
   function save() {
     appearanceSource.postMessage({ type: 'bingo:layout', session: editSession, layout: positions }, appearanceOrigin());
@@ -334,13 +346,27 @@ function layoutHandle({ node, key }) {
     event.preventDefault();
     selectPreviewElement(key, node, true);
     const point = center();
-    drag = { x: point.x - event.clientX, y: point.y - event.clientY };
+    const slot = placementKey(key, captionInfo(key));
+    drag = { x: point.x - event.clientX, y: point.y - event.clientY, point, slot,
+      corner: event.target.dataset.corner, ...captionSize(positions[slot]) };
     handle.setPointerCapture(event.pointerId);
   };
   handle.onpointermove = event => {
     if (drag && (event.movementX || event.movementY)) {
       drag.moved = true;
-      move(event.clientX + drag.x, event.clientY + drag.y, positions[placementKey(key, captionTheme.titleMode)]?.scale ?? 1);
+      if (!drag.corner) return move(event.clientX + drag.x, event.clientY + drag.y, drag.scale);
+      const dx = event.clientX - drag.point.x;
+      const dy = event.clientY - drag.point.y;
+      const resize = value => Math.max(.1, Math.min(5, value));
+      if (drag.free && captionInfo(key)?.picture) {
+        positions[drag.slot] = { ...positions[drag.slot], free: true,
+          width: resize(drag.width * dx / (-drag.x || 1)),
+          height: resize(drag.height * dy / (-drag.y || 1)) };
+        move(drag.point.x, drag.point.y, drag.scale);
+      } else {
+        const ratio = -(dx * drag.x + dy * drag.y) / Math.max(1, drag.x ** 2 + drag.y ** 2);
+        move(drag.point.x, drag.point.y, Math.max(.3, resize(drag.scale * ratio)));
+      }
     }
   };
   handle.onlostpointercapture = () => {
@@ -350,7 +376,7 @@ function layoutHandle({ node, key }) {
   handle.onwheel = event => {
     event.preventDefault();
     const point = center();
-    const scale = (positions[placementKey(key, captionTheme.titleMode)]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
+    const scale = (positions[placementKey(key, captionInfo(key))]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
     move(point.x, point.y, Math.max(.3, Math.min(5, scale)));
     selectPreviewElement(key, node, true);
     save();
@@ -488,7 +514,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('message', event => {
     if (event.source !== appearanceSource || event.origin !== window.origin) return;
     if (event.data?.type === 'bingo:appearance') {
-      document.body.classList.toggle('title-shortcut', Boolean(event.data.titleShortcut));
+      document.body.classList.toggle('title-shortcut', Boolean(event.data.captionShortcut));
       applyAppearance(event.data);
     }
     if (event.data?.type === 'bingo:deselect') {
@@ -497,7 +523,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editingLayout && event.data?.type === 'bingo:reselect') {
       const control = layoutControls.find(item => item.key === event.data.key);
       if (control?.handle) selectPreviewElement(control.key, control.node, true);
-      else requestCaption(event.data.key);
+      else {
+        captionPreview = event.data;
+        placeFieldCaptions();
+        requestCaption(event.data.key);
+      }
     }
   });
   appearanceSource.postMessage({ type: 'bingo:appearance-ready' }, appearanceOrigin());

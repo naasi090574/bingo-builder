@@ -105,18 +105,34 @@ window.addEventListener('message', ({ origin, source, data }) => {
 });
 
 for (const [key, title] of Object.entries({
-  title: 'Название игры (PNG)',
+  ...captionArtNames,
   panel: 'Фон центрального блока (PNG)', draw: 'Открыть (достать карточку)',
   reset: 'Начать заново', soundOn: 'Звук включён', soundOff: 'Звук выключен',
 })) {
-  const pngOnly = key === 'panel' || key === 'title';
+  const graphic = Object.hasOwn(captionArtNames, key);
+  const pngOnly = key === 'panel' || graphic;
   const row = document.createElement('div');
   row.className = 'art-field';
   row.dataset.art = key;
   row.innerHTML = `<strong>${title}</strong>
     <label class="secondary image-picker">Загрузить<input type="file" aria-label="${title}"></label>
     <button class="secondary" type="button">Убрать</button><small role="status"></small>`;
-  if (key === 'title') document.querySelector('#title-art').prepend(row);
+  if (graphic) {
+    const group = document.querySelector('#caption-format').content.firstElementChild.cloneNode(true);
+    group.dataset.graphic = key;
+    group.querySelector('select').name = key + 'Mode';
+    const opacity = group.querySelector('[type=range]');
+    opacity.name = key + 'Opacity';
+    opacity.id = key + '-opacity';
+    group.querySelector('output').setAttribute('for', opacity.id);
+    const visible = group.querySelector('[type=hidden]');
+    visible.name = key + 'Visible';
+    group.querySelector('[type=checkbox]').oninput = event => {
+      visible.value = event.target.checked ? 'no' : 'yes';
+    };
+    group.querySelector('.caption-art').prepend(row);
+    document.querySelector('#caption-formats').append(group);
+  }
   else if (key === 'panel') panelArtFields.before(row);
   else document.querySelector('#control-images').append(row);
   const input = row.querySelector('input');
@@ -124,8 +140,8 @@ for (const [key, title] of Object.entries({
   const message = row.querySelector('small');
   input.accept = pngOnly ? 'image/png' : 'image/png,image/jpeg,image/webp';
   function refresh() {
-    if (key === 'title') {
-      input.parentNode.firstChild.nodeValue = artwork.title ? 'Заменить' : 'Загрузить';
+    if (graphic) {
+      input.parentNode.firstChild.nodeValue = artwork[key] ? 'Заменить' : 'Загрузить';
       remove.textContent = 'Удалить';
     }
     if (key === 'panel') panelArtFields.hidden = !artwork.panel;
@@ -141,9 +157,9 @@ for (const [key, title] of Object.entries({
     else delete artwork[key];
     artworkVersion++;
     refresh();
-    if (key === 'title' && !file) appearanceForm.elements.titleMode.value = 'text';
+    if (graphic) appearanceForm.elements[key + 'Mode'].value = file ? 'image' : 'text';
     updateAppearance();
-    if (key === 'title' && selectedControl === 'caption:title') sendCaptionAction('reselect', selectedControl);
+    if (graphic && selectedCaption?.art === key) refreshGraphicSelection();
   }
   remove.onclick = () => change(null);
   input.onchange = async () => {
@@ -153,7 +169,7 @@ for (const [key, title] of Object.entries({
     const url = URL.createObjectURL(file);
     try {
       if (!input.accept.split(',').includes(file.type)) throw new Error();
-      if (key === 'title') {
+      if (graphic) {
         const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
         if (header.join() !== '137,80,78,71,13,10,26,10') throw new Error();
       }
@@ -200,7 +216,7 @@ function sendAppearance(target, values) {
   target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion,
     artwork, artworkVersion, layout: controlLayout, session: layoutSession,
     fonts: projectFonts, fontVersion, captions: fieldCaptions,
-    titleShortcut: target === frame.contentWindow && appearanceForm.hidden,
+    captionShortcut: target === frame.contentWindow && appearanceForm.hidden,
     editing: target === frame.contentWindow && !appearanceForm.hidden && editLayout.checked }, appearanceOrigin());
 }
 

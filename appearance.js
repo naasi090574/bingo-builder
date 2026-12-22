@@ -135,14 +135,43 @@ const sortingAppearanceGroups = {
 
 const interactiveAppearanceGroups = { ...choiceAppearanceGroups, ...sortingAppearanceGroups };
 
-// Text and PNG share the title inspector but remember independent placements.
-function placementKey(key, mode) {
-  return key === 'caption:title' && mode === 'image' ? 'caption:titleImage' : key;
+const captionArtNames = {
+  title: 'Название игры', player1: 'Имя первого игрока', player2: 'Имя второго игрока',
+  placeholder: 'Знак вопроса', badgeActive: 'Сейчас ходит', badgeIdle: 'Ожидает ход',
+  badge1Active: 'Игрок 1 · Сейчас ходит', badge1Idle: 'Игрок 1 · Ожидает ход',
+  badge2Active: 'Игрок 2 · Сейчас ходит', badge2Idle: 'Игрок 2 · Ожидает ход',
+};
+function captionArtKey(key, variant, scope) {
+  const id = key?.slice(8);
+  if (id === 'badge1' || id === 'badge2') {
+    if (!['active', 'idle'].includes(variant)) return null;
+    return (scope === 'individual' ? id : 'badge') + (variant === 'active' ? 'Active' : 'Idle');
+  }
+  return Object.hasOwn(captionArtNames, id) ? id : null;
+}
+function placementKey(key, info) {
+  if (!info?.picture) return key;
+  return key + 'Image' + (info.badge ? ':' + info.art : '');
+}
+// Each graphic can have its own dimensions. A turn changes the artwork,
+// never the anchor on that player's board.
+function captionPosition(layout, key, info) {
+  const position = layout[placementKey(key, info)];
+  if (!info?.badge) return position;
+  const anchor = layout[key + 'Anchor'] ?? layout[key];
+  if (!anchor) return position && { ...position, x: null, y: null };
+  return { scale: 1, ...position, x: anchor.x, y: anchor.y };
+}
+function setCaptionPosition(layout, key, info, position) {
+  layout[placementKey(key, info)] = position;
+  if (info?.badge) layout[key + 'Anchor'] = { x: position.x, y: position.y, scale: 1 };
 }
 
 const defaultAppearance = {
-  titleMode: 'text',
-  titleOpacity: '100',
+  badgeScope: 'shared',
+  ...Object.fromEntries(Object.keys(captionArtNames).flatMap(key => [
+    [key + 'Mode', 'text'], [key + 'Opacity', '100'], [key + 'Visible', 'yes'],
+  ])),
   avatar1Mode: 'default',
   avatar2Mode: 'default',
   backgroundMode: 'default',

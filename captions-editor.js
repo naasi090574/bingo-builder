@@ -1,11 +1,12 @@
 'use strict';
 
 const captionFields = document.querySelector('#caption-fields');
-const titleFormat = document.querySelector('#title-format');
-const titleMode = appearanceForm.elements.titleMode;
-function editTitle() {
+const formats = document.querySelector('#caption-formats');
+const dimensions = document.querySelector('#image-dimensions');
+const badgeScope = document.querySelector('#badge-scope');
+function editCaption(key) {
   editLayout.checked = true;
-  const select = () => sendCaptionAction('reselect', 'caption:title');
+  const select = () => sendCaptionAction('reselect', key);
   if (appearanceForm.hidden) {
     window.addEventListener('hashchange', select, { once: true });
     location.hash = 'appearance';
@@ -15,12 +16,18 @@ function editTitle() {
     select();
   }
 }
-document.querySelector('#edit-title').onclick = editTitle;
+document.querySelector('#edit-title').onclick = () => editCaption('caption:title');
 window.addEventListener('message', ({ origin, source, data }) => {
-  if (origin === window.origin && source === frame.contentWindow && data?.type === 'bingo:edit-title'
-      && appearanceForm.hidden) editTitle();
+  if (origin === window.origin && source === frame.contentWindow && data?.type === 'bingo:edit-caption'
+      && appearanceForm.hidden) editCaption(data.key);
 });
-titleMode.onchange = () => sendCaptionAction('reselect', 'caption:title');
+function refreshGraphicSelection() {
+  sendCaptionAction('reselect', selectedControl, selectedCaption?.badge ? captionVariant.value : undefined);
+}
+formats.addEventListener('change', event => {
+  if (event.target.matches('select')) refreshGraphicSelection();
+});
+badgeScope.onchange = refreshGraphicSelection;
 const captionList = document.querySelector('#caption-list');
 const captionSwitch = document.querySelector('#caption-switch');
 const captionVariant = document.querySelector('#caption-variant');
@@ -50,7 +57,8 @@ function sendCaptionAction(type, key, variant) {
   frame.contentWindow.postMessage({ type: 'bingo:' + type, key, variant }, appearanceOrigin());
 }
 function closeCaptionFields() {
-  titleFormat.hidden = true;
+  for (const group of formats.children) group.hidden = true;
+  badgeScope.hidden = dimensions.hidden = captionVariant.parentElement.hidden = true;
   captionFields.hidden = true;
   captionSwitch.hidden = true;
   captionList.value = '';
@@ -84,16 +92,17 @@ function openCaptionFields(key, info) {
   }
   selectedCaption = info;
   captionList.value = key;
-  if (key === 'caption:title') {
-    titleFormat.hidden = false;
-    const image = titleMode.value === 'image';
-    document.querySelector('#title-art').hidden = !image;
-    if (image) {
-      positionFields.hidden = !artwork.title;
-      return;
-    }
+  badgeScope.hidden = !info.badge;
+  if (info.art) {
+    const group = formats.querySelector('[data-graphic="' + info.art + '"]');
+    group.hidden = false;
+    group.querySelector('.caption-art').hidden = !info.picture;
+    group.querySelector('[type=checkbox]').checked = appearanceForm.elements[info.art + 'Visible'].value === 'no';
+    dimensions.hidden = !info.picture;
+    document.querySelector('#keep-ratio').checked = !selectedPosition?.free;
+    if (info.picture) positionFields.hidden = !artwork[info.art];
   }
-  captionFields.hidden = false;
+  captionFields.hidden = Boolean(info.picture);
   captionFontStatus.textContent = '';
   if (info.button) {
     captionSwitch.hidden = false;
@@ -118,6 +127,7 @@ captionList.onchange = () => {
   else clearAppearanceSelection();
 };
 captionVariant.onchange = () => {
+  if (selectedCaption?.badge) return refreshGraphicSelection();
   syncCaptionText();
   sendCaptionAction('caption-preview', selectedControl, captionVariant.value);
 };
@@ -139,7 +149,7 @@ document.querySelector('#caption-reset').onclick = () => {
   delete fieldCaptions[selectedControl];
   delete controlLayout[selectedControl];
   updateAppearance();
-  sendCaptionAction('reselect', selectedControl);
+  refreshGraphicSelection();
 };
 document.querySelector('#caption-upload').onclick = () => {
   uploadingForCaption = selectedControl;
