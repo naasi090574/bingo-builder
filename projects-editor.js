@@ -115,7 +115,12 @@ function restoreProject(draft) {
   projectDirty = draft.dirty;
   const { data } = draft;
   const { showBoardTitle, ...settings } = data.settings;
-  for (const [name, value] of Object.entries(settings)) form.elements[name].value = value;
+  for (const [name, value] of Object.entries(settings)) {
+    const control = form.elements[name];
+    if (!control) continue;
+    if (control.type === 'checkbox') control.checked = value !== false;
+    else control.value = value;
+  }
   form.elements.showBoardTitle.checked = showBoardTitle !== 'no';
   restoreAvatars(data.avatars);
   for (const [name, fallback] of Object.entries(defaultAppearance)) {

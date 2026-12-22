@@ -434,6 +434,13 @@ function choose(button, player, index) {
     showTask(game.pending.task);
     playGameSounds('match', 'taskOpen');
   }
+  if (result === 'marked') {
+    const resultSound = game.outcome ? (game.outcome.winner !== null ? ['win'] : [])
+      : player !== game.player ? ['turn'] : [];
+    playGameSounds('match', 'token', ...resultSound);
+    renderAfterMove(player, { player, index });
+    if (game.outcome) document.querySelector('#reset').focus();
+  }
 }
 
 function restart() {
@@ -443,7 +450,7 @@ function restart() {
   if (task.open && !previewingTask) task.close();
   for (const url of gameImageUrls) URL.revokeObjectURL(url);
   gameImageUrls = [];
-  const { size, order, victory, missedDraw } = settings;
+  const { size, order, victory, missedDraw, tasksEnabled } = settings;
   const reset = document.querySelector('#reset');
   const uniqueCount = uniqueCards(cardLibrary.cards).length;
   reset.disabled = uniqueCount < size ** 2;
@@ -464,7 +471,8 @@ function restart() {
     return { ...card, image };
   });
   game = new BingoGame({
-    ...bingoContent, cards, tasks: gameTasks, size, taskOrder: order, missedDraw, placements: libraryBoards(cardLibrary, size),
+    ...bingoContent, cards, tasks: gameTasks, size, taskOrder: order, missedDraw, tasksEnabled,
+    placements: libraryBoards(cardLibrary, size),
   }, victory);
   render();
 }

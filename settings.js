@@ -20,6 +20,7 @@ const defaultGameSettings = {
   order: 'random',
   victory: 'line',
   missedDraw: 'retry',
+  tasksEnabled: true,
 };
 
 function readGameSettings(params) {
@@ -28,6 +29,11 @@ function readGameSettings(params) {
   const size = Number(params.get('size'));
   const order = params.get('order');
   const victory = params.get('victory');
+  const tasksEnabledValue = params.get('tasksEnabled');
+  const fromForm = typeof FormData !== 'undefined' && params instanceof FormData;
+  const tasksEnabled = tasksEnabledValue === null
+    ? (fromForm ? false : defaultGameSettings.tasksEnabled)
+    : ['true', 'on', '1', 'enabled'].includes(tasksEnabledValue);
 
   const title = params.get('title')?.trim().slice(0, 60) ?? defaultGameSettings.title;
   return {
@@ -40,5 +46,6 @@ function readGameSettings(params) {
     order: Object.hasOwn(taskOrderLabels, order) ? order : defaultGameSettings.order,
     victory: Object.hasOwn(victoryLabels, victory) ? victory : defaultGameSettings.victory,
     missedDraw: params.get('missedDraw') === 'pass' ? 'pass' : defaultGameSettings.missedDraw,
+    tasksEnabled,
   };
 }

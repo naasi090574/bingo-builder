@@ -156,10 +156,17 @@ test('oral tasks keep their media and selected order without affecting turn conf
     }
     const empty = new BingoGame({ size: 2, cards, tasks: [] });
     empty.drawn = empty.boards[0][0].card;
-    assert.equal(empty.choose(0, 0), 'task');
-    assert.equal(empty.pending.task, undefined);
-    empty.completeTask();
+    assert.equal(empty.choose(0, 0), 'marked');
     assert.equal(empty.boards[0][0].marked, true);
+    assert.equal(empty.pending, null);
+    assert.equal(empty.player, 1);
+
+    const disabled = new BingoGame({ size: 2, cards, tasks: ['Задание'], tasksEnabled: false });
+    disabled.drawn = disabled.boards[0][0].card;
+    assert.equal(disabled.choose(0, 0), 'marked');
+    assert.equal(disabled.boards[0][0].marked, true);
+    assert.equal(disabled.pending, null);
+    assert.equal(disabled.player, 1);
   }`, context);
 });
 

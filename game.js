@@ -37,6 +37,7 @@ class BingoGame {
     this.random = random;
     this.tasks = content.tasks;
     this.taskOrder = content.taskOrder;
+    this.tasksEnabled = content.tasksEnabled !== false;
     this.passOnMiss = content.missedDraw === 'pass';
     const cards = groupCardImages(content.cards);
     const pool = uniqueCards(cards);
@@ -118,10 +119,25 @@ class BingoGame {
     if (!cell || cell.marked) return 'ignored';
     if (cardIdentity(cell.card) !== cardIdentity(this.drawn)) return 'wrong';
 
+    if (!this.tasksEnabled || !Array.isArray(this.tasks) || !this.tasks.length) {
+      this.markChosen(index);
+      return 'marked';
+    }
+
     this.nextTask();
     const task = this.taskDeck.pop();
     this.pending = { index, task, text: typeof task === 'string' ? task : task?.text };
     return 'task';
+  }
+
+  markChosen(index) {
+    this.boards[this.player][index].marked = true;
+    this.markHistory.push({ player: this.player, index });
+    this.drawn = null;
+    if (!this.passOnMiss) this.decks[this.player] = [];
+    this.outcome = this.outcomeAfterMark(this.boards, this.player);
+    if (this.outcome) this.resumePlayer = 1 - this.player;
+    else this.player = 1 - this.player;
   }
 
   outcomeAfterMark(boards, player) {
