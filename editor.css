@@ -198,6 +198,8 @@ h1 { font-size: clamp(1.7rem, 2.8vw, 2.4rem); line-height: 1.12; letter-spacing:
 .art-field strong, .art-field small { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .art-field small { color: var(--muted); }
 .art-field small:empty { display: none; }
+#panel-art-fields { display: grid; gap: 12px; }
+#panel-art-fields p { color: var(--muted); font-size: .875rem; }
 #remove-background { margin-top: 8px; }
 .preview-stage.transparent-preview {
   background: repeating-conic-gradient(#cfc9dd 0% 25%, #eeeaf4 0% 50%) 0 / 24px 24px;

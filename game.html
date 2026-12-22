@@ -48,6 +48,12 @@
         <div class="boards" id="boards"></div>
         <div class="draw-center">
           <aside class="draw-panel" aria-labelledby="draw-title">
+            <div class="panel-art" aria-hidden="true"></div>
+            <div class="panel-art-tools" aria-hidden="true">
+              <span data-art-drag="move" title="Переместить фон">✥</span>
+              <span data-art-drag="width" title="Изменить ширину фона">↔</span>
+              <span data-art-drag="height" title="Изменить высоту фона">↕</span>
+            </div>
             <h2 id="draw-title">Выпавшая карточка</h2>
             <div class="draw-slot" id="draw-slot"></div>
             <button id="draw" class="primary" type="button">Достать карточку</button>

@@ -127,6 +127,28 @@ test('board dimming and frame settings round-trip independently of fill opacity'
   })()`, context);
 });
 
+test('panel image dimensions and zero frame round-trip, legacy layouts use original geometry', async () => {
+  await vm.runInContext(`(async () => {
+    const data = freshProjectData();
+    const geometry = { drawPanelBorderWidth: '0', panelArtWidth: '135', panelArtHeight: '80',
+      panelArtX: '-25', panelArtY: '12' };
+    Object.assign(data.appearance.values, geometry);
+    data.appearance.artwork = { panel: new File(['image'], 'panel.png', { type: 'image/png' }) };
+    const copy = await importProjectFile(await exportProjectFile(data));
+    for (const [key, value] of Object.entries(geometry)) {
+      assert.equal(copy.appearance.values[key], value);
+      delete data.appearance.values[key];
+    }
+    const legacy = await importProjectFile(await exportProjectFile(data));
+    assert.equal(legacy.appearance.values.drawPanelBorderWidth, '1');
+    assert.equal(legacy.appearance.values.panelArtWidth, '100');
+    assert.equal(legacy.appearance.values.panelArtHeight, '100');
+    assert.equal(legacy.appearance.values.panelArtX, '0');
+    assert.equal(legacy.appearance.values.panelArtY, '0');
+    assert.equal(legacy.appearance.artwork.panel.name, 'panel.png');
+  })()`, context);
+});
+
 test('memory chains round-trip with media and require a visibly different order', async () => {
   await vm.runInContext(`(async () => {
     const data = freshProjectData();

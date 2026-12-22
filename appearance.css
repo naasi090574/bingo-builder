@@ -231,11 +231,67 @@ body[data-background="transparent"] {
 .placeholder, .winner-badge { font-weight: var(--label-text-weight, 700); }
 .primary { font-weight: var(--label-button-weight, 800); }
 
-.art-panel .draw-panel {
+.art-panel:not(.separate-panel-art) .draw-panel {
   background-image: var(--art-panel);
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
+.panel-art, .panel-art-tools { display: none; }
+.custom-panel-frame .draw-panel, .separate-panel-art.art-panel .draw-panel { position: relative; }
+/* Keep the original one-pixel space in the grid, even when the frame is hidden. */
+.custom-panel-frame .draw-panel { border-color: transparent; }
+.custom-panel-frame .draw-panel::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: var(--draw-panel-frame) solid var(--border);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+.art-panel.separate-panel-art .shell { overflow: clip; }
+.art-panel.separate-panel-art .board,
+.art-panel.separate-panel-art .intro { position: relative; z-index: 1; }
+.art-panel.separate-panel-art :is(.panel-art, .panel-art-tools) {
+  position: absolute;
+  left: calc(50% + var(--panel-art-x, 0%));
+  top: calc(50% + var(--panel-art-y, 0%));
+  width: var(--panel-art-width, 100%);
+  height: var(--panel-art-height, 100%);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.art-panel.separate-panel-art .panel-art {
+  display: block;
+  background: var(--art-panel) center / 100% 100% no-repeat;
+  border-radius: max(0px, var(--draw-panel-radius, 20px) - 1px);
+}
+.art-panel.separate-panel-art .draw-panel > :is(h2, .status, #draw):not(.placed-control),
+.art-panel.separate-panel-art .game-controls { position: relative; }
+.editing-preview.art-panel .panel-art-tools {
+  display: block;
+  outline: 2px dashed #ffce60;
+  outline-offset: -2px;
+  z-index: 13;
+}
+.panel-art-tools span {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  translate: -50% -50%;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffce60;
+  color: #172238;
+  font: bold 20px/1 system-ui;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+}
+[data-art-drag="move"] { top: 50%; left: 0; cursor: move; }
+[data-art-drag="width"] { top: 50%; left: 100%; cursor: ew-resize; }
+[data-art-drag="height"] { top: 100%; left: 50%; cursor: ns-resize; }
 .art-draw #draw { --button-image: var(--art-draw); }
 .art-reset #reset { --button-image: var(--art-reset); }
 .art-soundOn .game-sound[aria-pressed="false"] { --button-image: var(--art-soundOn); }
@@ -284,6 +340,7 @@ body[data-background="transparent"] {
   outline: 3px solid #ffce60;
   outline-offset: -3px;
 }
+.editing-preview .draw-panel.preview-selected { outline: none; }
 .field-caption {
   position: absolute;
   translate: -50% -50%;

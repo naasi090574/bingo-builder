@@ -217,6 +217,27 @@
         </details>
         <details class="appearance-group">
           <summary>Фон центрального блока и кнопки</summary>
+          <div class="appearance-fields" id="panel-image-controls">
+            <label class="range-setting"><span>Толщина внешней рамки блока</span><output for="drawPanelBorderWidth"></output>
+              <input id="drawPanelBorderWidth" name="drawPanelBorderWidth" type="range" min="0" max="20" data-unit=" пкс">
+            </label>
+            <div id="panel-art-fields" hidden>
+              <p>Левый маркер перемещает фон, правый меняет ширину, нижний — высоту. Размер и смещение указаны в процентах от блока.</p>
+              <label class="range-setting"><span>Ширина фона</span><output for="panelArtWidth"></output>
+                <input id="panelArtWidth" name="panelArtWidth" type="range" min="10" max="250" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Высота фона</span><output for="panelArtHeight"></output>
+                <input id="panelArtHeight" name="panelArtHeight" type="range" min="10" max="250" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Смещение фона по горизонтали</span><output for="panelArtX"></output>
+                <input id="panelArtX" name="panelArtX" type="range" min="-100" max="100" data-unit="%">
+              </label>
+              <label class="range-setting"><span>Смещение фона по вертикали</span><output for="panelArtY"></output>
+                <input id="panelArtY" name="panelArtY" type="range" min="-100" max="100" data-unit="%">
+              </label>
+              <button id="reset-panel-art" type="button" class="secondary">Сбросить размер и положение фона</button>
+            </div>
+          </div>
           <div class="appearance-fields" id="control-images"></div>
         </details>
         <details class="appearance-group" open>

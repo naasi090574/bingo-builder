@@ -60,7 +60,7 @@ function showAppearanceSelection(key, position, caption) {
   }
   const patterns = {
     background: /^background/, board: /^(board|activeColor)/, cell: /^(cell|imageSize)/,
-    panel: /^drawPanel/, slot: /^drawSlot/, button: /^buttonColor$/,
+    panel: /^(drawPanel|panelArt)/, slot: /^drawSlot/, button: /^buttonColor$/,
     activeBadge: /^activeBadge/, idleBadge: /^idleBadge/,
     choiceOption: /^choiceOption/, choiceDrop: /^choiceDrop/, choiceCheck: /^choiceCheck/,
     sortingGroup: /^sortingGroup/, sortingItem: /^sortingItem/,

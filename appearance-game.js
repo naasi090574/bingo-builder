@@ -75,6 +75,11 @@ const appearanceScales = {
   avatarZoom: ['--avatar-zoom', 50, 160, '%'],
   drawPanelOpacity: ['--draw-panel-fill', 0, 100, '%'],
   drawPanelRadius: ['--draw-panel-radius', 0, 40, 'px'],
+  drawPanelBorderWidth: ['--draw-panel-frame', 0, 20, 'px'],
+  panelArtWidth: ['--panel-art-width', 10, 250, '%'],
+  panelArtHeight: ['--panel-art-height', 10, 250, '%'],
+  panelArtX: ['--panel-art-x', -100, 100, '%'],
+  panelArtY: ['--panel-art-y', -100, 100, '%'],
   drawPanelOffsetX: ['--draw-panel-x', -24, 24, 'px'],
   drawPanelOffsetY: ['--draw-panel-y', -80, 80, 'px'],
   drawPanelHeight: ['--draw-panel-height', 60, 115, '%'],
@@ -229,8 +234,53 @@ const previewTargets = [
   ['#task', 'taskWindow'], ['body', 'background'],
 ];
 
+// Use panel-relative coordinates. Neither the artwork nor its handles participate in grid sizing.
+const panelTools = document.querySelector('.panel-art-tools');
+let panelDrag;
+panelTools.addEventListener('pointerdown', event => {
+  const action = event.target.dataset.artDrag;
+  if (!editingLayout || !action || event.button !== 0) return;
+  event.preventDefault();
+  const style = getComputedStyle(document.body);
+  const read = key => parseFloat(style.getPropertyValue(appearanceScales[key][0]) || defaultAppearance[key]);
+  panelDrag = {
+    action, session: editSession, id: event.pointerId, x: event.clientX, y: event.clientY,
+    width: drawPanel.clientWidth, height: drawPanel.clientHeight,
+    start: { panelArtWidth: read('panelArtWidth'), panelArtHeight: read('panelArtHeight'),
+      panelArtX: read('panelArtX'), panelArtY: read('panelArtY') },
+  };
+  panelTools.setPointerCapture(event.pointerId);
+  selectPreviewElement('panel', drawPanel);
+});
+panelTools.addEventListener('pointermove', event => {
+  if (!panelDrag || event.pointerId !== panelDrag.id || panelDrag.session !== editSession || !editingLayout) return;
+  const { action, start, x, y, width, height } = panelDrag;
+  const dx = (event.clientX - x) * 100 / width;
+  const dy = (event.clientY - y) * 100 / height;
+  const values = {};
+  function change(key, delta) {
+    const [property, min, max] = appearanceScales[key];
+    const value = Math.max(min, Math.min(max, Math.round(start[key] + delta)));
+    values[key] = value;
+    document.body.style.setProperty(property, value + '%');
+  }
+  if (action === 'width') change('panelArtWidth', dx * 2);
+  if (action === 'height') change('panelArtHeight', dy * 2);
+  if (action === 'move') {
+    change('panelArtX', dx);
+    change('panelArtY', dy);
+  }
+  panelDrag.values = values;
+});
+panelTools.addEventListener('lostpointercapture', event => {
+  if (panelDrag?.id !== event.pointerId) return;
+  const { values, session } = panelDrag;
+  panelDrag = null;
+  if (values) appearanceSource.postMessage({ type: 'bingo:panel-art', values, session }, appearanceOrigin());
+});
+
 function interceptPreview(event) {
-  if (!editingLayout || event.target.closest('.layout-handle')) return;
+  if (!editingLayout || event.target.closest('.layout-handle, [data-art-drag]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   if (event.type !== 'pointerdown' || event.button !== 0) return;
@@ -406,6 +456,9 @@ function applyAppearance({ values, image, imageVersion, artwork, artworkVersion,
   body.dataset.missingSlotStyle = ['outline', 'fill', 'question'].includes(values.missingSlotStyle)
     ? values.missingSlotStyle : 'transparent';
   applyArtwork(artwork, artworkVersion);
+  body.classList.toggle('custom-panel-frame', Boolean(body.style.getPropertyValue('--draw-panel-frame')));
+  const adjusted = ['width', 'height', 'x', 'y'].some(axis => body.style.getPropertyValue('--panel-art-' + axis));
+  body.classList.toggle('separate-panel-art', Boolean(editing || adjusted));
   updateAvatars(values);
   setFieldCaptions(captions, values);
   applyLayout(layout, editing, session);

@@ -89,6 +89,22 @@ fontInput.onchange = async () => {
   fontStatus.textContent = errors.length ? 'Не удалось прочитать файлы — ' + errors.join(', ') : 'Шрифты добавлены в списки надписей.';
 };
 
+const panelArtFields = document.querySelector('#panel-art-fields');
+const panelArtKeys = ['panelArtWidth', 'panelArtHeight', 'panelArtX', 'panelArtY'];
+document.querySelector('#reset-panel-art').onclick = () => {
+  for (const key of panelArtKeys) appearanceForm.elements[key].value = defaultAppearance[key];
+  updateAppearance();
+};
+
+window.addEventListener('message', ({ origin, source, data }) => {
+  if (origin !== window.origin || source !== frame.contentWindow || data?.type !== 'bingo:panel-art'
+      || data.session !== layoutSession || !editLayout.checked || appearanceForm.hidden || !artwork.panel) return;
+  for (const key of panelArtKeys) {
+    if (Number.isFinite(data.values?.[key])) appearanceForm.elements[key].value = data.values[key];
+  }
+  updateAppearance();
+});
+
 for (const [key, title] of Object.entries({
   panel: 'Фон центрального блока (PNG)', draw: 'Открыть (достать карточку)',
   reset: 'Начать заново', soundOn: 'Звук включён', soundOff: 'Звук выключен',
@@ -100,12 +116,14 @@ for (const [key, title] of Object.entries({
   row.innerHTML = `<strong>${title}</strong>
     <label class="secondary image-picker">Загрузить<input type="file" aria-label="${title}"></label>
     <button class="secondary" type="button">Убрать</button><small role="status"></small>`;
-  document.querySelector('#control-images').append(row);
+  if (key === 'panel') panelArtFields.before(row);
+  else document.querySelector('#control-images').append(row);
   const input = row.querySelector('input');
   const remove = row.querySelector('button');
   const message = row.querySelector('small');
   input.accept = pngOnly ? 'image/png' : 'image/png,image/jpeg,image/webp';
   function refresh() {
+    if (key === 'panel') panelArtFields.hidden = !artwork.panel;
     input.value = '';
     input.disabled = false;
     remove.disabled = !artwork[key];
