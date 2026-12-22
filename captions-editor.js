@@ -1,6 +1,26 @@
 'use strict';
 
 const captionFields = document.querySelector('#caption-fields');
+const titleFormat = document.querySelector('#title-format');
+const titleMode = appearanceForm.elements.titleMode;
+function editTitle() {
+  editLayout.checked = true;
+  const select = () => sendCaptionAction('reselect', 'caption:title');
+  if (appearanceForm.hidden) {
+    window.addEventListener('hashchange', select, { once: true });
+    location.hash = 'appearance';
+  } else {
+    syncPreviewMode();
+    updateCaptionPicker();
+    select();
+  }
+}
+document.querySelector('#edit-title').onclick = editTitle;
+window.addEventListener('message', ({ origin, source, data }) => {
+  if (origin === window.origin && source === frame.contentWindow && data?.type === 'bingo:edit-title'
+      && appearanceForm.hidden) editTitle();
+});
+titleMode.onchange = () => sendCaptionAction('reselect', 'caption:title');
 const captionList = document.querySelector('#caption-list');
 const captionSwitch = document.querySelector('#caption-switch');
 const captionVariant = document.querySelector('#caption-variant');
@@ -30,6 +50,7 @@ function sendCaptionAction(type, key, variant) {
   frame.contentWindow.postMessage({ type: 'bingo:' + type, key, variant }, appearanceOrigin());
 }
 function closeCaptionFields() {
+  titleFormat.hidden = true;
   captionFields.hidden = true;
   captionSwitch.hidden = true;
   captionList.value = '';
@@ -63,6 +84,15 @@ function openCaptionFields(key, info) {
   }
   selectedCaption = info;
   captionList.value = key;
+  if (key === 'caption:title') {
+    titleFormat.hidden = false;
+    const image = titleMode.value === 'image';
+    document.querySelector('#title-art').hidden = !image;
+    if (image) {
+      positionFields.hidden = !artwork.title;
+      return;
+    }
+  }
   captionFields.hidden = false;
   captionFontStatus.textContent = '';
   if (info.button) {

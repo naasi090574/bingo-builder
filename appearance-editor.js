@@ -105,23 +105,29 @@ window.addEventListener('message', ({ origin, source, data }) => {
 });
 
 for (const [key, title] of Object.entries({
+  title: 'Название игры (PNG)',
   panel: 'Фон центрального блока (PNG)', draw: 'Открыть (достать карточку)',
   reset: 'Начать заново', soundOn: 'Звук включён', soundOff: 'Звук выключен',
 })) {
-  const pngOnly = key === 'panel';
+  const pngOnly = key === 'panel' || key === 'title';
   const row = document.createElement('div');
   row.className = 'art-field';
   row.dataset.art = key;
   row.innerHTML = `<strong>${title}</strong>
     <label class="secondary image-picker">Загрузить<input type="file" aria-label="${title}"></label>
     <button class="secondary" type="button">Убрать</button><small role="status"></small>`;
-  if (key === 'panel') panelArtFields.before(row);
+  if (key === 'title') document.querySelector('#title-art').prepend(row);
+  else if (key === 'panel') panelArtFields.before(row);
   else document.querySelector('#control-images').append(row);
   const input = row.querySelector('input');
   const remove = row.querySelector('button');
   const message = row.querySelector('small');
   input.accept = pngOnly ? 'image/png' : 'image/png,image/jpeg,image/webp';
   function refresh() {
+    if (key === 'title') {
+      input.parentNode.firstChild.nodeValue = artwork.title ? 'Заменить' : 'Загрузить';
+      remove.textContent = 'Удалить';
+    }
     if (key === 'panel') panelArtFields.hidden = !artwork.panel;
     input.value = '';
     input.disabled = false;
@@ -135,7 +141,9 @@ for (const [key, title] of Object.entries({
     else delete artwork[key];
     artworkVersion++;
     refresh();
+    if (key === 'title' && !file) appearanceForm.elements.titleMode.value = 'text';
     updateAppearance();
+    if (key === 'title' && selectedControl === 'caption:title') sendCaptionAction('reselect', selectedControl);
   }
   remove.onclick = () => change(null);
   input.onchange = async () => {
@@ -145,6 +153,10 @@ for (const [key, title] of Object.entries({
     const url = URL.createObjectURL(file);
     try {
       if (!input.accept.split(',').includes(file.type)) throw new Error();
+      if (key === 'title') {
+        const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+        if (header.join() !== '137,80,78,71,13,10,26,10') throw new Error();
+      }
       const picture = new Image();
       picture.src = url;
       await picture.decode();
@@ -188,6 +200,7 @@ function sendAppearance(target, values) {
   target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion,
     artwork, artworkVersion, layout: controlLayout, session: layoutSession,
     fonts: projectFonts, fontVersion, captions: fieldCaptions,
+    titleShortcut: target === frame.contentWindow && appearanceForm.hidden,
     editing: target === frame.contentWindow && !appearanceForm.hidden && editLayout.checked }, appearanceOrigin());
 }
 

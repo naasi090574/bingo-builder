@@ -135,7 +135,14 @@ const sortingAppearanceGroups = {
 
 const interactiveAppearanceGroups = { ...choiceAppearanceGroups, ...sortingAppearanceGroups };
 
+// Text and PNG share the title inspector but remember independent placements.
+function placementKey(key, mode) {
+  return key === 'caption:title' && mode === 'image' ? 'caption:titleImage' : key;
+}
+
 const defaultAppearance = {
+  titleMode: 'text',
+  titleOpacity: '100',
   avatar1Mode: 'default',
   avatar2Mode: 'default',
   backgroundMode: 'default',

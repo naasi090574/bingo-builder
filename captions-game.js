@@ -3,6 +3,11 @@
 // The original elements keep their space and game interactions. Moved text lives
 // outside the board and card clipping regions, anchored to the game viewport.
 const captionObjects = new Map();
+document.addEventListener('click', event => {
+  if (!document.body.classList.contains('title-shortcut')) return;
+  if (!event.target.closest('#game-title:not(.caption-source), .field-caption[data-caption="caption:title"]')) return;
+  appearanceSource.postMessage({ type: 'bingo:edit-title' }, appearanceOrigin());
+});
 const captionCatalog = new Map();
 let captionData = {};
 let captionTheme = {};
@@ -121,7 +126,8 @@ function nativeCaption(key, node, info) {
 }
 
 function placeFieldCaptions() {
-  const customized = Object.keys(captionData).length || Object.keys(positions).some(key => key.startsWith('caption:'));
+  const imageTitle = captionTheme.titleMode === 'image';
+  const customized = imageTitle || Object.keys(captionData).length || Object.keys(positions).some(key => key.startsWith('caption:'));
   if (!editingLayout && !customized && !captionObjects.size && !captionCatalog.size) return;
   if (captionSession !== editSession || !editingLayout) {
     captionPreview = null;
@@ -139,8 +145,9 @@ function placeFieldCaptions() {
     if (!source) return;
     const key = 'caption:' + id;
     const data = captionData[key];
-    const position = positions[key];
-    if (!editingLayout && !data && !position && !(options.dynamic &&
+    const picture = id === 'title' && imageTitle;
+    const position = positions[placementKey(key, captionTheme.titleMode)];
+    if (!picture && !editingLayout && !data && !position && !(options.dynamic &&
         (captionData['caption:player1']?.text || captionData['caption:player2']?.text))) return;
     const preview = editingLayout && captionPreview?.key === key;
     const variant = preview && captionPreview.variant || options.variant;
@@ -171,11 +178,25 @@ function placeFieldCaptions() {
     const text = captionText(data, info);
     const imageButton = button && document.body.classList.contains('art-' + (button === 'sound' ? variant : button));
     info.imageOnly = Boolean((imageButton || options.unavailable) && !data && !position);
-    const show = !data?.hidden && Boolean(text) && !info.imageOnly && (!notice || !turnNotice.hidden || preview);
-    const changed = Boolean(data || position || preview && (notice || variant !== options.variant)
+    const show = picture ? artUrls.has('title') && settings.showBoardTitle !== 'no'
+      : !data?.hidden && Boolean(text) && !info.imageOnly && (!notice || !turnNotice.hidden || preview);
+    const changed = Boolean(picture || data || position || preview && (notice || variant !== options.variant)
       || (options.dynamic && (!notice || !turnNotice.hidden) && text !== source.textContent));
     node.classList.toggle('notice-caption', Boolean(notice));
-    if (node.textContent !== text) node.textContent = text;
+    if (picture) {
+      const url = artUrls.get('title');
+      if (url && node.firstElementChild?.src !== url) {
+        const img = new Image();
+        img.alt = '';
+        img.onload = () => {
+          if (img.parentNode !== node) return;
+          img.style.width = Math.min(20, 20 * innerHeight / innerWidth * img.naturalWidth / img.naturalHeight) + 'vw';
+          placeFieldCaptions();
+        };
+        img.src = url;
+        node.replaceChildren(img);
+      } else if (!url) node.replaceChildren();
+    } else if (node.firstElementChild || node.textContent !== text) node.textContent = text;
     node.style.setProperty('--caption-original-weight', original.fontWeight);
     applyCaptionStyle(node, data, defaults);
     node.style.background = options.badge ? original.backgroundColor : '';
@@ -183,7 +204,7 @@ function placeFieldCaptions() {
     node.style.borderRadius = options.badge ? original.borderRadius : '';
     const requestedScale = position?.scale ?? parentScale;
     const width = position || data?.Size || button ? area.width * .92 : Math.max(box.width + 2, area.width * .18);
-    node.style.maxWidth = Math.max(10, Math.min(area.width / requestedScale, width)) + 'px';
+    node.style.maxWidth = picture ? 'none' : Math.max(10, Math.min(area.width / requestedScale, width)) + 'px';
     if (notice && turnNotice.hidden) node.style.background = '#182235';
     const scale = Math.min(requestedScale, area.width / Math.max(1, node.offsetWidth),
       area.height / Math.max(1, node.offsetHeight));
@@ -196,7 +217,8 @@ function placeFieldCaptions() {
     node.style.left = area.left + scrollX + cx * area.width + 'px';
     node.style.top = area.top + scrollY + cy * area.height + 'px';
     node.style.transform = 'scale(' + scale + ')';
-    node.style.opacity = changed && show ? '1' : '0';
+    node.style.opacity = changed && show ? (picture ? String((captionTheme.titleOpacity ?? 100) / 100) : '1') : '0';
+    if (id === 'title') node.toggleAttribute('data-invisible', node.style.opacity === '0');
     if (button === 'sound') source.classList.toggle('sound-with-caption', Boolean(changed && show));
     if (changed && button !== 'sound') source.classList.add('caption-source');
     if (changed && show && button !== 'sound') source.setAttribute('aria-label', text);
@@ -256,7 +278,8 @@ function placeFieldCaptions() {
     captionObjects.delete(key);
   }
   if (editingLayout) {
-    const menu = [...captionCatalog].map(([key, info]) => [key, info.name, !!captionData[key]?.hidden]);
+    const menu = [...captionCatalog].map(([key, info]) => [key, info.name,
+      key === 'caption:title' && imageTitle ? !artUrls.has('title') || info.unavailable : !!captionData[key]?.hidden]);
     const fingerprint = JSON.stringify([editSession, menu]);
     if (lastCaptionMenu !== fingerprint) {
       lastCaptionMenu = fingerprint;

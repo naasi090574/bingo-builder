@@ -126,7 +126,7 @@ let appliedArtVersion = null;
 function applyArtwork(images, version) {
   if (version !== undefined && appliedArtVersion === version) return;
   appliedArtVersion = version;
-  for (const key of ['panel', 'draw', 'reset', 'soundOn', 'soundOff']) {
+  for (const key of ['title', 'panel', 'draw', 'reset', 'soundOn', 'soundOff']) {
     if (artUrls.has(key)) URL.revokeObjectURL(artUrls.get(key));
     artUrls.delete(key);
     const file = images?.[key];
@@ -213,7 +213,7 @@ function selectPreviewElement(key, node, movable = false) {
   const position = movable ? {
     x: (box.left + box.width / 2 - area.left) / area.width,
     y: (box.top + box.height / 2 - area.top) / area.height,
-    scale: positions[key]?.scale ?? 1,
+    scale: positions[placementKey(key, captionTheme.titleMode)]?.scale ?? 1,
   } : null;
   document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
   node.classList.add('preview-selected');
@@ -318,12 +318,13 @@ function layoutHandle({ node, key }) {
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   }
   function move(x, y, scale) {
+    const slot = placementKey(key, captionTheme.titleMode);
     const area = layoutShell.getBoundingClientRect();
-    positions[key] = { x: (x - area.left) / area.width, y: (y - area.top) / area.height, scale };
+    positions[slot] = { x: (x - area.left) / area.width, y: (y - area.top) / area.height, scale };
     placeControls();
     const actual = center();
-    positions[key].x = (actual.x - area.left) / area.width;
-    positions[key].y = (actual.y - area.top) / area.height;
+    positions[slot].x = (actual.x - area.left) / area.width;
+    positions[slot].y = (actual.y - area.top) / area.height;
   }
   function save() {
     appearanceSource.postMessage({ type: 'bingo:layout', session: editSession, layout: positions }, appearanceOrigin());
@@ -339,7 +340,7 @@ function layoutHandle({ node, key }) {
   handle.onpointermove = event => {
     if (drag && (event.movementX || event.movementY)) {
       drag.moved = true;
-      move(event.clientX + drag.x, event.clientY + drag.y, positions[key]?.scale ?? 1);
+      move(event.clientX + drag.x, event.clientY + drag.y, positions[placementKey(key, captionTheme.titleMode)]?.scale ?? 1);
     }
   };
   handle.onlostpointercapture = () => {
@@ -349,7 +350,7 @@ function layoutHandle({ node, key }) {
   handle.onwheel = event => {
     event.preventDefault();
     const point = center();
-    const scale = (positions[key]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
+    const scale = (positions[placementKey(key, captionTheme.titleMode)]?.scale ?? 1) - Math.sign(event.deltaY) * .1;
     move(point.x, point.y, Math.max(.3, Math.min(5, scale)));
     selectPreviewElement(key, node, true);
     save();
@@ -486,7 +487,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!appearanceSource || new URLSearchParams(window.location.search).has('published')) return;
   window.addEventListener('message', event => {
     if (event.source !== appearanceSource || event.origin !== window.origin) return;
-    if (event.data?.type === 'bingo:appearance') applyAppearance(event.data);
+    if (event.data?.type === 'bingo:appearance') {
+      document.body.classList.toggle('title-shortcut', Boolean(event.data.titleShortcut));
+      applyAppearance(event.data);
+    }
     if (event.data?.type === 'bingo:deselect') {
       document.querySelectorAll('.preview-selected').forEach(item => item.classList.remove('preview-selected'));
     }

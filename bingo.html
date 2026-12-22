@@ -94,6 +94,7 @@
         <label class="game-title-switch">
           <input name="showBoardTitle" type="checkbox" checked> Показывать название на игровом поле
         </label>
+        <button type="button" class="secondary" id="edit-title">Оформить название игры</button>
         <label>Имя первого игрока
           <input name="player1" maxlength="32" value="Игрок 1">
         </label>
@@ -170,6 +171,20 @@
         <div id="selection" hidden>
           <button type="button" class="secondary" id="all-settings">← Всё оформление</button>
           <h3 id="selection-title"></h3>
+          <div class="appearance-fields" id="title-format" hidden>
+            <label>Оформление названия
+              <select name="titleMode">
+                <option value="text">Текстовая надпись</option>
+                <option value="image">Изображение</option>
+              </select>
+            </label>
+            <div id="title-art" hidden>
+              <small>Выберите PNG с прозрачным фоном. Перетащите его по полю или измените размер колёсиком мыши.</small>
+              <label>Непрозрачность <output for="title-opacity"></output>
+                <input id="title-opacity" name="titleOpacity" type="range" min="0" max="100" value="100" data-unit="%">
+              </label>
+            </div>
+          </div>
           <button type="button" class="secondary" id="caption-switch" hidden></button>
           <div class="appearance-fields" id="caption-fields" hidden>
             <label id="caption-variant-label" hidden>Вариант текста<select id="caption-variant"></select></label>

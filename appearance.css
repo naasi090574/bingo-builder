@@ -375,3 +375,15 @@ button.caption-source > span { visibility: hidden; }
   background: transparent var(--art-soundOff) center / contain no-repeat;
 }
 .editing-preview .game-sound[data-preview-art] svg, .sound-with-caption svg { visibility: hidden; }
+.field-caption[data-caption="caption:title"] > img {
+  display: block;
+  width: 20vw;
+  height: auto;
+  max-height: 20vh;
+  object-fit: contain;
+}
+.title-shortcut #game-title:not(.caption-source),
+.title-shortcut .field-caption[data-caption="caption:title"]:not([data-invisible]) {
+  pointer-events: auto;
+  cursor: pointer;
+}

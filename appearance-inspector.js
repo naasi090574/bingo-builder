@@ -113,16 +113,19 @@ function syncPreviewMode() {
 previewMode.addEventListener('change', syncPreviewMode);
 window.addEventListener('hashchange', syncPreviewMode);
 document.querySelector('#all-settings').onclick = clearAppearanceSelection;
+function selectedPlacement() {
+  return placementKey(selectedControl, appearanceForm.elements.titleMode.value);
+}
 positionFields.oninput = event => {
   if (!selectedPosition) return;
   const next = { ...selectedPosition, [event.target.dataset.coordinate]: Number(event.target.value) / 100 };
-  controlLayout = { ...controlLayout, [selectedControl]: next };
+  controlLayout = { ...controlLayout, [selectedPlacement()]: next };
   displayPosition(next);
   updateAppearance();
 };
 document.querySelector('#reset-position').onclick = () => {
   controlLayout = { ...controlLayout };
-  delete controlLayout[selectedControl];
+  delete controlLayout[selectedPlacement()];
   updateAppearance();
   frame.contentWindow.postMessage({ type: 'bingo:reselect', key: selectedControl }, appearanceOrigin());
 };
@@ -136,6 +139,6 @@ window.addEventListener('message', ({ origin, source, data }) => {
   if (origin !== window.origin || source !== frame.contentWindow || !editLayout.checked ||
       appearanceForm.hidden || data?.session !== layoutSession) return;
   if (data.type === 'bingo:select') showAppearanceSelection(data.key, data.position, data.caption);
-  if (data.type === 'bingo:layout' && data.layout[selectedControl]) displayPosition(data.layout[selectedControl]);
+  if (data.type === 'bingo:layout' && data.layout[selectedPlacement()]) displayPosition(data.layout[selectedPlacement()]);
 });
 syncPreviewMode();

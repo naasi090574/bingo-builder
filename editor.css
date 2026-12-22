@@ -291,3 +291,6 @@ h1 { font-size: clamp(1.7rem, 2.8vw, 2.4rem); line-height: 1.12; letter-spacing:
   grid-column: 1 / -1;
   accent-color: var(--accent);
 }
+#title-art, #title-format { display: grid; gap: 12px; min-width: 0; padding: 0; }
+#title-art[hidden], #title-format[hidden] { display: none; }
+#title-art small { color: var(--muted); }
