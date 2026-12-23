@@ -112,6 +112,12 @@ if (destination === '--verify') {
     snapshot.hashes.forEach((digest, i) => {
       if (!hashPattern.test(digest)) throw new Error('Неверная контрольная сумма.');
       media.set(digest, snapshot.manifest.assets[i].size);
+      const variant = snapshot.webp?.[i];
+      if (variant) {
+        if (!hashPattern.test(variant.hash) || variant.type !== 'image/webp' ||
+            !(variant.size > 0 && variant.size < snapshot.manifest.assets[i].size)) throw new Error('Invalid WebP copy');
+        media.set(variant.hash, variant.size);
+      }
     });
   });
   await parallel([...media], async ([digest, size]) => {

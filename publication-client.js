@@ -72,7 +72,7 @@ function checkedStorageUrl(value) {
 const publicationScriptUrl = globalThis.document?.currentScript?.src;
 async function uploadPublishedProject(...args) {
   // Keep older cached versions of the Bingo editor compatible.
-  const url = new URL('publication-upload.mjs', publicationScriptUrl ?? location.href);
+  const url = new URL('publication-upload.mjs?v=images1', publicationScriptUrl ?? location.href);
   const { uploadPublishedProject: upload } = await import(url.href);
   return upload(...args);
 }
@@ -128,15 +128,43 @@ async function selectPublishedSource(primary, pages) {
   }), alternate]);
 }
 
-async function readPagesMedia(hash, { size, type }) {
+async function rememberPublicMedia(storage, key, blob) {
+  if (!storage || blob.size > 4 * 1024 * 1024) return;
+  try {
+    await storage.put(key, new Response(blob, {headers:{
+      'Content-Type':blob.type, 'Content-Length':String(blob.size), 'X-Bingo-Cached':String(Date.now()),
+    }}));
+    const keys = await storage.keys();
+    await Promise.all(keys.slice(0, Math.max(0,keys.length-96)).map(entry=>storage.delete(entry)));
+  } catch { /* Storage can be unavailable in third-party frames. */ }
+}
+
+async function cachedPublicMedia(storage, key, {size,type}) {
+  const hit = await storage?.match(key).catch(()=>null);
+  if (!hit || hit.headers.get('Content-Length') !== String(size) ||
+      hit.headers.get('Content-Type') !== type ||
+      !(Date.now()-Number(hit.headers.get('X-Bingo-Cached')) < 7*86400_000)) return null;
+  const blob = await hit.blob().catch(()=>null);
+  return blob?.size === size ? blob : null;
+}
+
+async function readPagesMedia(hash, { size, type }, storage) {
+  const url = new URL(`public-releases/media/${hash}.bin`, publicationScriptUrl);
+  const valid = async blob => {
+    if (blob?.size !== size) return false;
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+    return Array.from(digest, byte=>byte.toString(16).padStart(2,'0')).join('') === hash;
+  };
+  const cached = await cachedPublicMedia(storage,url.href,{size,type});
+  if (cached && await valid(cached)) return cached;
   return readPublicWithRetry(async signal => {
-    const response = await fetch(new URL(`public-releases/media/${hash}.bin`, publicationScriptUrl), { signal, redirect: 'error' });
+    const response = await fetch(url, { signal, redirect: 'error' });
     if (!response.ok) throw Object.assign(new Error('Резервный файл недоступен.'), { status: response.status });
     const blob = await response.blob();
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
-    const value = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-    if (digest.length !== 32 || value !== hash || blob.size !== size) throw new Error('Резервный файл не прошёл проверку.');
-    return blob.slice(0, size, type);
+    if (!await valid(blob)) throw new Error('Резервный файл не прошёл проверку.');
+    const typed = blob.slice(0,size,type);
+    void rememberPublicMedia(storage,url.href,typed);
+    return typed;
   }, 10000);
 }
 
@@ -161,6 +189,24 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
   const placeholders = manifest.assets.map(asset => new Blob([], { type: asset.type }));
   const cache = openPublishedMediaCache();
   let refresh;
+  const byHash = new Map();
+  function fromPages(hash, asset) {
+    const key = hash + ':' + asset.type + ':' + asset.size;
+    if (!byHash.has(key)) byHash.set(key, cache.then(storage=>readPagesMedia(hash,asset,storage))
+      .catch(error=>{ byHash.delete(key); throw error; }));
+    return byHash.get(key);
+  }
+
+  async function loadSnapshot(snapshot, index, asset) {
+    const variant = snapshot.webp?.[index];
+    if (!dobble && asset.type === 'image/png' && variant?.type === 'image/webp' &&
+        /^[a-f0-9]{64}$/.test(variant.hash) && Number.isSafeInteger(variant.size) &&
+        variant.size > 0 && variant.size < asset.size) {
+      try { return await fromPages(variant.hash,variant); }
+      catch { /* Missing or corrupt derivative: keep the original available. */ }
+    }
+    return fromPages(snapshot.hashes[index],asset);
+  }
 
   function load(index) {
     if (!requests.has(index)) requests.set(index, download(index).catch(error => {
@@ -174,7 +220,7 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
     const asset = manifest.assets[index];
     const { size, type } = asset;
     if (hashes) {
-      try { return await readPagesMedia(hashes[index], asset); }
+      try { return await loadSnapshot(source,index,asset); }
       catch (error) {
         const live = await primary;
         signed ??= live.urls.map(checkedStorageUrl);
@@ -185,19 +231,19 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
     // The object path contains the immutable revision. Never cache the manifest or signed query string.
     const path = url.pathname.split('/');
     const versioned = path.at(-3) === id && /^[a-f0-9-]{36}$/i.test(path.at(-2)) && path.at(-1) === String(index);
+    const storage = !privateRead && versioned && size <= 4 * 1024 * 1024 ? await cache : null;
+    const key = url.origin + url.pathname;
+    const hit = await cachedPublicMedia(storage,key,asset);
+    if (hit) return hit;
     const backup = !hashes && !privateRead && versioned ? await pages : null;
     const backupAsset = backup?.manifest.assets[index];
     const pagesHash = backup?.revision === path.at(-2) && backupAsset?.size === size && backupAsset.type === type ?
       backup.hashes[index] : null;
     if (pagesHash) {
-      try { return await readPagesMedia(pagesHash, asset); }
+      try { return await loadSnapshot(backup,index,asset); }
       catch { /* Continue with validated links from the active cloud publication. */ }
     }
-    const storage = !privateRead && versioned && size <= 4 * 1024 * 1024 ? await cache : null;
-    const key = url.origin + url.pathname;
-    const hit = await storage?.match(key).catch(() => null);
-    if (hit?.headers.get('Content-Length') === String(size) &&
-        Date.now() - Number(hit.headers.get('X-Bingo-Cached')) < 7 * 86400_000) return hit.blob();
+
 
     const fetchFile = async () => {
       const download = async signal => {
@@ -225,14 +271,7 @@ async function readPublishedProject(id, initialResponse, { dobble = false, read 
     }
     if (blob.size !== size) throw new Error('Медиафайл загрузился не полностью. Повторите загрузку.');
     const typed = blob.slice(0, size, type);
-    if (storage) {
-      storage.put(key, new Response(typed, { headers: {
-        'Content-Type': type, 'Content-Length': String(size), 'X-Bingo-Cached': String(Date.now()),
-      } })).then(async () => {
-        const keys = await storage.keys();
-        await Promise.all(keys.slice(0, Math.max(0, keys.length - 96)).map(entry => storage.delete(entry)));
-      }).catch(() => {});
-    }
+    void rememberPublicMedia(storage,key,typed);
     return typed;
 
   }

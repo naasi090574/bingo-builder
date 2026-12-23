@@ -710,9 +710,10 @@ async function applyPublishedProject(data) {
   const { appearance, avatars, sounds } = data;
   const openingBackground = appearance.values.backgroundMode === 'image' ?
     loadPublishedMedia(appearance.background).catch(() => null) : Promise.resolve(null);
-  const [background, artwork] = await Promise.all([openingBackground, loadPublishedMedia(appearance.artwork).catch(() => undefined)]);
-  applyAppearance({ values: appearance.values, image: background, imageVersion: 1 });
-  const [gameAvatars, fonts] = await Promise.all([
+  const [background, artwork, gameAvatars, fonts] = await Promise.all([
+    openingBackground,
+    Promise.all(Object.entries(appearance.artwork ?? {}).map(async ([key,file]) =>
+      [key, await loadPublishedMedia(file).catch(() => null)])).then(Object.fromEntries),
     Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null))),
     Promise.all((appearance.fonts ?? []).map(font => loadPublishedMedia(font).catch(() => null))),
   ]);

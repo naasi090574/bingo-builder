@@ -19,7 +19,7 @@ require('node:test')('PNG title, editing, project round-trip and embedded public
       const url = new URL(route.request().url());
       const headers = { 'Access-Control-Allow-Origin': '*' };
       if (url.pathname === '/functions/v1/read-game') return route.fulfill({ json: publication, headers });
-      if (url.pathname === '/storage/v1/object/test') return route.fulfill({ body: png, contentType: 'image/png', headers });
+      if (url.pathname === '/storage/v1/object/test') return route.fulfill({ body: Buffer.from(publication.image,'base64'), contentType: publication.manifest.assets[0].type, headers });
       const path = resolve(root, '.' + url.pathname);
       if (url.host === 'bingo.test' && path.startsWith(root + sep) && !url.pathname.includes('public-releases')) {
         return route.fulfill({ path }).catch(() => route.abort());
@@ -53,6 +53,14 @@ require('node:test')('PNG title, editing, project round-trip and embedded public
     await upload(png);
     const game = page.frame({url:/game-scene/});
     await game.waitForFunction(sel => document.querySelector(sel + ' img')?.naturalWidth === 400, title);
+    assert.deepEqual(await page.evaluate(async () => {
+      const file=artwork.title;
+      const a=await readCardImage(file), b=await readCardImage(file.slice(0,file.size,file.type));
+      return [file.type, a.image===b.image, await withDecodedImage(file,img=>{
+        const {context}=imageCanvas(img);
+        return [context.getImageData(0,0,1,1).data[3],context.getImageData(20,20,1,1).data[3]];
+      })];
+    }),['image/webp',true,[0,255]]);
     await page.locator('#title-opacity').fill('63');
     await page.locator('[data-coordinate=scale]').fill('120');
     await game.waitForFunction(sel => document.querySelector(sel).style.transform === 'scale(1.2)', title);
@@ -89,8 +97,9 @@ require('node:test')('PNG title, editing, project round-trip and embedded public
       const data = await importProjectFile(await exportProjectFile(captureProject()));
       restoreProject({data, dirty:false});
       const {size,type} = data.appearance.artwork.title;
+      const image = await mediaAsDataUrl(data.appearance.artwork.title);
       data.appearance.artwork.title = {$asset:0};
-      return {manifest:{format:'bingo-publication',version:1,data,assets:[{size,type}]},
+      return {image,manifest:{format:'bingo-publication',version:1,data,assets:[{size,type}]},
         urls:[publicationConfig.url + '/storage/v1/object/test']};
     });
     await game.waitForFunction(sel => document.querySelector(sel + ' img')?.naturalWidth === 400, title);

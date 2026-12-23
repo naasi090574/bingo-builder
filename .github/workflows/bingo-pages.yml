@@ -43,6 +43,11 @@ jobs:
             node scripts/export-public-games.mjs "$second"
             if [ -d "$second/public-releases" ]; then mv "$second/public-releases" _site/; fi
           fi
+      - name: Build optional WebP copies alongside original images
+        if: steps.export.outputs.changed == 'true'
+        run: |
+          npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
+          node scripts/optimize-pages.mjs _site/public-releases
       - name: Package Pages deployment
         if: steps.export.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b

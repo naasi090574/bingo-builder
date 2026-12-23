@@ -175,23 +175,19 @@ for (const [key, title] of Object.entries({
     const file = input.files[0];
     if (!file) return;
     input.disabled = true;
-    const url = URL.createObjectURL(file);
     try {
       if (!input.accept.split(',').includes(file.type)) throw new Error();
       if (graphic || key === 'victory') {
         const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
         if (header.join() !== '137,80,78,71,13,10,26,10') throw new Error();
       }
-      const picture = new Image();
-      picture.src = url;
-      await picture.decode();
-      if (input.files[0] === file) change(file);
+      const { image } = await readCardImage(file, bingoImageLimit(key), false);
+      if (input.files[0] === file) change(image.size < file.size
+        ? new File([image], file.name, {type:image.type, lastModified:file.lastModified}) : file);
     } catch {
       if (input.files[0] !== file) return;
       refresh();
       message.textContent = 'Не удалось открыть файл. Выберите ' + (pngOnly ? 'PNG.' : 'PNG, JPEG или WebP.');
-    } finally {
-      URL.revokeObjectURL(url);
     }
   };
 }

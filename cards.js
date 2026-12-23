@@ -133,13 +133,64 @@ function imageFingerprint(source) {
   return withDecodedImage(source, image => fingerprintPixels(imageCanvas(image), image));
 }
 
+// 1280 x 720 scene, with headroom for high-DPI displays and custom scaling.
+function bingoImageLimit(role, layout = {}) {
+  layout ??= {};
+  const scale = key => Math.max(1, Number(layout[key]?.scale) || 1);
+  if (role === 'card') {
+    // A card can fill a 2x2 cell or the taller central slot, even in a 5x5 deal.
+    const boardScale = Math.max(scale('part:board:0'), scale('part:board:1'));
+    const cellScale = Object.keys(layout).reduce((max,key) =>
+      key.startsWith('part:cell:') ? Math.max(max,scale(key)) : max,1);
+    const multiplier = Math.max(scale('part:slot:0') * scale('part:panel:0'),boardScale * cellScale);
+    return Math.min(1920, Math.ceil(768 * multiplier));
+  }
+  if (role === 'background' || role === 'panel' || role === 'victory') return 1920;
+  if (role === 'title') return 1536;
+  if (role === 'soundOn' || role === 'soundOff') return 384;
+  if (role === 'token') return 512;
+  if (role === 'avatar') return 640;
+  if (role === 'reset' || role === 'draw' || role.startsWith('badge')) return 896;
+  return 1024;
+}
+
+// Reuse equal media without keeping closed projects alive.
+const bingoBlobs = new Map();
+async function shareBingoImage(blob) {
+  if (!crypto.subtle || typeof WeakRef !== 'function') return blob;
+  const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  const key = blob.type + ':' + new Uint8Array(bytes).join('.');
+  const previous = bingoBlobs.get(key)?.deref();
+  if (previous) return previous;
+  if (bingoBlobs.size >= 512) bingoBlobs.delete(bingoBlobs.keys().next().value);
+  bingoBlobs.set(key, new WeakRef(blob));
+  return blob;
+}
+
 async function optimizeImage(image, blob, maxDimension) {
   const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
-  const pixels = imageCanvas(image, scale);
-  if (scale === 1 && blob.type === 'image/webp' && blob.size <= 100 * 1024) return { image: blob, pixels };
-  const quality = maxDimension === 512 ? .94 : .9;
-  const encoded = await new Promise(resolve => pixels.canvas.toBlob(resolve, 'image/webp', quality));
-  return { image: encoded && (scale < 1 || encoded.size < blob.size) ? encoded : blob, pixels };
+  // Do not repeatedly transcode already optimized WebP on subsequent saves.
+  if (scale === 1 && blob.type === 'image/webp') return blob;
+  const {canvas, context} = imageCanvas(image, scale);
+  try {
+    const encoded = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .94));
+    if (encoded?.type !== 'image/webp' || !encoded.size || encoded.size >= blob.size) return blob;
+    return await withDecodedImage(encoded, decoded => {
+      if (decoded.naturalWidth !== canvas.width || decoded.naturalHeight !== canvas.height) return blob;
+      const before = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(decoded, 0, 0);
+      const after = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 3; i < before.length; i += 4) {
+        if (before[i] !== after[i]) return blob;
+      }
+      return encoded;
+    });
+  } catch {
+    return blob;
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
 }
 
 function hasAnimation(bytes, png) {
@@ -155,7 +206,8 @@ function hasAnimation(bytes, png) {
   return false;
 }
 
-async function readCardImage(file, maxDimension = 512, fingerprint = maxDimension === 512) {
+async function readCardImage(file, maxDimension, fingerprint = maxDimension === undefined || maxDimension === 512) {
+  maxDimension ??= bingoImageLimit('card', typeof controlLayout === 'undefined' ? {} : controlLayout);
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const prefix = (...values) => values.every((value, index) => bytes[index] === value);
   const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
@@ -167,10 +219,11 @@ async function readCardImage(file, maxDimension = 512, fingerprint = maxDimensio
   try {
     const animated = (png || webp) && hasAnimation(new Uint8Array(await blob.arrayBuffer()), png);
     return await withDecodedImage(blob, async source => {
-      const { image, pixels } = animated ? { image: blob } : await optimizeImage(source, blob, maxDimension);
+      const optimized = animated ? blob : await optimizeImage(source, blob, maxDimension);
+      const image = await shareBingoImage(optimized).catch(() => optimized);
       const fingerprintScale = Math.min(1, 512 / Math.max(source.naturalWidth, source.naturalHeight));
       const metadata = fingerprint
-        ? await fingerprintPixels(maxDimension === 512 && pixels ? pixels : imageCanvas(source, fingerprintScale), source)
+        ? await fingerprintPixels(imageCanvas(source, fingerprintScale), source)
         : {};
       return { image, originalImageSize: file.size, ...metadata };
     });

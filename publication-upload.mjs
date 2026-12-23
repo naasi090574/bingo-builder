@@ -1,15 +1,59 @@
 'use strict';
 
-function publicationManifest(data) {
+// Build a lookup without mutating the source. Neither saved projects nor old revisions are rewritten.
+async function prepareBingoImages(data) {
+  const sources = new Map(), hashes = new Map(), optimized = new Map();
+  async function digest(file) {
+    if (!crypto.subtle) return file;
+    if (!hashes.has(file)) {
+      const bytes = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      hashes.set(file, file.type + ':' + new Uint8Array(bytes).join('.'));
+    }
+    return hashes.get(file);
+  }
+  async function visit(value, role) {
+    if (value instanceof Blob) {
+      if (!role || !/^image\/(png|jpeg|webp)$/i.test(value.type)) return value;
+      const hash = await digest(value);
+      const entry = sources.get(hash) ?? {file:value, limit:0};
+      entry.limit = Math.max(entry.limit, bingoImageLimit(role, data.appearance.layout));
+      sources.set(hash, entry);
+      return value;
+    }
+    if (!value || typeof value !== 'object' || ArrayBuffer.isView(value)) return value;
+    // Serialize decoding so a large project never has all its canvases open at once.
+    for (const [key,item] of Object.entries(value)) {
+      const next = value === data.appearance.artwork ? key :
+        value === data.appearance && key === 'background' ? 'background' :
+        value === data ? ({cards:'card',tasks:'task',avatars:'avatar',tokens:'token'})[key] : role;
+      await visit(item,next);
+    }
+  }
+  await visit(data);
+  const unique = new Map();
+  for (const [hash,{file,limit}] of sources) {
+    let result = file;
+    try {
+      if (file.type !== 'image/webp') result = (await readCardImage(file,limit,false)).image;
+    } catch { /* Unsupported legacy files retain their original bytes. */ }
+    const key = await digest(result);
+    if (!unique.has(key)) unique.set(key,result);
+    optimized.set(hash,unique.get(key));
+  }
+  return file => optimized.get(hashes.get(file)) ?? file;
+}
+
+function publicationManifest(data, resolve = file => file) {
   const files = [];
   const index = new Map();
   function pack(value) {
     if (value instanceof Blob) {
-      if (!index.has(value)) {
-        index.set(value, files.length);
-        files.push(value);
+      const file = resolve(value);
+      if (!index.has(file)) {
+        index.set(file, files.length);
+        files.push(file);
       }
-      const entry = { $asset: index.get(value) };
+      const entry = { $asset: index.get(file) };
       if (value instanceof File) {
         entry.name = value.name;
         entry.lastModified = value.lastModified;
@@ -44,7 +88,9 @@ async function transferMedia(entries, transfer) {
 }
 
 export async function uploadPublishedProject(project, token, progress) {
-  const { files, manifest } = publicationManifest(project.data);
+  const resolve = project.data.gameType !== 'dobble' && typeof bingoImageLimit === 'function'
+    ? await prepareBingoImages(project.data) : undefined;
+  const { files, manifest } = publicationManifest(project.data, resolve);
   const command = fields => publicationRequest('/functions/v1/publish-game', {
     token, body: { localId: project.id, ...fields },
   });
