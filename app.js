@@ -181,18 +181,12 @@ function applyAvatars(avatars) {
   applyLayout(positions, editingLayout, editSession);
 }
 
-function renderBoard(cells, player, newMark) {
-  const { outcome } = game;
-  const currentPlayer = outcome?.winner ?? game.player;
-  const active = currentPlayer === player;
-  const won = outcome?.winner === player;
-  const tied = outcome?.winner === null;
+// A deal owns its DOM nodes. Turns only change state and the newly marked cell.
+const boardViews = new WeakMap();
+function createBoard(cells, player) {
   const board = boards.children[player] ?? document.createElement('section');
   board.className = `board player-${player + 1}`;
-  board.classList.toggle('active', active);
-  board.classList.toggle('waiting', currentPlayer !== player);
   board.setAttribute('aria-labelledby', `player-${player + 1}`);
-
   const heading = document.createElement('div');
   heading.className = 'board-heading';
   const title = document.createElement('h2');
@@ -200,9 +194,6 @@ function renderBoard(cells, player, newMark) {
   title.textContent = playerNames[player];
   const badge = document.createElement('span');
   badge.className = 'badge';
-  const previousBadge = outcome && board.querySelector('.badge');
-  if (previousBadge) badge.style.height = getComputedStyle(previousBadge).height;
-  badge.textContent = active ? 'Сейчас ходит' : 'Ожидает ход';
   const identity = document.createElement('div');
   identity.className = 'board-identity';
   identity.append(title, badge);
@@ -212,54 +203,75 @@ function renderBoard(cells, player, newMark) {
   const grid = document.createElement('div');
   grid.className = 'grid';
   grid.style.setProperty('--size', game.size);
-  cells.forEach((cell, index) => {
+  const buttons = cells.map((cell, index) => {
     const button = document.createElement('button');
     button.className = 'cell';
     button.dataset.captionCard = cell.card.id;
     button.type = 'button';
-    button.disabled = !active || !game.drawn || cell.marked || Boolean(outcome);
-    if (cell.marked) {
-      const config = playerToken(tokenSettings, player);
-      if (config.placement !== 'replace') button.append(cardContent(cell.card));
-      const animate = newMark?.player === player && newMark.index === index;
-      const token = createToken(config, tokenImageUrls[player], animate);
-      if (config.shape === 'custom' && publishedMedia.has(config.image)) {
-        publishedCardUrl(config.image).then(url => { token.querySelector('img').src = url; }).catch(() => {});
-      }
-      button.append(token);
-      button.setAttribute('aria-label', `Закрыто фишкой: ${cell.card.label || cell.card.text}`);
-    } else {
-      button.dataset.cardId = cell.card.id;
-      button.append(cardContent(cell.card));
-    }
-    button.classList.toggle('winning', Boolean((won || tied) && outcome.cells.includes(index)));
+    button.dataset.cardId = cell.card.id;
+    button.append(cardContent(cell.card));
     button.addEventListener('click', () => choose(button, player, index));
     grid.append(button);
+    return button;
   });
   const cellsArea = document.createElement('div');
   cellsArea.className = 'board-cells';
   cellsArea.append(grid);
   board.replaceChildren(heading, cellsArea);
-  return board;
+  if (!board.parentElement) boards.append(board);
+  const view = { board, badge, buttons, chips: [] };
+  boardViews.set(cells, view);
+  return view;
 }
 
-function render(newMark) {
-  // A shorter result message must not expand the central card.
-  if (game.outcome && !document.body.classList.contains('game-finished')) {
-    status.style.height = getComputedStyle(status).height;
-  } else if (!game.outcome) status.style.removeProperty('height');
-  document.body.classList.toggle('game-finished', Boolean(game.outcome));
-  game.boards.forEach((cells, player) => {
-    const board = renderBoard(cells, player, newMark);
-    if (!board.parentElement) boards.append(board);
+function renderBoard(cells, player, newMark) {
+  const {board, badge, buttons, chips} = boardViews.get(cells) ?? createBoard(cells, player);
+  const {outcome} = game;
+  const active = (outcome?.winner ?? game.player) === player;
+  board.classList.toggle('active', active);
+  board.classList.toggle('waiting', !active);
+  const text = active ? 'Сейчас ходит' : 'Ожидает ход';
+  if (badge.textContent !== text) badge.textContent = text;
+  const winning = outcome && (outcome.winner === null || outcome.winner === player);
+  const config = playerToken(tokenSettings, player);
+  cells.forEach((cell, index) => {
+    const button = buttons[index];
+    const disabled = !active || !game.drawn || cell.marked || Boolean(outcome);
+    if (button.disabled !== disabled) button.disabled = disabled;
+    button.classList.toggle('winning', Boolean(winning && outcome.cells.includes(index)));
+    if (!cell.marked || chips[index] === config) return;
+    chips[index] = config;
+    button.querySelector('.chip')?.remove();
+    if (config.placement === 'replace') button.replaceChildren();
+    else if (!button.firstChild) button.append(cardContent(cell.card));
+    const animate = newMark?.player === player && newMark.index === index;
+    const token = createToken(config, tokenImageUrls[player], animate);
+    if (config.shape === 'custom' && publishedMedia.has(config.image)) {
+      publishedCardUrl(config.image).then(url => { token.querySelector('img').src = url; }).catch(() => {});
+    }
+    button.append(token);
+    delete button.dataset.cardId;
+    button.setAttribute('aria-label', 'Закрыто фишкой: ' + (cell.card.label || cell.card.text));
   });
-  const placeholder = document.createElement('span');
-  placeholder.className = 'placeholder';
-  placeholder.setAttribute('aria-hidden', 'true');
-  placeholder.textContent = '?';
-  const displayedCard = game.drawn ?? game.lastMiss;
-  drawSlot.dataset.captionCard = displayedCard?.id ?? '';
-  drawSlot.replaceChildren(displayedCard ? cardContent(displayedCard) : placeholder);
+}
+
+let visibleCard;
+function render(newMark) {
+  document.body.classList.toggle('game-finished', Boolean(game.outcome));
+  game.boards.forEach((cells, player) => renderBoard(cells, player, newMark));
+  const card = game.drawn ?? game.lastMiss;
+  if (visibleCard !== card || !drawSlot.firstChild) {
+    visibleCard = card;
+    drawSlot.dataset.captionCard = card?.id ?? '';
+    if (card) drawSlot.replaceChildren(cardContent(card));
+    else {
+      const placeholder = document.createElement('span');
+      placeholder.className = 'placeholder';
+      placeholder.setAttribute('aria-hidden', 'true');
+      placeholder.textContent = '?';
+      drawSlot.replaceChildren(placeholder);
+    }
+  }
   drawButton.disabled = !game.canDraw;
   if (game.outcome) {
     const { winner } = game.outcome;
@@ -473,7 +485,7 @@ function choose(button, player, index) {
 
 function restart() {
   document.body.classList.remove('game-finished');
-  status.style.removeProperty('height');
+  visibleCard = undefined;
   clearTimeout(missTimer);
   previewRequest++;
   announcedWinner = null;
@@ -706,7 +718,7 @@ async function applyPublishedProject(data) {
   ]);
   applyProjectGame({ ...data, appearance: { ...appearance, background, artwork, fonts: fonts.filter(Boolean) }, avatars: gameAvatars });
   if (!sounds.muted && sounds.master) {
-    for (const event of ['start', 'draw']) {
+    for (const event of ['start', 'draw', 'win']) {
       const config = sounds.events[event];
       if (config?.enabled && config.volume && config.source === 'custom') {
         loadPublishedMedia(config.upload.file).catch(() => {});

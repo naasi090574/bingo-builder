@@ -4,6 +4,8 @@ const gameEffects = new SoundChannel();
 const gameMusic = new SoundChannel();
 let gameSoundSettings = normalizeSoundSettings();
 let pendingEffects = [];
+let effectRevision = 0;
+let batchDeadline = 0;
 let currentEffect = null;
 let audioUnlocked = false;
 let startSoundPending = true;
@@ -81,6 +83,8 @@ function refreshMusic() {
 
 function advanceEffect(finished) {
   if (finished !== currentEffect) return;
+  if (Date.now() > batchDeadline) pendingEffects = [];
+  const revision = ++effectRevision;
   currentEffect = pendingEffects.shift() ?? null;
   if (!currentEffect) {
     refreshMusic();
@@ -91,18 +95,22 @@ function advanceEffect(finished) {
   gameMusic.audio.pause();
   gameEffects.stop();
   const track = soundTrack(effect);
+  const failed = () => {
+    if (revision === effectRevision) advanceEffect(effect);
+  };
   const play = ready => {
-    if (effect !== currentEffect) return;
+    if (revision !== effectRevision || effect !== currentEffect) return;
     gameEffects.load(ready);
     audio.volume = playbackGain() * effect.volume / 100;
-    audio.play().catch(() => advanceEffect(effect));
+    audio.play().catch(failed);
   };
   const pending = deferredSound(track);
-  if (pending) pending.then(play).catch(() => advanceEffect(effect));
+  if (pending) pending.then(play).catch(failed);
   else play(track);
 }
 
 function stopGameEffects() {
+  effectRevision++;
   pendingEffects = [];
   currentEffect = null;
   gameEffects.stop();
@@ -112,9 +120,13 @@ function playGameSounds(...events) {
   if (!audioUnlocked || !playbackGain() || narrationPlaying()) return;
   const applicable = events.map(event => gameSoundSettings.events[event])
     .filter(config => config?.enabled && config.volume);
-  if (!applicable.length) return;
-  pendingEffects.push(...applicable);
-  if (!currentEffect) advanceEffect(null);
+  // Don't queue a turn behind an old action, or a win behind a token.
+  // Allow short sequential cues from the same action, but drop stale tails.
+  if (!applicable.length || currentEffect === gameSoundSettings.events.win) return;
+  if (currentEffect) stopGameEffects();
+  batchDeadline = Date.now() + 300;
+  pendingEffects = applicable;
+  advanceEffect(null);
 }
 
 function startGameSounds(...events) {

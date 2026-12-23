@@ -74,7 +74,7 @@ test('music requires a gesture, waits for consecutive effects and pauses for nar
   assert.equal(run('gameMusic.audio.src'), '');
   run('audioUnlocked = true; refreshMusic();');
   assert.equal(run('gameMusic.audio.paused'), false);
-  run("playGameSounds('match', 'taskOpen'); playGameSounds('taskRight');");
+  run("playGameSounds('match', 'taskOpen', 'taskRight');");
   for (const id of ['confirmation_001', 'glass_003', 'confirmation_002']) {
     assert.equal(run('gameEffects.trackId'), id);
     assert.equal(run('gameMusic.audio.paused'), true);
@@ -116,4 +116,18 @@ test('the game-only sound button preserves narration, settings and restored gain
   assert.equal(run('gameMusic.audio.paused'), false);
   assert.equal(run('gameMusic.audio.volume'), .73 * .27);
   assert.equal(run('JSON.stringify(gameSoundSettings) === JSON.stringify(authored)'), true);
+});
+
+test('new actions replace stale cues, and win starts immediately and only once', () => {
+  const run = createMixer();
+  run("initGameSounds(); audioUnlocked=true; playGameSounds('match','taskOpen'); playGameSounds('taskRight');");
+  assert.equal(run('gameEffects.trackId'), 'confirmation_002');
+  assert.equal(run('pendingEffects.length'), 0);
+  run("playGameSounds('taskComplete','token'); playGameSounds('win');");
+  assert.equal(run('currentEffect === gameSoundSettings.events.win'), true);
+  assert.equal(run('pendingEffects.length'), 0);
+  run("gameEffects.audio.stopAtEnd()");
+  assert.equal(run('currentEffect'), null);
+  run("playGameSounds('match','taskOpen'); batchDeadline=0; gameEffects.audio.stopAtEnd()");
+  assert.equal(run('currentEffect'), null);
 });

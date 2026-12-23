@@ -16,6 +16,11 @@ Object.assign(labelProbe.style, {
 document.body.append(labelProbe);
 
 function fitGameLabels() {
+  const badges = [...document.querySelectorAll('.board-identity .badge')];
+  for (const badge of badges) {
+    badge.style.removeProperty('min-width');
+    badge.style.removeProperty('min-height');
+  }
   const targets = labelFitTargets.flatMap(([selector, limit]) =>
     [...document.querySelectorAll(selector)].map(element => ({ element, limit })));
   for (const { element } of targets) {
@@ -42,7 +47,7 @@ function fitGameLabels() {
       width: singleLine ? 'max-content' : `${width}px`,
     });
     const height = element.matches('.placeholder')
-      ? element.parentElement.clientHeight : innerHeight * limit;
+      ? element.parentElement.clientHeight : element.id === 'status' ? element.clientHeight : innerHeight * limit;
     const fits = fontSize => {
       labelProbe.style.fontSize = `${fontSize}px`;
       labelProbe.style.letterSpacing = `${spacing * fontSize / size}px`;
@@ -61,6 +66,19 @@ function fitGameLabels() {
     element.style.setProperty('--fit-size', `${low}px`);
     element.style.setProperty('--fit-spacing', `${spacing * low / size}px`);
     element.style.setProperty('--fit-stroke-width', `${parseFloat(style.webkitTextStrokeWidth) * low / size}px`);
+  }
+  // Both states are present at once. Reserve the larger natural size for each.
+  if (badges.length === 2) {
+    // Use layout pixels so a user-applied board transform is not counted twice.
+    const styles = badges.map(el => getComputedStyle(el));
+    // Round up the serialized CSS fractions so the shorter state never loses a subpixel.
+    const reserve = key => Math.ceil(Math.max(...styles.map(style => parseFloat(style[key]))) * 100) / 100;
+    const width = reserve('width');
+    const height = reserve('height');
+    for (const badge of badges) {
+      badge.style.minWidth = 'min(100%, ' + width + 'px)';
+      badge.style.minHeight = height + 'px';
+    }
   }
 }
 

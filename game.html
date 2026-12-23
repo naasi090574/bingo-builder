@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <link rel="icon" href="data:,">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бинго — логопедическая игра</title>
@@ -36,7 +37,7 @@
         scene.contentWindow.postMessage(event.data, targetOrigin);
       }
     });
-    params.set('sceneVersion', 'boot2');
+    params.set('sceneVersion', 'smooth');
     scene.src = 'game-scene.html?' + params + location.hash;
   </script>
 </body>

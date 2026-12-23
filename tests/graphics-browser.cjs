@@ -134,6 +134,13 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       assert.equal(await frame.locator('.field-caption[data-caption^="caption:badge"]:visible').count(),2);
     }
     async function checkMiss(frame) {
+      const stableNodes = await frame.evaluateHandle(() =>
+        [...document.querySelectorAll('.board,.cell,.board-avatar,.board-heading,.badge,.draw-slot,#status,#draw')]
+          .map(node=>({node,rect:node.getBoundingClientRect().toJSON()})));
+      const checkStable = async () => assert.deepEqual(await stableNodes.evaluate(list=>list.flatMap(({node,rect})=>{
+        const current=node.getBoundingClientRect().toJSON();
+        return node.isConnected && JSON.stringify(current)===JSON.stringify(rect) ? [] : [[node.className,node.isConnected,rect,current]];
+      })),[]);
       const result=await frame.evaluate(async()=>{
         const card=game.boards[0][0].card;
         game.boards[0][0].marked=true;
@@ -154,6 +161,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       });
       assert.deepEqual(result.initial,[0,true,'clearMiss',true,false,true,false]);
       assert.equal(result.blocked,true);
+      await checkStable();
       assert.equal(result.missText,'Проверка промаха');
       assert.deepEqual(result.during,result.initial);
       assert.ok(result.elapsed>=2995 && result.elapsed<5000);
@@ -171,6 +179,8 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       await frame.waitForFunction(()=>game.boards[1][0].marked && game.player===0 &&
         status.dataset.message==='clearDraw' && captionObjects.get('caption:status')?.node.textContent==='Проверка начала хода');
       await waitImg(frame,'placeholder',103);
+      await checkStable();
+      await stableNodes.dispose();
       await frame.evaluate(()=>restart());
       await waitImg(frame,'badge1',431);
     }
