@@ -23,6 +23,7 @@ const id='12345678-1234-1234-1234-123456789abc',base='https://bingo.test/';
      await new Promise(r=>setTimeout(r,end-Date.now()));
      return route.fulfill({body});
    }
+   if (name.includes('itimcyrillic')) await new Promise(r=>setTimeout(r,350));
    const file=path.resolve(name);
    if(!file.startsWith(process.cwd()+path.sep)||!fs.existsSync(file))return route.abort();
    total+=fs.statSync(file).size;
@@ -35,6 +36,7 @@ const id='12345678-1234-1234-1234-123456789abc',base='https://bingo.test/';
  backup=await editor.evaluate(async id=>{
    const data=structuredClone(captureProject());
    data.settings.size=4;
+   Object.assign(data.appearance.values,{drawTitleFont:'itim',drawTitleSize:'27',drawTitleSpacing:'0.5',drawTitleWeight:'bold'});
    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
    async function render(src,w,h){
      const img=new Image();img.src=src;await img.decode();

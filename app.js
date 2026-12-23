@@ -706,6 +706,31 @@ function applyProjectGame(data) {
   applyCardLibrary(data.cards);
 }
 
+async function prepareBoardFonts(appearance, files) {
+  // A fallback font can wrap the draw title and then move the slot by a full line.
+  const keys = [...gameLabelKeys, 'activeBadge', 'idleBadge'];
+  const families = new Set(keys.map(key => appearance.values[key + 'Font']));
+  const pending = [];
+  for (const id of families) {
+    if (Object.hasOwn(appearanceFonts, id)) {
+      pending.push(document.fonts.load('16px ' + appearanceFonts[id].css));
+    }
+  }
+  const builtIn = Promise.allSettled(pending);
+  const fonts = (await files).filter(Boolean);
+  applyProjectFonts(fonts);
+  const custom = fonts.filter(font => families.has(font.id))
+    .map(font => loadedProjectFonts.get(font.id)?.loaded);
+  // A stalled optional font must not prevent the game from opening.
+  let timer;
+  await Promise.race([
+    Promise.allSettled([builtIn, ...custom]),
+    new Promise(resolve => { timer = setTimeout(resolve, 2500); }),
+  ]);
+  clearTimeout(timer);
+  return fonts;
+}
+
 async function applyPublishedProject(data) {
   const { appearance, avatars, sounds } = data;
   const openingBackground = appearance.values.backgroundMode === 'image' ?
@@ -715,9 +740,9 @@ async function applyPublishedProject(data) {
     Promise.all(Object.entries(appearance.artwork ?? {}).map(async ([key,file]) =>
       [key, await loadPublishedMedia(file).catch(() => null)])).then(Object.fromEntries),
     Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null))),
-    Promise.all((appearance.fonts ?? []).map(font => loadPublishedMedia(font).catch(() => null))),
+    prepareBoardFonts(appearance, Promise.all((appearance.fonts ?? []).map(font => loadPublishedMedia(font).catch(() => null)))),
   ]);
-  applyProjectGame({ ...data, appearance: { ...appearance, background, artwork, fonts: fonts.filter(Boolean) }, avatars: gameAvatars });
+  applyProjectGame({ ...data, appearance: { ...appearance, background, artwork, fonts }, avatars: gameAvatars });
   if (!sounds.muted && sounds.master) {
     for (const event of ['start', 'draw', 'win']) {
       const config = sounds.events[event];

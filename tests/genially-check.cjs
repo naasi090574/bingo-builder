@@ -32,13 +32,15 @@ const assert=require('node:assert/strict');
      const initial=geometry();
      window.shifted=false;
      function check(){
-       window.shifted ||= geometry()!==initial || nodes.some(n=>!n.isConnected);
+       if(!window.shifted && geometry()!==initial)window.shifted=nodes.map((n,i)=>[n.className,JSON.parse(initial)[i],n.getBoundingClientRect().toJSON()]).filter(([,a,b])=>JSON.stringify(a)!==JSON.stringify(b)).slice(0,3);
+       window.shifted ||= nodes.some(n=>!n.isConnected);
        if(!window.done) requestAnimationFrame(check);
      }
      check();
    });
    await f.waitForFunction(()=>[...document.querySelectorAll('.cell img,.field-caption img,.board-avatar img')].every(n=>n.naturalWidth),null,{timeout:45000});
-   assert.equal(await f.evaluate(()=>{window.done=true;return window.shifted}),false);
+   const shifted=await f.evaluate(()=>{window.done=true;return window.shifted});
+   assert.equal(shifted,false,JSON.stringify(shifted));
    console.log(i,'boards',t,'ready',Date.now()-start,'media',media,'bytes',bytes,await f.evaluate(()=>[document.querySelectorAll('.cell img').length,performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0)]));
    await page.waitForTimeout(1100);
  }
