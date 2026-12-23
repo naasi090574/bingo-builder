@@ -10,11 +10,11 @@ let currentEffect = null;
 let audioUnlocked = false;
 let startSoundPending = true;
 let taskSoundOpen = false;
-let gamePlaybackMuted;
+let gamePlaybackMuted = true;
 let soundButtons = [];
 
 function gameAudioMuted() {
-  return gamePlaybackMuted ?? gameSoundSettings.muted;
+  return gamePlaybackMuted;
 }
 
 function syncSoundButtons() {
@@ -149,7 +149,9 @@ function setTaskSoundOpen(open) {
 }
 
 function applyGameSounds(data) {
+  const previous = gameSoundSettings;
   gameSoundSettings = normalizeSoundSettings(data);
+  if (!previous.muted && gameSoundSettings.muted) gamePlaybackMuted = true;
   stopGameEffects();
   taskAudio.muted = gameSoundSettings.muted;
   taskAudio.volume = masterGain();

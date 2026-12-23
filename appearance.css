@@ -378,6 +378,8 @@ body[data-background="transparent"] {
 .art-reset #reset span, .art-soundOn .game-sound[aria-pressed="false"] svg,
 .art-soundOff .game-sound[aria-pressed="true"] svg { visibility: hidden; }
 .placed-control:not(.board-avatar) { position: relative; z-index: 4; }
+/* Keep only the two buttons above moved panels, leaving the gap clickable underneath. */
+body:not(.editing-preview) .game-controls > button { z-index: 5; pointer-events: auto; }
 .shell.has-avatars { position: relative; }
 .shell .player-avatar {
   position: absolute;

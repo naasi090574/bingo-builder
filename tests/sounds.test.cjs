@@ -72,7 +72,7 @@ test('music requires a gesture, waits for consecutive effects and pauses for nar
   `);
   assert.equal(run('gameMusic.audio.paused'), true);
   assert.equal(run('gameMusic.audio.src'), '');
-  run('audioUnlocked = true; refreshMusic();');
+  run('audioUnlocked = true; toggleGameSound();');
   assert.equal(run('gameMusic.audio.paused'), false);
   run("playGameSounds('match', 'taskOpen', 'taskRight');");
   for (const id of ['confirmation_001', 'glass_003', 'confirmation_002']) {
@@ -100,6 +100,8 @@ test('the game-only sound button preserves narration, settings and restored gain
     initGameSounds();
     const authored = normalizeSoundSettings({ master: 73, music: { enabled: true, volume: 27 } });
     applyGameSounds(authored);
+    if (!gameAudioMuted()) throw Error("Game must start muted");
+    toggleGameSound();
     audioUnlocked = true;
     playGameSounds('draw', 'match');
     toggleGameSound();
@@ -120,7 +122,7 @@ test('the game-only sound button preserves narration, settings and restored gain
 
 test('new actions replace stale cues, and win starts immediately and only once', () => {
   const run = createMixer();
-  run("initGameSounds(); audioUnlocked=true; playGameSounds('match','taskOpen'); playGameSounds('taskRight');");
+  run("initGameSounds(); toggleGameSound(); audioUnlocked=true; playGameSounds('match','taskOpen'); playGameSounds('taskRight');");
   assert.equal(run('gameEffects.trackId'), 'confirmation_002');
   assert.equal(run('pendingEffects.length'), 0);
   run("playGameSounds('taskComplete','token'); playGameSounds('win');");

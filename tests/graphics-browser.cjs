@@ -96,6 +96,49 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       await loc('#victory-design summary').click();
       await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     }
+    async function checkControls(frame) {
+      const sound=frame.locator('.game-controls .game-sound');
+      const reset=frame.locator('#reset');
+      const initial=await frame.evaluateHandle(()=>({game,settings,positions,theme:captionTheme}));
+      for (const button of [sound,reset]) {
+        assert.equal(await button.evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          return el.contains(hit) || hit?.outerHTML.slice(0,120);
+        }),true);
+      }
+      for(const muted of [true,false]){
+        assert.equal(await sound.getAttribute('aria-pressed'),String(muted));
+        assert.equal(await frame.evaluate(()=>playbackGain()===0),muted);
+        assert.equal(await sound.getAttribute('title'),muted?'Включить звук':'Выключить звук');
+        const art=await frame.evaluate(()=>artUrls.get(gameAudioMuted()?'soundOff':'soundOn'));
+        if(art) assert.ok(await sound.evaluate((el,url)=>getComputedStyle(el).backgroundImage.includes(url),art));
+        else assert.equal(await sound.locator('.sound-slash').isVisible(),muted);
+        await sound.click();
+      }
+      assert.equal(await sound.getAttribute('aria-pressed'),'true');
+      await reset.click();
+      assert.equal(await initial.evaluate(old=>old.game!==game && old.settings===settings &&
+        old.positions===positions && old.theme===captionTheme && !game.outcome && !game.pending &&
+        !game.drawn && !game.lastMiss && game.player===0 && game.canDraw &&
+        !game.boards.flat().some(cell=>cell.marked) && !boards.querySelector('.chip,.winning')),true);
+      await initial.dispose();
+    }
+    async function checkStart(frame) {
+      const layout=await frame.evaluate(()=>positions);
+      await frame.evaluate(()=>applyLayout({...positions,'part:panel:0':{x:.5,y:.7,scale:1}},false,editSession));
+      await checkControls(frame);
+      await frame.evaluate(layout=>applyLayout(layout,false,editSession),layout);
+      await frame.evaluate(()=>{
+        for(const key of ['soundOn','soundOff']){
+          const url=artUrls.get(key==='soundOn'?'badge1Active':'badge1Idle');
+          if(!url) throw Error('Missing test icon');
+          artUrls.set(key,url);
+          document.body.classList.add('art-'+key);
+          document.body.style.setProperty('--art-'+key,'url("'+url+'")');
+        }
+      });
+    }
     async function checkFinish(frame) {
       await frame.evaluate(()=>{
         restart();
@@ -124,7 +167,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       assert.equal(await frame.locator('.badge:visible,[data-caption^="caption:badge"]:visible,.winner-badge').count(),0);
       assert.equal(await frame.locator('.cell.winning').count(),await frame.evaluate(()=>game.size));
       assert.deepEqual(await positions(),initial);
-      await frame.locator('#reset').click();
+      await checkControls(frame);
       await frame.waitForFunction(()=>!game.outcome && status.dataset.message==='clearDraw');
       assert.equal(await frame.evaluate(()=>victoryShow.hidden && victoryContent.getAnimations().length===0 &&
         !victoryCanvas.getContext('2d').getImageData(0,0,1280,720).data.some(v=>v)),true);
@@ -181,7 +224,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       await waitImg(frame,'placeholder',103);
       await checkStable();
       await stableNodes.dispose();
-      await frame.evaluate(()=>restart());
+      await checkControls(frame);
       await waitImg(frame,'badge1',431);
     }
     for (const n of [0,1]) await loc('[data-player-avatar="'+n+'"] input').setInputFiles(resolve(root,'assets/apple.png'));
@@ -264,8 +307,11 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     await popup.waitForLoadState();
     const separate=popup.frame({url:/game-scene/});
     await checkBoard(separate);
+    await checkStart(separate);
+    await checkMiss(separate);
     await checkFinish(separate);
     await popup.close();
+    await checkStart(game());
     await checkMiss(game());
     await checkFinish(game());
     await page.evaluate(()=>draftWrite);
@@ -306,6 +352,7 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
     const live=embed.frame({url:/game-scene/});
     for(const [key,w] of [['player1',401],['player2',402],['badge1',431],['badge2',442]]) await waitImg(live,key,w);
     assert.deepEqual(await geometry(live),before);
+    await checkStart(live);
     await checkMiss(live);
     await checkFinish(live);
     await live.evaluate(()=>{
