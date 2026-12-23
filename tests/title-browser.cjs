@@ -99,6 +99,9 @@ require('node:test')('PNG title, editing, project round-trip and embedded public
       const {size,type} = data.appearance.artwork.title;
       const image = await mediaAsDataUrl(data.appearance.artwork.title);
       data.appearance.artwork.title = {$asset:0};
+      for (const card of data.cards.cards) {
+        if (card.imageSample) card.imageSample = {$pixels:Array.from(card.imageSample)};
+      }
       return {image,manifest:{format:'bingo-publication',version:1,data,assets:[{size,type}]},
         urls:[publicationConfig.url + '/storage/v1/object/test']};
     });

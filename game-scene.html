@@ -5,6 +5,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бинго — логопедическая игра</title>
+  <script>
+    if (new URLSearchParams(location.search).has('published')) document.documentElement.classList.add('starting');
+  </script>
+  <style>
+    html.starting, html.starting body { background-color: #f5f4f1 !important; }
+    html.starting body > :not(#loading-screen) { visibility: hidden !important; }
+    #loading-screen {
+      display: none; position: fixed; inset: 0; z-index: 100000; background: #f5f4f1;
+      align-items: end; justify-items: center; overflow: hidden;
+      font: 600 26px/1.35 system-ui, sans-serif; color: white; text-align: center;
+    }
+    html.starting #loading-screen, #loading-screen.leaving { display: grid; }
+    #loading-screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #loading-screen p { position: relative; max-width: 88%; margin: 0 0 5%; overflow-wrap: anywhere;
+      padding: .45em 1em; background: #191b22cc; border-radius: .75em; }
+    #loading-screen p:empty { display: none; }
+    #loading-screen button { display: block; margin: .5em auto 0; }
+    #loading-screen.leaving { transition: opacity 240ms ease-out; opacity: 0; }
+    @media (prefers-reduced-motion: reduce) { #loading-screen.leaving { transition: none; } }
+  </style>
   <!-- The editor and game.html both render this document in the same 1280 × 720 viewport. -->
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css?v=instant">
@@ -17,7 +37,7 @@
   <script defer src="publication-config.js"></script>
   <script defer src="publication-client.js?v=images1"></script>
   <script defer src="content.js"></script>
-  <script defer src="cards.js?v=images1"></script>
+  <script defer src="cards.js?v=splash1"></script>
   <script defer src="tokens.js"></script>
   <script defer src="sounds.js"></script>
   <script defer src="sounds-game.js?v=controls1"></script>
@@ -25,17 +45,18 @@
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js?v=miss3"></script>
-  <script defer src="appearance.js?v=celebrate"></script>
+  <script defer src="appearance.js?v=splash1"></script>
   <script defer src="project-validation.js?v=precision"></script>
   <script defer src="label-fit.js?v=smooth"></script>
-  <script defer src="appearance-game.js?v=controls2"></script>
+  <script defer src="appearance-game.js?v=splash1"></script>
   <script defer src="captions-game.js?v=endturn"></script>
   <script defer src="rule-game.js?v=radio1"></script>
   <script defer src="game-components.js"></script>
   <script defer src="victory.js?v=boot2"></script>
-  <script defer src="app.js?v=images2"></script>
+  <script defer src="app.js?v=splash1"></script>
 </head>
 <body id="preview">
+  <div id="loading-screen" role="status" aria-live="polite"><p></p></div>
   <div id="victory-show" hidden aria-hidden="true">
     <canvas width="1280" height="720"></canvas>
     <div id="victory-content"><img alt="" hidden><strong></strong></div>

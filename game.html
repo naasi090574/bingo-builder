@@ -5,7 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бинго — логопедическая игра</title>
+  <script>
+    if (new URLSearchParams(location.search).has('published')) document.documentElement.classList.add('starting');
+  </script>
   <style>
+    html.starting, html.starting body, html.starting #scene { background: #f5f4f1; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: clip; }
     body { position: relative; background: #0d1422; }
     body.transparent { background: transparent; }
@@ -27,7 +31,9 @@
       if (event.origin !== window.origin || typeof event.data?.type !== 'string'
           || !event.data.type.startsWith('bingo:')) return;
       if (event.source === scene.contentWindow) {
-        if (event.data.type === 'bingo:scene-info') {
+        if (event.data.type === 'bingo:scene-ready') {
+          document.documentElement.classList.remove('starting');
+        } else if (event.data.type === 'bingo:scene-info') {
           if (typeof event.data.title === 'string') document.title = event.data.title;
           if (typeof event.data.transparent === 'boolean') document.body.classList.toggle('transparent', event.data.transparent);
         } else if (editor && event.data.type.endsWith('-ready')) {
@@ -37,7 +43,7 @@
         scene.contentWindow.postMessage(event.data, targetOrigin);
       }
     });
-    params.set('sceneVersion', 'images2');
+    params.set('sceneVersion', 'splash1');
     scene.src = 'game-scene.html?' + params + location.hash;
   </script>
 </body>

@@ -75,6 +75,7 @@ function applyCardLibrary(library) {
 
 
 const publishedCardUrls = new WeakMap();
+const cardImageSources = new WeakMap();
 const preparedPublishedTasks = new WeakMap();
 
 function publishedCardUrl(image) {
@@ -130,7 +131,9 @@ function openPendingTask(current, pending) {
 function cardImage(card) {
   const image = document.createElement('img');
   if (publishedMedia.has(card.image)) {
-    publishedCardUrl(card.image).then(url => { image.src = url; }).catch(() => {});
+    const source = publishedCardUrl(card.image).then(url => { image.src = url; });
+    cardImageSources.set(image, source);
+    source.catch(() => {});
   } else image.src = card.image;
   image.alt = card.label;
   image.draggable = false;
@@ -731,18 +734,52 @@ async function prepareBoardFonts(appearance, files) {
   return fonts;
 }
 
+async function revealOpeningBoard() {
+  if (!game || boards.children.length !== 2) throw new Error(status.textContent);
+  const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const cssImages = [activeImageUrl, ...artUrls.values(), ...avatarUrls].filter(Boolean);
+  const decoded = [...new Set(cssImages)].map(url => {
+    const image = new Image();
+    image.src = url;
+    return image.decode();
+  });
+  for (const image of boards.querySelectorAll('img')) {
+    decoded.push(Promise.resolve(cardImageSources.get(image)).then(() => image.decode()));
+  }
+  await Promise.all(decoded);
+  // Measure the real scene behind the cover, including labels positioned outside the boards.
+  await nextFrame();
+  await document.fonts.ready;
+  scheduleGameLabelFit();
+  await nextFrame();
+  await Promise.all([...document.querySelectorAll('.field-caption img')].map(image => image.decode()));
+  await nextFrame();
+  hideLoadingScreen(true);
+}
+
 async function applyPublishedProject(data) {
   const { appearance, avatars, sounds } = data;
+  const {loading, ...gameArt} = appearance.artwork ?? {};
+  showLoadingScreen(appearance.values);
+  if (loading) {
+    // The optional cover never delays a warm launch.
+    loadPublishedMedia(loading).then(file => {
+      if (document.documentElement.classList.contains('starting') && !loadingScreen.querySelector('button')) {
+        showLoadingScreen(appearance.values, file, 1);
+      }
+    }).catch(() => {});
+  }
   const openingBackground = appearance.values.backgroundMode === 'image' ?
     loadPublishedMedia(appearance.background).catch(() => null) : Promise.resolve(null);
   const [background, artwork, gameAvatars, fonts] = await Promise.all([
     openingBackground,
-    Promise.all(Object.entries(appearance.artwork ?? {}).map(async ([key,file]) =>
+    Promise.all(Object.entries(gameArt).map(async ([key,file]) =>
       [key, await loadPublishedMedia(file).catch(() => null)])).then(Object.fromEntries),
     Promise.all(avatars.map(avatar => loadPublishedMedia(avatar).catch(() => null))),
     prepareBoardFonts(appearance, Promise.all((appearance.fonts ?? []).map(font => loadPublishedMedia(font).catch(() => null)))),
   ]);
   applyProjectGame({ ...data, appearance: { ...appearance, background, artwork, fonts }, avatars: gameAvatars });
+  await revealOpeningBoard();
   if (!sounds.muted && sounds.master) {
     for (const event of ['start', 'draw', 'win']) {
       const config = sounds.events[event];
@@ -764,7 +801,13 @@ if (publishedGameId !== null) {
   const reset = document.querySelector('#reset');
   reset.disabled = true;
   readPublishedProject(publishedGameId, initialPublishedManifest).then(applyPublishedProject).catch(error => {
-    status.textContent = error.message;
+    const message = loadingScreen.querySelector('p');
+    message.textContent = error.message || 'Не удалось загрузить игру.';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Повторить загрузку';
+    retry.onclick = () => location.reload();
+    message.append(retry);
   });
 } else {
   startLocalGame();

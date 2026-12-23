@@ -13,13 +13,13 @@
   <link rel="stylesheet" href="sounds-editor.css">
   <link rel="stylesheet" href="projects-editor.css">
   <script defer src="content.js"></script>
-  <script defer src="cards.js?v=images1"></script>
+  <script defer src="cards.js?v=splash1"></script>
   <script defer src="tokens.js"></script>
   <script defer src="sounds.js"></script>
   <script defer src="tasks.js?v=precision"></script>
   <script defer src="task-appearance.js"></script>
   <script defer src="settings.js"></script>
-  <script defer src="appearance.js?v=celebrate"></script>
+  <script defer src="appearance.js?v=splash1"></script>
   <script defer src="project-validation.js?v=precision"></script>
   <script defer src="projects.js"></script>
   <script defer src="publication-config.js"></script>
@@ -27,7 +27,7 @@
   <script defer src="publication-owner.js"></script>
   <script defer src="game-stage.js"></script>
   <script defer src="editor.js"></script>
-  <script defer src="appearance-editor.js?v=images1"></script>
+  <script defer src="appearance-editor.js?v=splash1"></script>
   <script defer src="appearance-inspector.js?v=radio1"></script>
   <script defer src="captions-editor.js?v=radio1"></script>
   <script defer src="avatar-editor.js"></script>
@@ -224,6 +224,19 @@
             <button type="button" class="secondary" id="reset-position">Сбросить размер и положение</button>
           </div>
         </div>
+        <details class="appearance-group" id="loading-design">
+          <summary>Экран загрузки</summary>
+          <div class="appearance-fields">
+            <div id="loading-upload"></div>
+            <small>Заставка 16:9. Изображение заполнит экран. Лишнее по краям обрежется по центру.</small>
+            <label>Цвет фона<input name="loadingColor" type="color" value="#f5f4f1"></label>
+            <label>Надпись
+              <select name="loadingLabel"><option value="yes">Показывать</option><option value="no">Скрыть</option></select>
+            </label>
+            <label>Текст надписи<input name="loadingText" type="text" maxlength="120" value="Загрузка игры…"></label>
+            <button type="button" class="secondary" id="preview-loading" aria-pressed="false">Показать заставку</button>
+          </div>
+        </details>
         <details class="appearance-group" id="victory-design">
           <summary>Оформление победы</summary>
           <div class="appearance-fields">
@@ -708,7 +721,7 @@
         <p id="preview-note">Играйте здесь или откройте игру в новой вкладке.</p>
       </div>
       <div class="preview-stage">
-        <iframe data-game-src="game-scene.html?v=images2#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
+        <iframe data-game-src="game-scene.html?v=splash1#preview" title="Интерактивный предпросмотр игры «Бинго»" width="1280" height="720"></iframe>
       </div>
     </section>
   </main>

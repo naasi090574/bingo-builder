@@ -121,6 +121,45 @@ function applyGameLabelEffects(style, values) {
   }
 }
 
+const loadingScreen = document.querySelector('#loading-screen');
+let loadingUrl, loadingVersion;
+function clearLoadingImage() {
+  loadingScreen.querySelector('img')?.remove();
+  if (loadingUrl) URL.revokeObjectURL(loadingUrl);
+  loadingUrl = loadingVersion = undefined;
+}
+
+function showLoadingScreen(values, file, version) {
+  document.documentElement.classList.add('starting');
+  loadingScreen.style.backgroundColor = /^#[a-f0-9]{6}$/i.test(values.loadingColor)
+    ? values.loadingColor : defaultAppearance.loadingColor;
+  loadingScreen.querySelector('p').textContent = values.loadingLabel === 'no'
+    ? '' : (values.loadingText ?? defaultAppearance.loadingText).slice(0,120);
+  if (file && loadingVersion === version && loadingUrl) return;
+  clearLoadingImage();
+  if (!(file instanceof Blob)) return;
+  loadingVersion = version;
+  const image = new Image();
+  image.alt = '';
+  image.src = loadingUrl = URL.createObjectURL(file);
+  const url = loadingUrl;
+  image.decode().then(() => {
+    if (url === loadingUrl && document.documentElement.classList.contains('starting')) loadingScreen.prepend(image);
+  }).catch(() => { if (url === loadingUrl) clearLoadingImage(); });
+}
+
+function hideLoadingScreen(fade = false) {
+  document.documentElement.classList.remove('starting');
+  if (!fade) return clearLoadingImage();
+  loadingScreen.classList.add('leaving');
+  const finish = () => {
+    loadingScreen.classList.remove('leaving');
+    clearLoadingImage();
+  };
+  Promise.allSettled(loadingScreen.getAnimations().map(animation => animation.finished)).then(finish);
+  window.parent.postMessage({type:'bingo:scene-ready'}, appearanceOrigin());
+}
+
 const artUrls = new Map();
 let appliedArtVersion = null;
 function applyArtwork(images, version) {
@@ -399,7 +438,7 @@ panelTools.addEventListener('lostpointercapture', event => {
 });
 
 function interceptPreview(event) {
-  if (!editingLayout || event.target.closest('.layout-handle, [data-art-drag]')) return;
+  if (!editingLayout || event.target.closest('#loading-screen, .layout-handle, [data-art-drag]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   if (event.type !== 'pointerdown' || event.button !== 0) return;
@@ -632,6 +671,9 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('message', event => {
     if (event.source !== appearanceSource || event.origin !== window.origin) return;
     if (event.data?.type === 'bingo:appearance') {
+      if (event.data.loadingPreview) {
+        showLoadingScreen(event.data.values, event.data.artwork?.loading, event.data.artworkVersion);
+      } else if (document.documentElement.classList.contains('starting')) hideLoadingScreen();
       document.body.classList.toggle('title-shortcut', Boolean(event.data.captionShortcut));
       applyAppearance(event.data);
     }

@@ -147,6 +147,7 @@ function bingoImageLimit(role, layout = {}) {
   }
   if (role === 'background' || role === 'panel' || role === 'victory') return 1920;
   if (role === 'title') return 1536;
+  if (role === 'loading') return 1280;
   if (role === 'soundOn' || role === 'soundOff') return 384;
   if (role === 'token') return 512;
   if (role === 'avatar') return 640;

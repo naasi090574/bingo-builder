@@ -111,8 +111,32 @@ window.addEventListener('message', ({ origin, source, data }) => {
   updateAppearance();
 });
 
+async function loadingArtwork(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if ((file.type === 'image/png' || file.type === 'image/webp') && hasAnimation(bytes, file.type === 'image/png')) {
+    throw new Error('animated');
+  }
+  return withDecodedImage(file, async source => {
+    const w = source.naturalWidth, h = source.naturalHeight;
+    const unit = Math.min(bingoImageLimit('loading') / 16, Math.max(1, Math.floor(Math.min(w / 16, h / 9))));
+    const canvas = document.createElement('canvas');
+    canvas.width = unit * 16;
+    canvas.height = unit * 9;
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    const scale = Math.max(canvas.width / w, canvas.height / h);
+    context.drawImage(source, (canvas.width - w * scale) / 2, (canvas.height - h * scale) / 2, w * scale, h * scale);
+    const encoded = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .86));
+    if (!encoded) throw new Error();
+    const image = w * 9 === h * 16 && w <= 1280 && file.size <= encoded.size ? file : encoded;
+    await withDecodedImage(image, () => {});
+    return new File([image], file.name, {type:image.type, lastModified:file.lastModified});
+  });
+}
+
 for (const [key, title] of Object.entries({
   ...captionArtNames,
+  loading: 'Заставка (PNG, JPEG или WebP)',
   victory: 'Победная надпись (PNG)',
   panel: 'Фон центрального блока (PNG)', draw: 'Открыть (достать карточку)',
   reset: 'Начать заново', soundOn: 'Звук включён', soundOff: 'Звук выключен',
@@ -141,6 +165,7 @@ for (const [key, title] of Object.entries({
     group.querySelector('.caption-art').prepend(row);
     document.querySelector('#caption-formats').append(group);
   }
+  else if (key === 'loading') document.querySelector('#loading-upload').append(row);
   else if (key === 'victory') document.querySelector('#victory-upload').append(row);
   else if (key === 'panel') panelArtFields.before(row);
   else document.querySelector('#control-images').append(row);
@@ -149,7 +174,7 @@ for (const [key, title] of Object.entries({
   const message = row.querySelector('small');
   input.accept = pngOnly ? 'image/png' : 'image/png,image/jpeg,image/webp';
   function refresh() {
-    if (graphic || key === 'victory') {
+    if (graphic || key === 'victory' || key === 'loading') {
       input.parentNode.firstChild.nodeValue = artwork[key] ? 'Заменить' : 'Загрузить';
       remove.textContent = 'Удалить';
     }
@@ -177,6 +202,11 @@ for (const [key, title] of Object.entries({
     input.disabled = true;
     try {
       if (!input.accept.split(',').includes(file.type)) throw new Error();
+      if (key === 'loading') {
+        const splash = await loadingArtwork(file);
+        if (input.files[0] === file) change(splash);
+        return;
+      }
       if (graphic || key === 'victory') {
         const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
         if (header.join() !== '137,80,78,71,13,10,26,10') throw new Error();
@@ -184,9 +214,13 @@ for (const [key, title] of Object.entries({
       const { image } = await readCardImage(file, bingoImageLimit(key), false);
       if (input.files[0] === file) change(image.size < file.size
         ? new File([image], file.name, {type:image.type, lastModified:file.lastModified}) : file);
-    } catch {
+    } catch (error) {
       if (input.files[0] !== file) return;
       refresh();
+      if (error.message === 'animated') {
+        message.textContent = 'Для заставки выберите неподвижное изображение.';
+        return;
+      }
       message.textContent = 'Не удалось открыть файл. Выберите ' + (pngOnly ? 'PNG.' : 'PNG, JPEG или WebP.');
     }
   };
@@ -194,6 +228,7 @@ for (const [key, title] of Object.entries({
 
 function restoreControls({ artwork: images = {}, layout = {}, captions = {} } = {}) {
   setVictoryPreview(false);
+  setLoadingPreview(false);
   fieldCaptions = captions;
   window.clearAppearanceSelection?.();
   layoutSession++;
@@ -220,11 +255,29 @@ window.addEventListener('message', ({ source, origin, data }) => {
 
 const victoryButton = document.querySelector('#preview-victory');
 const victoryDesign = document.querySelector('#victory-design');
+const loadingDesign = document.querySelector('#loading-design');
+const loadingButton = document.querySelector('#preview-loading');
+function setLoadingPreview(active) {
+  loadingButton.setAttribute('aria-pressed', String(active));
+  loadingButton.textContent = active ? 'Скрыть заставку' : 'Показать заставку';
+}
+loadingButton.onclick = () => {
+  setVictoryPreview(false);
+  setLoadingPreview(loadingButton.getAttribute('aria-pressed') !== 'true');
+  updateAppearance(false);
+};
+loadingDesign.ontoggle = () => {
+  if (!loadingDesign.open && loadingButton.getAttribute('aria-pressed') === 'true') {
+    setLoadingPreview(false);
+    updateAppearance(false);
+  }
+};
 function setVictoryPreview(active) {
   victoryButton.setAttribute('aria-pressed', String(active));
   victoryButton.textContent = active ? 'Скрыть победу' : 'Показать победу';
 }
 victoryButton.onclick = () => {
+  setLoadingPreview(false);
   setVictoryPreview(victoryButton.getAttribute('aria-pressed') !== 'true');
   updateAppearance(false);
 };
@@ -235,10 +288,12 @@ victoryDesign.ontoggle = () => {
   }
 };
 function sendAppearance(target, values) {
+  if (appearanceForm.hidden || loadingDesign.classList.contains('unrelated')) setLoadingPreview(false);
   if (appearanceForm.hidden || victoryDesign.classList.contains('unrelated')) setVictoryPreview(false);
   target.postMessage({ type: 'bingo:appearance', values, image: backgroundImage, imageVersion,
     artwork, artworkVersion, layout: controlLayout, session: layoutSession,
     fonts: projectFonts, fontVersion, captions: fieldCaptions,
+    loadingPreview: target === frame.contentWindow && loadingButton.getAttribute('aria-pressed') === 'true',
     victoryPreview: target === frame.contentWindow && victoryButton.getAttribute('aria-pressed') === 'true',
     captionShortcut: target === frame.contentWindow && appearanceForm.hidden,
     editing: target === frame.contentWindow && !appearanceForm.hidden && editLayout.checked }, appearanceOrigin());
@@ -246,6 +301,7 @@ function sendAppearance(target, values) {
 
 function updateAppearance(trackChange = true) {
   const values = Object.fromEntries(new FormData(appearanceForm));
+  appearanceForm.elements.loadingText.closest('label').hidden = values.loadingLabel === 'no';
   quickAvatarSize.value = values.avatarSize;
   quickAvatarSizeValue.value = `${values.avatarSize} пкс`;
   imageControls.hidden = values.backgroundMode !== 'image';

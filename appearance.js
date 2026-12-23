@@ -175,6 +175,9 @@ function setCaptionPosition(layout, key, info, position) {
 }
 
 const defaultAppearance = {
+  loadingColor: '#f5f4f1',
+  loadingLabel: 'yes',
+  loadingText: 'Загрузка игры…',
   victoryEffect: 'confetti', victoryArtSize: '55', victoryX: '50', victoryY: '45',
   badgeScope: 'shared',
   ...Object.fromEntries(Object.keys(captionArtNames).flatMap(key => [
