@@ -230,6 +230,28 @@ function selectPart(type,node,event) {
   }
   if (event) activePart.handle.onpointerdown(event);
 }
+// A moved button may be far outside its original flex row. Keep its pointer
+// target in scene coordinates, independent of the panel and header layers.
+const movedButtonHits = new Map();
+function syncButtonHit(key, button, placed) {
+  let hit = movedButtonHits.get(key);
+  if (editingLayout || !placed || button.hidden) {
+    hit?.remove();
+    movedButtonHits.delete(key);
+    return;
+  }
+  if (!hit) {
+    hit = document.createElement('span');
+    hit.dataset.playControl = key;
+    hit.setAttribute('aria-hidden', 'true');
+    Object.assign(hit.style, {position:'fixed', zIndex:'20', cursor:'pointer', pointerEvents:'auto'});
+    hit.addEventListener('click', () => button.click());
+    document.body.append(hit);
+    movedButtonHits.set(key, hit);
+  }
+  const {left, top, width, height} = button.getBoundingClientRect();
+  Object.assign(hit.style, {left:left+'px', top:top+'px', width:width+'px', height:height+'px'});
+}
 function placeControls() {
   placeParts();
   for (const {key, player, node: custom} of avatarControls) {
@@ -265,6 +287,7 @@ function placeControls() {
       const parentScale = node.closest('.board,.draw-panel')?.style.transform ? rect.width / parseFloat(getComputedStyle(node).width) || 1 : 1;
       node.style.transform = `translate(${dx/parentScale}px,${dy/parentScale}px) scale(${scale})`;
     }
+    if (key === 'sound' || key === 'reset') syncButtonHit(key, node, position);
     if (handle) {
       const { left, top, width, height } = node.getBoundingClientRect();
       Object.assign(handle.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });

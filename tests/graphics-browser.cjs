@@ -100,7 +100,16 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       const sound=frame.locator('.game-controls .game-sound');
       const reset=frame.locator('#reset');
       const initial=await frame.evaluateHandle(()=>({game,settings,positions,theme:captionTheme}));
-      for (const button of [sound,reset]) {
+      const target = async (button,key) => {
+        const hit=frame.locator('[data-play-control="'+key+'"]');
+        if(!await hit.count()) return button;
+        const a=await hit.boundingBox(), b=await button.boundingBox();
+        for(const k of Object.keys(a)) assert.ok(Math.abs(a[k]-b[k])<.1);
+        return hit;
+      };
+      const soundTarget=await target(sound,'sound');
+      const resetTarget=await target(reset,'reset');
+      for (const button of [soundTarget,resetTarget]) {
         assert.equal(await button.evaluate(el=>{
           const r=el.getBoundingClientRect();
           const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
@@ -114,10 +123,10 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
         const art=await frame.evaluate(()=>artUrls.get(gameAudioMuted()?'soundOff':'soundOn'));
         if(art) assert.ok(await sound.evaluate((el,url)=>getComputedStyle(el).backgroundImage.includes(url),art));
         else assert.equal(await sound.locator('.sound-slash').isVisible(),muted);
-        await sound.click();
+        await soundTarget.click();
       }
       assert.equal(await sound.getAttribute('aria-pressed'),'true');
-      await reset.click();
+      await resetTarget.click();
       assert.equal(await initial.evaluate(old=>old.game!==game && old.settings===settings &&
         old.positions===positions && old.theme===captionTheme && !game.outcome && !game.pending &&
         !game.drawn && !game.lastMiss && game.player===0 && game.canDraw &&
@@ -128,7 +137,10 @@ require('node:test')('Player graphics, resize, turns, autosave, copies and Pages
       const layout=await frame.evaluate(()=>positions);
       await frame.evaluate(()=>applyLayout({...positions,'part:panel:0':{x:.5,y:.7,scale:1}},false,editSession));
       await checkControls(frame);
-      await frame.evaluate(layout=>applyLayout(layout,false,editSession),layout);
+      await frame.evaluate(layout=>applyLayout({...layout,
+        sound:{x:.243,y:.17,scale:1.45},reset:{x:.747,y:.17,scale:1.35}
+      },false,editSession),layout);
+      await checkControls(frame);
       await frame.evaluate(()=>{
         for(const key of ['soundOn','soundOff']){
           const url=artUrls.get(key==='soundOn'?'badge1Active':'badge1Idle');
